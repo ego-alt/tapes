@@ -98,6 +98,10 @@ _RIP_ERRORS = [
      "This video is no longer available."),
     # The site answered, so before the connection rule ("unable to download
     # webpage" covers both).
+    # YouTube refusing the download itself (an old yt-dlp, or the server taken
+    # for a bot), before the plain 403 rule.
+    (("confirm you're not a bot", "confirm you’re not a bot", "unable to download video data"),
+     "YouTube refused the download. Try again later."),
     (("http error 404", "http error 410"), "That page doesn't exist. Check the link."),
     (("http error 401", "http error 403"), "That site wouldn't let the page be read."),
     (("unable to download webpage", "name or service not known", "timed out",
