@@ -74,8 +74,8 @@ def start_worker(app):
     with app.app_context():
         if not os.environ.get("TAPES_JOBS_RECOVERED"):   # set by gunicorn's on_starting
             recover_interrupted_jobs()
-        # Each worker process has its own queue; a job is run by whichever
-        # worker claims it first (see _claim), so listing it in both is safe.
+        # With more than one worker process, each has its own queue; a job is
+        # run by whichever claims it first (see _claim), so listing it twice is safe.
         for (job_id,) in db.session.query(DownloadJob.id).filter_by(status="queued").all():
             _job_queue.put(job_id)
     threading.Thread(target=_loop, args=(app,), daemon=True).start()
@@ -114,6 +114,11 @@ def _refresh_loop(app):
 class RipError(RuntimeError):
     """A rip failure whose message is already fit to show the user."""
 
+
+# yt-dlp extracting a link's audio to mp3, printing progress a line at a time.
+_YT_DLP_AUDIO = [sys.executable, "-m", "yt_dlp", "-x", "--audio-format", "mp3", "--audio-quality", "0",
+                 "--no-playlist", "--newline"]
+_PROGRESS = re.compile(r"\[download\]\s+([\d.]+)%")
 
 RIP_STALL_S = 600   # no word from yt-dlp for this long and it's stopped: one stuck rip mustn't hold up the queue
 _RIP_STALLED = "That download stopped making progress, so it was cancelled. Try again later."
@@ -364,13 +369,8 @@ def _process(app, job_id: int):
 
 
 def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
-    cmd = [
-        sys.executable, "-m", "yt_dlp",
-        "-x", "--audio-format", "mp3", "--audio-quality", "0",
-        "--embed-thumbnail", "--embed-metadata", "--write-info-json",
-        "--no-playlist", "--newline",
-        "-o", str(work / "%(title)s.%(ext)s"), job.url,
-    ]
+    cmd = [*_YT_DLP_AUDIO, "--embed-thumbnail", "--embed-metadata", "--write-info-json",
+           "-o", str(work / "%(title)s.%(ext)s"), job.url]
     proc = _YtDlp(cmd)
 
     final_mp3 = None
@@ -382,7 +382,7 @@ def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
         if line.startswith("ERROR"):
             errors.append(line)
         tail = (tail + [line])[-5:]   # for failures that never print ERROR
-        m = re.search(r"\[download\]\s+([\d.]+)%", line)
+        m = _PROGRESS.search(line)
         if m:
             pct = float(m.group(1))
             if int(pct) != last_pct:
@@ -709,15 +709,11 @@ def _download_youtube_audio(url: str, target: pathlib.Path, job) -> pathlib.Path
     """Extract a YouTube video's audio to mp3 at `target` (no thumbnail/metadata
     passes — episodes don't get the music rip treatment)."""
     out_tmpl = str(target.with_suffix("")) + ".%(ext)s"
-    cmd = [
-        sys.executable, "-m", "yt_dlp",
-        "-x", "--audio-format", "mp3", "--audio-quality", "0",
-        "--no-playlist", "--newline", "-o", out_tmpl, url,
-    ]
+    cmd = [*_YT_DLP_AUDIO, "-o", out_tmpl, url]
     proc = _YtDlp(cmd)
     last = -1
     for line in proc:
-        m = re.search(r"\[download\]\s+([\d.]+)%", line)
+        m = _PROGRESS.search(line)
         if m:
             pct = int(float(m.group(1)))
             if pct != last:

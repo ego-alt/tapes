@@ -37,7 +37,7 @@ Eight designs, all in one palette of red, orange, mustard and brown on cream: th
 - **Your library**: All Tracks (sortable), Singles, Albums, Artists, your own tapes, and search across everything.
 - **Rip** any link to MP3 with `yt-dlp` and `ffmpeg`; a playlist link becomes a new tape. Duplicates are caught by URL and by acoustic fingerprint.
 - **Tidy tags**: titles and artists are cleaned on rip and refined by Claude (Haiku) when a key is set. Rips from an album playlist (the artist's own, a "Full Album" upload, or a YouTube Music album) get the album, track number and year. Cover art comes from MusicBrainz when there's a confident match.
-- **Podcasts**: follow RSS feeds or YouTube channels; episodes stream while they download, with skips, speed and resume.
+- **Podcasts**: follow RSS feeds or YouTube channels, checked for new episodes every six hours; an episode downloads when you first play it and streams while it does, with skips, speed and resume.
 - **Safe edits**: deletes go to a 30-day trash with Undo; artist renames show any merge first.
 - **Installable**, and works offline once loaded.
 
@@ -65,6 +65,7 @@ Tests and lint: `uv run pytest` and `uv run ruff check .`
 | `MUSICBRAINZ_CONTACT` | Your email or URL, for MusicBrainz's user-agent policy |
 | `TAPES_ADMINS` | Usernames allowed to delete songs and rename artists library-wide |
 | `AUDIO_ANALYSIS` | Set to `0` to stop measuring loudness and gapless info (on rip, and slowly in the background) |
+| `PODCAST_AUTO_REFRESH` | Set to `0` to stop checking followed shows for new episodes (the refresh button still works) |
 
 ## Home stack
 

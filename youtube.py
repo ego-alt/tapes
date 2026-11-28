@@ -1,6 +1,6 @@
-"""Small YouTube helpers shared by the ripper (downloader.py) and the podcast
-feed layer (podcasts.py): URL classification/parsing and the flat-playlist
-metadata fetch. Stdlib only — no Flask, no DB."""
+"""Small YouTube helpers shared by the ripper (downloader.py), the podcast feed
+layer (podcasts.py) and search: URL classification/parsing and the flat-playlist
+metadata fetch, which downloads nothing. Stdlib only — no Flask, no DB."""
 import json
 import subprocess
 import sys
