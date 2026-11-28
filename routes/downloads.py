@@ -5,6 +5,7 @@ from datetime import timedelta
 from flask import Blueprint, Response, abort, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
+import youtube
 from downloader import enqueue, expand_playlist
 from models import DownloadJob, Playlist, db, utcnow
 
@@ -30,6 +31,21 @@ def _panel_jobs(user_id):
                       DownloadJob.dismissed.isnot(True))
               .order_by(DownloadJob.finished_at.desc()).all())
     return _active_jobs(user_id) + recent
+
+
+@downloads_blueprint.route("/api/youtube/search")
+@login_required
+def youtube_search():
+    """Videos on YouTube matching `q` (nothing is downloaded): links to rip,
+    and the channel each came from, to follow as a show."""
+    query = request.args.get("q", "").strip()
+    if not query:
+        abort(400, "Say what to search for.")
+    limit = min(max(request.args.get("limit", 10, type=int), 1), 20)
+    results = youtube.search(query, limit)
+    if results is None:
+        abort(502, "Couldn't search YouTube. Try again later.")
+    return jsonify(results)
 
 
 @downloads_blueprint.route("/api/downloads", methods=["GET"])

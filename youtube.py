@@ -35,6 +35,27 @@ def canonical_watch_url(url: str) -> str:
     return f"https://www.youtube.com/watch?v={vid}" if vid else url
 
 
+def search(query: str, limit: int = 10):
+    """Search YouTube for videos (yt-dlp's ytsearch, metadata only, nothing
+    downloaded). A list of {title, url, channel, channel_url, duration}, or None
+    when YouTube couldn't be asked."""
+    data = flat_playlist_json(f"ytsearch{limit}:{query}", end=limit, timeout=60)
+    if data is None:
+        return None
+    results = []
+    for e in data.get("entries") or []:
+        if not e or not e.get("id"):
+            continue
+        results.append({
+            "title": e.get("title") or "(untitled)",
+            "url": f"https://www.youtube.com/watch?v={e['id']}",
+            "channel": e.get("channel") or e.get("uploader") or "",
+            "channel_url": e.get("channel_url") or e.get("uploader_url") or "",
+            "duration": e.get("duration"),
+        })
+    return results
+
+
 def flat_playlist_json(url: str, *, end: int, timeout: int):
     """yt-dlp's flat-playlist single-JSON dump → parsed dict, or None on failure."""
     result = subprocess.run(
