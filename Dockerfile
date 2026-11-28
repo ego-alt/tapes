@@ -10,6 +10,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchrom
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+# Deno: yt-dlp runs YouTube's player JavaScript in it to get the audio; without
+# a JS runtime YouTube answers 403 to the download. yt-dlp[default] brings the
+# scripts (yt-dlp-ejs).
+COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
+
 COPY pyproject.toml uv.lock /app/
 RUN uv sync --frozen --no-dev --no-install-project
 
