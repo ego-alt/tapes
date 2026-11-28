@@ -1,0 +1,57 @@
+# Weekly: move yt-dlp (and its YouTube scripts, yt-dlp-ejs) to the newest
+# release and open a pull request. YouTube changes often enough that a few
+# months' old yt-dlp stops ripping. Merging the PR deploys it like any commit.
+#
+# A pull request opened with the workflow's own token doesn't start CI, so the
+# tests run here first. Needs Settings → Actions → General → "Allow GitHub
+# Actions to create and approve pull requests".
+name: Bump yt-dlp
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"   # matches the Dockerfile's base image
+      - name: Upgrade yt-dlp in the lockfile
+        id: lock
+        run: |
+          uv lock --upgrade-package yt-dlp --upgrade-package yt-dlp-ejs
+          if git diff --quiet uv.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "version=$(uv tree --frozen --package yt-dlp --depth 0 | awk '/^yt-dlp /{print $2}' | tr -d v)" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Tests
+        if: steps.lock.outputs.changed == 'true'
+        run: uv sync --frozen --all-groups && uv run pytest -q
+      - name: Open or update the pull request
+        if: steps.lock.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: tiny/bump yt-dlp to ${{ steps.lock.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C bump-yt-dlp
+          git commit -am "$TITLE"
+          git push --force origin bump-yt-dlp
+          if gh pr view bump-yt-dlp --json state -q .state 2>/dev/null | grep -q OPEN; then
+            gh pr edit bump-yt-dlp --title "$TITLE"
+          else
+            gh pr create --head bump-yt-dlp --title "$TITLE" \
+              --body "yt-dlp moved to its newest release; the tests passed in the workflow. Merging deploys it to the Pi."
+          fi
