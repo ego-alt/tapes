@@ -115,6 +115,41 @@ class RipError(RuntimeError):
     """A rip failure whose message is already fit to show the user."""
 
 
+RIP_STALL_S = 600   # no word from yt-dlp for this long and it's stopped: one stuck rip mustn't hold up the queue
+_RIP_STALLED = "That download stopped making progress, so it was cancelled. Try again later."
+
+
+class _YtDlp:
+    """yt-dlp running with its output merged into lines; killed if it goes
+    quiet for RIP_STALL_S (a download can be long, but it keeps printing)."""
+
+    def __init__(self, cmd, stall_s: float | None = None):
+        self.stall_s = RIP_STALL_S if stall_s is None else stall_s
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.stalled = False
+        self._heard = time.monotonic()
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _watch(self):
+        while self.proc.poll() is None:
+            if time.monotonic() - self._heard > self.stall_s:
+                self.stalled = True
+                self.proc.kill()
+                return
+            time.sleep(min(5, self.stall_s / 4))
+
+    def __iter__(self):
+        for line in self.proc.stdout:
+            self._heard = time.monotonic()
+            yield line
+
+    def wait(self) -> int:
+        code = self.proc.wait()
+        if self.stalled:
+            raise RipError(_RIP_STALLED)
+        return code
+
+
 # yt-dlp error text -> what to tell the user. First match wins.
 _RIP_ERRORS = [
     (("private video",), "This video is private."),
@@ -336,13 +371,13 @@ def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
         "--no-playlist", "--newline",
         "-o", str(work / "%(title)s.%(ext)s"), job.url,
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = _YtDlp(cmd)
 
     final_mp3 = None
     title = None
     last_pct = -1
     errors, tail = [], []
-    for line in proc.stdout:
+    for line in proc:
         line = line.strip()
         if line.startswith("ERROR"):
             errors.append(line)
@@ -366,8 +401,7 @@ def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
                 job.message = title
                 db.session.commit()
 
-    proc.wait()
-    if proc.returncode != 0:
+    if proc.wait() != 0:
         detail = " | ".join(errors or tail) or "no output"
         log.warning("yt-dlp failed for %s: %s", job.url, detail)
         raise RipError(friendly_rip_error(detail))
@@ -680,9 +714,9 @@ def _download_youtube_audio(url: str, target: pathlib.Path, job) -> pathlib.Path
         "-x", "--audio-format", "mp3", "--audio-quality", "0",
         "--no-playlist", "--newline", "-o", out_tmpl, url,
     ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    proc = _YtDlp(cmd)
     last = -1
-    for line in proc.stdout:
+    for line in proc:
         m = re.search(r"\[download\]\s+([\d.]+)%", line)
         if m:
             pct = int(float(m.group(1)))
@@ -690,8 +724,7 @@ def _download_youtube_audio(url: str, target: pathlib.Path, job) -> pathlib.Path
                 last = pct
                 job.progress = pct
                 db.session.commit()
-    proc.wait()
-    if proc.returncode != 0:
+    if proc.wait() != 0:
         raise RuntimeError("yt-dlp failed")
     if not target.exists():  # paranoia: find the produced file by stem
         cands = sorted(target.parent.glob(target.stem + ".*"))

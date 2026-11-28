@@ -1,8 +1,10 @@
 """Audit 2.2, 2.3, 2.5: rips report what happened, in plain language, as JSON."""
+import sys
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+import downloader
 from downloader import _finish, friendly_rip_error
 from models import DownloadJob, User, db
 
@@ -66,3 +68,17 @@ def test_api_errors_are_json_with_human_messages(client):
     assert r.get_json() == {"error": "Give the tape a name."}
     assert client.get("/api/playlists/999/tracks").status_code == 404
     assert client.get("/api/playlists/999/tracks").is_json
+
+
+def test_a_yt_dlp_that_goes_quiet_is_stopped():
+    proc = downloader._YtDlp([sys.executable, "-c", "print('starting', flush=True); import time; time.sleep(30)"], stall_s=1)
+    assert [line.strip() for line in proc] == ["starting"]
+    with pytest.raises(downloader.RipError, match="stopped making progress"):
+        proc.wait()
+
+
+def test_a_yt_dlp_that_keeps_talking_isnt_stopped():
+    code = "import time\nfor i in range(4):\n    print(i, flush=True); time.sleep(0.4)"
+    proc = downloader._YtDlp([sys.executable, "-c", code], stall_s=1)
+    assert [line.strip() for line in proc] == ["0", "1", "2", "3"]
+    assert proc.wait() == 0
