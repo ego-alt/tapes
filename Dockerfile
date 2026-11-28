@@ -14,6 +14,10 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 # a JS runtime YouTube answers 403 to the download. yt-dlp[default] brings the
 # scripts (yt-dlp-ejs).
 COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
+# A ceiling on Deno's heap: without one, solving a YouTube challenge on the Pi
+# grew until the whole machine was swapping (Nov 2026). Over it, that one rip
+# fails quickly instead.
+ENV DENO_V8_FLAGS=--max-old-space-size=256
 
 COPY pyproject.toml uv.lock /app/
 RUN uv sync --frozen --no-dev --no-install-project
