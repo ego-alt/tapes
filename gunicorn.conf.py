@@ -1,7 +1,9 @@
 bind = "0.0.0.0:5003"
 worker_class = "gthread"
-workers = 2
-threads = 4
+# One worker with threads: a second is ~65 MB more on a Pi with 1.8 GB for
+# the whole stack, and rips run one at a time anyway.
+workers = 1
+threads = 8
 timeout = 120
 keepalive = 2
 accesslog = "-"
