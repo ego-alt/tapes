@@ -145,12 +145,10 @@ def loose_episodes():
 def refresh(sid):
     show = Show.query.filter_by(id=sid, user_id=_uid()).first_or_404()
     try:
-        _meta, eps = podcasts.parse_feed(show.source_url, show.source_type)
+        added = podcasts.refresh_show(show)
     except Exception as e:  # noqa: BLE001
         current_app.logger.info("refresh failed for show %s: %s", sid, e)
         abort(400, "Couldn't check for new episodes. Try again later.")
-    added = podcasts.upsert_episodes(_uid(), show.id, eps)
-    show.last_refreshed_at = utcnow()
     db.session.commit()
     return jsonify({"added": added})
 

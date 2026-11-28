@@ -9,13 +9,20 @@ demand the first time an episode is played — see downloader._process_podcast.
 """
 import calendar
 import datetime as _dt
+import logging
 import pathlib
 import re
 import urllib.request
 from urllib.parse import urlparse
 
 import youtube
-from models import Episode, db
+from models import Episode, Show, db, utcnow
+
+log = logging.getLogger("tapes.podcasts")
+
+# Followed shows are checked for new episodes this often (metadata only: the
+# audio still downloads when an episode is first played).
+REFRESH_EVERY = _dt.timedelta(hours=6)
 
 _UA = "tapes-podcast/1.0 (+https://github.com/ego-alt/tapes)"
 
@@ -198,6 +205,35 @@ def upsert_episodes(user_id: int, show_id, ep_metas) -> int:
         ))
         added += 1
     return added
+
+
+def refresh_show(show) -> int:
+    """Add a followed show's new episodes. Returns how many were new; raises if
+    the feed can't be read. The caller commits."""
+    _meta, eps = parse_feed(show.source_url, show.source_type)
+    added = upsert_episodes(show.user_id, show.id, eps)
+    show.last_refreshed_at = utcnow()
+    return added
+
+
+def refresh_due_show() -> bool:
+    """Refresh the followed show checked longest ago, if it's due. Returns
+    whether one was due. A feed that fails is tried again next round."""
+    show = (Show.query.filter(Show.source_type.in_(("rss", "youtube")), Show.source_url != "")
+            .filter(db.or_(Show.last_refreshed_at.is_(None), Show.last_refreshed_at < utcnow() - REFRESH_EVERY))
+            .order_by(Show.last_refreshed_at).first())   # never-refreshed (NULL) first
+    if show is None:
+        return False
+    try:
+        added = refresh_show(show)
+        if added:
+            log.info("show %s: %d new episode(s)", show.id, added)
+    except Exception as e:  # noqa: BLE001 — one bad feed mustn't stop the others
+        db.session.rollback()
+        log.info("refresh of show %s failed: %s", show.id, e)
+        show.last_refreshed_at = utcnow()
+    db.session.commit()
+    return True
 
 
 def download_show_image(image_url: str, cover_dir, show_id: int) -> bool:

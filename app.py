@@ -59,6 +59,8 @@ def create_app(config=None):
     # Loudness + gapless measurement (audio_analysis.py): on rip, plus a slow
     # background pass over the rest of the library.
     app.config["AUDIO_ANALYSIS"] = os.environ.get("AUDIO_ANALYSIS", "1").lower() in ("1", "true", "yes")
+    # Check followed shows for new episodes every few hours (podcasts.REFRESH_EVERY).
+    app.config["PODCAST_AUTO_REFRESH"] = os.environ.get("PODCAST_AUTO_REFRESH", "1").lower() in ("1", "true", "yes")
     app.config["AUTH_PROXY_HEADER"] = os.environ.get("AUTH_PROXY_HEADER") or None
     app.config["LOCAL_USER"] = os.environ.get("MUSIC_LOCAL_USER", "local")
     # Usernames allowed to delete songs from the shared library or rename an

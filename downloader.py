@@ -1,3 +1,4 @@
+import fcntl
 import json
 import logging
 import os
@@ -8,9 +9,11 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import urllib.request
 from urllib.parse import urlparse
 
+import podcasts
 import youtube
 from cleaning import clean_meta, clean_title, reconcile_artist
 from models import DownloadJob, Episode, Playlist, PlaylistTrack, Track, db, utcnow
@@ -76,10 +79,36 @@ def start_worker(app):
         for (job_id,) in db.session.query(DownloadJob.id).filter_by(status="queued").all():
             _job_queue.put(job_id)
     threading.Thread(target=_loop, args=(app,), daemon=True).start()
+    if app.config.get("PODCAST_AUTO_REFRESH", True):
+        threading.Thread(target=_refresh_loop, args=(app,), daemon=True).start()
     if app.config.get("AUDIO_ANALYSIS", True):
         # Measure loudness + gapless info for the rest of the library, slowly.
         import audio_analysis
         threading.Thread(target=audio_analysis.backfill, args=(app,), daemon=True).start()
+
+
+REFRESH_GAP_S = 60     # between shows, so a dozen channels aren't fetched from YouTube at once
+REFRESH_IDLE_S = 600   # how soon to look again when nothing is due
+
+
+def _refresh_loop(app):
+    """Keep followed shows' episode lists current, one show at a time. Only one
+    gunicorn worker does it: whichever takes the lock file first."""
+    lock = open(pathlib.Path(app.instance_path) / "podcast-refresh.lock", "w")   # held for as long as the loop runs
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock.close()
+        return
+    while True:
+        with app.app_context():
+            try:
+                due = podcasts.refresh_due_show()
+            except Exception as e:  # noqa: BLE001
+                log.warning("podcast refresh failed: %s", e)
+                db.session.rollback()
+                due = False
+        time.sleep(REFRESH_GAP_S if due else REFRESH_IDLE_S)
 
 
 class RipError(RuntimeError):
@@ -553,8 +582,6 @@ def _process_podcast(app, job):
     """Fetch one episode's audio on demand: RSS enclosure over HTTP, or a YouTube
     video via yt-dlp. Metadata-only passes (LLM/art/fingerprint/scan) are skipped —
     episodes live outside the music catalog."""
-    import podcasts
-
     ep = db.session.get(Episode, job.episode_id)
     if ep is None:
         _finish(job, "error", "That episode is no longer in your library.")
