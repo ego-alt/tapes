@@ -5,6 +5,7 @@ from datetime import timedelta
 from flask import Blueprint, Response, abort, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
+import netguard
 import youtube
 from downloader import enqueue, expand_playlist
 from models import DownloadJob, Playlist, db, utcnow
@@ -105,8 +106,10 @@ def stream_jobs():
 @login_required
 def create_job():
     url = (request.json or {}).get("url", "").strip()
-    if not url.startswith(("http://", "https://")):
-        abort(400, "Paste a full link starting with https://")
+    try:
+        netguard.check(url)               # a link into the home network isn't ripped (netguard.py)
+    except netguard.Refused as e:
+        abort(400, str(e))
 
     video_urls, playlist_title, source = expand_playlist(url)
 
