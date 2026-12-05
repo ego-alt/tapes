@@ -39,7 +39,7 @@ window.Offline = (() => {
   }
 
   // ---------- filling the cache ----------
-  let running = null, again = false, report = () => {};
+  let running = null, again = false;
   // Bring down what's wanted and not here, and let go of what's here and not wanted.
   function fill() {
     if (!supported) return Promise.resolve(null);
@@ -58,7 +58,6 @@ window.Offline = (() => {
         const todo = [...[...want].filter((id) => !here.has(id)).map((id) => ["song", id]),
                       ...Object.keys(state.episodes).map(Number).filter((id) => !hereEp.has(id)).map((id) => ["ep", id])];
         total += todo.length;
-        if (todo.length) report({ got, total });
         for (const [kind, id] of todo) {
           if (!navigator.onLine || full) break;
           const ep = kind === "ep";
@@ -71,7 +70,6 @@ window.Offline = (() => {
               "Content-Type": res.headers.get("Content-Type") || "audio/mpeg", "Content-Length": String(blob.size) } }));
             (ep ? hereEp : here).add(id);
             got++;
-            report({ got, total });
             changed();
           } catch (e) {
             if (e && e.name === "QuotaExceededError") full = true;
@@ -128,13 +126,10 @@ window.Offline = (() => {
   return {
     supported,
     onChange: (f) => listeners.add(f),
-    onProgress: (f) => { report = f; },
     ready,
     init,
-    fill,
     // Kept and in the cache: plays with no connection.
     has: (id) => here.has(id),
-    hasEpisode: (id) => hereEp.has(id),
     // Kept (whether or not it's down yet).
     keepsSong: (id) => wanted().has(id),
     keepsSingle: (id) => state.singles.includes(id),
@@ -142,7 +137,7 @@ window.Offline = (() => {
     keepsEpisode: (id) => !!state.episodes[id],
     // Where the player should ask for it: the phone's copy when there is one.
     // (Only once the service worker answers for this page: before that the server would 404.)
-    src: (t) => !navigator.serviceWorker.controller ? null
+    src: (t) => !supported || !navigator.serviceWorker.controller ? null
       : t.kind === "episode" ? (hereEp.has(t.id) ? epUrl(t.id) : null) : (here.has(t.id) ? songUrl(t.id) : null),
     // Everything kept, for the "On this phone" shelf: kept songs first, then each tape's.
     tracks() {
@@ -171,8 +166,5 @@ window.Offline = (() => {
     },
     keepEpisode(ep) { persist(); state.episodes[ep.id] = { id: ep.id, title: ep.title }; save(); return fill(); },
     forgetEpisode(id) { delete state.episodes[id]; save(); return fill(); },
-    async usage() {
-      try { const e = await navigator.storage.estimate(); return e; } catch (_) { return null; }
-    },
   };
 })();

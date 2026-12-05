@@ -898,7 +898,7 @@
     if (ep.status === "ready" && Offline.supported)
       menu.appendChild(Offline.keepsEpisode(ep.id)
         ? menuItem("Remove from this phone", () => { Offline.forgetEpisode(ep.id); toast(`Removed “${ep.title}” from this phone`); }, closeMenu)
-        : menuItem("Keep on this phone", () => keepOnPhone([ep], `“${ep.title}”`, () => Offline.keepEpisode(ep)), closeMenu));
+        : menuItem("Keep on this phone", () => keepOnPhone(`“${ep.title}”`, () => Offline.keepEpisode(ep)), closeMenu));
     if (ep.status === "ready")
       menu.appendChild(menuItem("Remove download", () => removeDownload(ep), closeMenu));
     // A followed show's feed would bring a deleted episode back on the next
@@ -1990,14 +1990,14 @@
     }
     if (Offline.supported) {
       if (Offline.keepsSingle(t.id)) menu.appendChild(menuItem("Remove from this phone", () => forgetSong(t), closeMenu));
-      else if (!Offline.keepsSong(t.id)) menu.appendChild(menuItem("Keep on this phone", () => keepOnPhone([t], `“${t.title}”`, () => Offline.keepSong(t)), closeMenu));
+      else if (!Offline.keepsSong(t.id)) menu.appendChild(menuItem("Keep on this phone", () => keepOnPhone(`“${t.title}”`, () => Offline.keepSong(t)), closeMenu));
     }
     menu.appendChild(menuItem("Edit…", () => openEdit(t)));
     menu.appendChild(menuItem("Delete from library", () => deleteTrack(t), closeMenu, { danger: true }));
     showMenuAt(e);
   }
   // Keep something on this phone, and say how it went once it's down.
-  async function keepOnPhone(items, what, keep) {
+  async function keepOnPhone(what, keep) {
     if (!navigator.onLine) { toast("Connect to keep it on this phone."); return; }
     toast(`Keeping ${what} on this phone…`);
     const r = await keep();
@@ -2160,7 +2160,7 @@
       const tape = currentTape;
       acts.push(Offline.keepsTape(tape.key)
         ? ["Remove from this phone", () => { Offline.forgetTape(tape.key); toast(`“${tape.name}” isn't kept on this phone now`); loadShelf(); }]
-        : ["Keep on this phone", () => keepOnPhone(view, `“${tape.name}”`, () => Offline.keepTape(tape.key, tape.name, view))]);
+        : ["Keep on this phone", () => keepOnPhone(`“${tape.name}”`, () => Offline.keepTape(tape.key, tape.name, view))]);
     }
     if (currentTape?.kind === "user") acts.push(["Delete tape", deleteCurrentTape, false, { danger: true }]);
     return sorts.length && acts.length ? [...sorts, null, ...acts] : [...sorts, ...acts];
@@ -2648,7 +2648,8 @@
     // resume once it's back instead of skipping.
     if (held || !(await serverReachable())) {
       // Out of reach: play on from what's on the phone, else wait for the connection.
-      if (!Offline.src(t) && queue.slice(qi + 1).some((x) => Offline.src(x))) { next(true); return; }
+      const kept = Offline.src(t) ? -1 : queue.findIndex((x, k) => k > qi && Offline.src(x));
+      if (kept > 0) { go(kept, true); return; }
       holdForReconnect();
       return;
     }
@@ -2948,7 +2949,7 @@
       await Offline.ready;   // what's on the phone, before picking up what was playing
       await restorePlaystate();
       updateUpNext();
-      Offline.init().then(() => { markOffline(); if (Offline.count()) loadShelf(); });
+      Offline.init().then(() => { if (Offline.count()) loadShelf(); });   // (the rows redraw through onChange)
       jget("api/downloads").then(handleJobs).catch(() => {});   // rips still running, or finished since last time
       // Fetch the big lists ahead, so even their first opening is from a copy.
       setTimeout(() => ["api/albums", "api/artists", `api/playlists/all/tracks?sort=${savedSort("all")}`]
