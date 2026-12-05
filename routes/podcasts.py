@@ -3,6 +3,7 @@ import pathlib
 from flask import Blueprint, abort, current_app, jsonify, request
 from flask_login import current_user, login_required
 
+import netguard
 import podcasts
 from downloader import enqueue
 from models import DownloadJob, Episode, Show, db, utcnow
@@ -48,6 +49,8 @@ def add():
     stype = podcasts.detect_source(url)
     try:
         show_meta, eps = podcasts.parse_feed(url, stype)
+    except netguard.Refused as e:
+        abort(400, str(e))
     except Exception as e:  # noqa: BLE001 — surface a clean message to the client
         current_app.logger.info("feed add failed for %s: %s", url, e)
         abort(400, "That link isn't a podcast feed. Try the show's RSS link or a YouTube channel.")

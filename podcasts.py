@@ -12,9 +12,9 @@ import datetime as _dt
 import logging
 import pathlib
 import re
-import urllib.request
 from urllib.parse import urlparse
 
+import netguard
 import youtube
 from models import Episode, Show, db, utcnow
 
@@ -25,6 +25,7 @@ log = logging.getLogger("tapes.podcasts")
 REFRESH_EVERY = _dt.timedelta(hours=6)
 
 _UA = "tapes-podcast/1.0 (+https://github.com/ego-alt/tapes)"
+FEED_LIMIT = 20 * 1024 * 1024          # bytes of a feed read; the longest-running shows' are a few MB
 
 
 def detect_source(url: str) -> str:
@@ -71,7 +72,15 @@ def parse_rss(url: str):
     """Return (show_meta, [episode_meta]). Raises ValueError if it isn't a usable feed."""
     import feedparser
 
-    feed = feedparser.parse(url, agent=_UA)
+    try:
+        with netguard.urlopen(url, headers={"User-Agent": _UA}, timeout=30) as r:
+            raw = r.read(FEED_LIMIT)
+            seen = {"content-type": r.headers.get("Content-Type", ""), "content-location": r.geturl()}
+    except netguard.Refused:
+        raise
+    except OSError as e:                  # unreachable, an error status, a timeout
+        raise ValueError("not a readable RSS feed") from e
+    feed = feedparser.parse(raw, response_headers=seen)
     chan = feed.get("feed") or {}
     entries = feed.get("entries") or []
     if not chan.get("title") and not entries:
@@ -244,8 +253,7 @@ def download_show_image(image_url: str, cover_dir, show_id: int) -> bool:
         from io import BytesIO
 
         from PIL import Image
-        req = urllib.request.Request(image_url, headers={"User-Agent": _UA})
-        with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 — user-supplied feed
+        with netguard.urlopen(image_url, headers={"User-Agent": _UA}, timeout=20) as r:
             raw = r.read()
         out_dir = pathlib.Path(cover_dir) / "shows"
         out_dir.mkdir(parents=True, exist_ok=True)

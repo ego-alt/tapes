@@ -10,9 +10,9 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from urllib.parse import urlparse
 
+import netguard
 import podcasts
 import youtube
 from cleaning import clean_meta, clean_title, reconcile_artist
@@ -682,8 +682,7 @@ def _drop_hidden(job, ep):
 
 def _download_enclosure(url: str, target: pathlib.Path, job) -> pathlib.Path:
     """Stream an RSS enclosure to disk, updating job.progress from Content-Length."""
-    req = urllib.request.Request(url, headers={"User-Agent": "tapes-podcast/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as r:  # noqa: S310 — user-supplied feed
+    with netguard.urlopen(url, headers={"User-Agent": "tapes-podcast/1.0"}, timeout=60) as r:
         total = int(r.headers.get("Content-Length") or 0)
         done = 0
         last = -1
