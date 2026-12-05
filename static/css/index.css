@@ -599,6 +599,12 @@ body {
 .first-run-body { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
 .first-run-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; margin: var(--space-2) 0 0 calc(-1 * var(--space-2)); }
 .track-list li.unavailable .tl-title { color: var(--color-text-muted); text-decoration: line-through; }
+/* Kept on this phone (offline.js): a small phone by the time, faint until it's down. Offline,
+   what isn't on the phone fades: it'll be stepped past. */
+.tl-kept { display: none; flex-shrink: 0; color: var(--color-text-muted); font-size: var(--text-sm); margin-right: var(--space-1); }
+.track-list li.kept .tl-kept { display: inline-flex; }
+.track-list li.on-phone .tl-kept { color: var(--color-accent); }
+.track-list li.away { opacity: 0.45; }
 .tl-sub .unknown { font-style: italic; }
 .tl-issues { display: flex; gap: var(--space-1); flex-wrap: wrap; margin-top: 2px; }
 .tl-issue { font-size: var(--text-xs); color: var(--color-accent); border: 1px solid var(--color-border); border-radius: var(--radius-pill); padding: 0 6px; }
