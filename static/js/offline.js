@@ -1,18 +1,18 @@
 // Offline listening: songs, tapes and downloaded episodes kept on this device.
 //
-// What's kept is a list here (localStorage, per device: "on this phone" means this
+// What's kept is a list here (localStorage, per device: "on this device" means this
 // one); the audio is in its own cache, "tapes-audio-v1", each song under
 // offline/<id> and each episode under offline/ep/<id>. The service worker answers
 // those addresses from the cache, byte ranges included (static/js/sw.js), and the
 // player asks for them only for what's kept, so ordinary streaming never goes near
-// any of this. A kept song plays from the phone online too, which spares the
+// any of this. A kept song plays from the device online too, which spares the
 // connection.
 //
-// A song is on the phone while anything keeps it: kept on its own, or on a kept
+// A song is on the device while anything keeps it: kept on its own, or on a kept
 // tape. A kept tape follows the tape: songs added to it come down, songs taken off
 // go (unless kept some other way) whenever it's opened online, and when the app
 // starts. Everything's checked against the cache when the app starts, so a cache the
-// browser cleared shows as not on the phone, and comes down again.
+// browser cleared shows as not on the device, and comes down again.
 window.Offline = (() => {
   const KEY = "tapes-offline-v1", CACHE = "tapes-audio-v1";
   const M = window.MUSIC;
@@ -92,7 +92,7 @@ window.Offline = (() => {
         const m = /\/offline\/(ep\/)?(\d+)$/.exec(new URL(req.url).pathname);
         if (m) (m[1] ? hereEp : here).add(Number(m[2]));
       }
-    } catch (_) { /* no Cache API here: nothing's on the phone */ }
+    } catch (_) { /* no Cache API here: nothing's on the device */ }
   })();
 
   async function init() {
@@ -135,11 +135,11 @@ window.Offline = (() => {
     keepsSingle: (id) => state.singles.includes(id),
     keepsTape: (key) => !!state.tapes[key],
     keepsEpisode: (id) => !!state.episodes[id],
-    // Where the player should ask for it: the phone's copy when there is one.
+    // Where the player should ask for it: the device's copy when there is one.
     // (Only once the service worker answers for this page: before that the server would 404.)
     src: (t) => !supported || !navigator.serviceWorker.controller ? null
       : t.kind === "episode" ? (hereEp.has(t.id) ? epUrl(t.id) : null) : (here.has(t.id) ? songUrl(t.id) : null),
-    // Everything kept, for the "On this phone" shelf: kept songs first, then each tape's.
+    // Everything kept, for the "On this device" shelf: kept songs first, then each tape's.
     tracks() {
       const seen = new Set(), out = [];
       const add = (id) => { if (!seen.has(id) && state.songs[id]) { seen.add(id); out.push(state.songs[id]); } };
