@@ -4,7 +4,7 @@ What's left to do. What's built is in the README; how it got there is in git his
 
 ## Next
 
-- **Keep an album or artist on this phone**, as a tape can be (offline.js keeps songs by id; it needs only the menu item and a way to follow the album). *Small.*
+- **Keep an album or artist on this device**, as a tape can be (offline.js keeps songs by id; it needs only the menu item and a way to follow the album). *Small.*
 - **Recently played / Recently added rows** at the top of Music (the remembered sort covers it for now). *Small.*
 - **Search podcasts from the shelf too.** The shelf searches the whole music library; episodes are only searchable inside a show. Move search to the server if libraries outgrow the browser. *Medium.*
 

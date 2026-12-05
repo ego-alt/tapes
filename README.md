@@ -40,7 +40,7 @@ Eight designs, all in one palette of red, orange, mustard and brown on cream: th
 - **Podcasts**: follow RSS feeds or YouTube channels, checked for new episodes every six hours; an episode downloads when you first play it and streams while it does, with skips, speed and resume.
 - **Safe edits**: deletes go to a 30-day trash with Undo; artist renames show any merge first.
 - **Installable**, and works offline once loaded.
-- **On this phone**: keep a tape, a song or a downloaded episode on the device (its ⋯ menu), and it plays with no connection, from the phone's copy even online. A kept tape follows the tape as it changes. Offline, what isn't on the phone is dimmed and stepped past. The list is per device; the audio sits in the browser's cache (`static/js/offline.js`, `static/js/sw.js`).
+- **On this device**: keep a tape, a song or a downloaded episode on the phone or laptop you're using (its ⋯ menu), and it plays with no connection, from the device's copy even online. A kept tape follows the tape as it changes. Offline, what isn't on the device is dimmed and stepped past. The list is per device; the audio sits in the browser's cache (`static/js/offline.js`, `static/js/sw.js`).
 
 ## Run it
 

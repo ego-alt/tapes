@@ -18,11 +18,11 @@
   // audio URL while the download runs in the background.
   const canStreamRemote = (t) => t.kind === "episode" && t.status !== "ready"
     && t.source_type === "rss" && /^https?:/.test(t.source_url || "");
-  // A song or episode kept on this phone plays from there (offline.js), online or not.
+  // A song or episode kept on this device plays from there (offline.js), online or not.
   const srcUrl = (t) => Offline.src(t) || (t.kind === "episode"
     ? (canStreamRemote(t) ? t.source_url : M.epStreamBase + t.id)
     : streamUrl(t.id));
-  // Whether it can play right now: anything online, only what's on the phone offline.
+  // Whether it can play right now: anything online, only what's on the device offline.
   const playableNow = (t) => navigator.onLine || !!Offline.src(t);
   const artUrl = (t) => t.kind === "episode"
     ? (t.show_id ? M.epEpisodeCoverBase + t.id : null)
@@ -180,7 +180,7 @@
     repeat: svgIcon('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
     repeatOne: svgIcon('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/><path d="M11 10h1v4"/>'),
     list: svgIcon('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'),
-    phone: svgIcon('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6.5m-3-3 3 3 3-3"/>'),
+    device: svgIcon('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 8v6.5m-3-3 3 3 3-3"/>'),
     chevronUp: svgIcon('<path d="m6 15 6-6 6 6"/>'),
     back15: svgIcon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.5" font-size="7.5" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">15</text>'),
     fwd30: svgIcon('<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.5" font-size="7.5" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">30</text>'),
@@ -233,10 +233,10 @@
     const list = $("shelfList");
     list.innerHTML = "";
     const icon = { all: ICONS.list, singles: ICONS.note, albums: ICONS.disc, artists: ICONS.artist, tidy: ICONS.sparkle,
-                   phone: ICONS.phone };
-    // What's kept on this phone, when anything is: its list lives here, so it opens offline.
+                   device: ICONS.device };
+    // What's kept on this device, when anything is: its list lives here, so it opens offline.
     const kept = Offline.count();
-    const shelves = kept ? [...shelf.filter((x) => x.kind !== "user"), { key: "phone", name: "On this phone", kind: "phone", count: kept },
+    const shelves = kept ? [...shelf.filter((x) => x.kind !== "user"), { key: "device", name: "On this device", kind: "device", count: kept },
                             ...shelf.filter((x) => x.kind === "user")] : shelf;
     let sepDone = false;
     shelves.forEach((s) => {
@@ -285,7 +285,7 @@
     const tok = ++navToken;
     const sortable = key === "all" || key === "singles";
     currentSort = sortable ? savedSort(key) : "default";
-    const data = key === "phone" ? Offline.tracks()
+    const data = key === "device" ? Offline.tracks()
       : await quickGet(`api/playlists/${key}/tracks?sort=${currentSort}`, tok, (fresh) => {
         view = fresh; applySearch(); Offline.syncTape(key, fresh);
       });
@@ -897,8 +897,8 @@
       menu.appendChild(menuItem("Move to show…", () => openAssignMenu(e, ep)));
     if (ep.status === "ready" && Offline.supported)
       menu.appendChild(Offline.keepsEpisode(ep.id)
-        ? menuItem("Remove from this phone", () => { Offline.forgetEpisode(ep.id); toast(`Removed “${ep.title}” from this phone`); }, closeMenu)
-        : menuItem("Keep on this phone", () => keepOnPhone(`“${ep.title}”`, () => Offline.keepEpisode(ep)), closeMenu));
+        ? menuItem("Remove from this device", () => { Offline.forgetEpisode(ep.id); toast(`Removed “${ep.title}” from this device`); }, closeMenu)
+        : menuItem("Keep on this device", () => keepOnDevice(`“${ep.title}”`, () => Offline.keepEpisode(ep)), closeMenu));
     if (ep.status === "ready")
       menu.appendChild(menuItem("Remove download", () => removeDownload(ep), closeMenu));
     // A followed show's feed would bring a deleted episode back on the next
@@ -1096,14 +1096,14 @@
   }
 
   function renderTracks(list) { renderTrackRows(list); markOffline(); keepMenu($("trackList")); }
-  // Each song row: kept on this phone (and whether it's down yet), and offline, out of reach.
+  // Each song row: kept on this device (and whether it's down yet), and offline, out of reach.
   function markOffline() {
     const online = navigator.onLine;
     [...$("trackList").children].forEach((li) => {
       const id = Number(li.dataset.id);
       if (!id) return;
       li.classList.toggle("kept", Offline.keepsSong(id));
-      li.classList.toggle("on-phone", Offline.has(id));
+      li.classList.toggle("on-device", Offline.has(id));
       li.classList.toggle("away", !online && !Offline.has(id));
     });
   }
@@ -1116,7 +1116,7 @@
       el.firstChild.textContent = q ? `Nothing matches “${q}”.`
         : currentTape && currentTape.kind === "user" ? "This tape is empty. Tap + on any song to add it here."
         : currentTape && currentTape.key === "tidy" ? "Nothing needs tidying."
-        : currentTape && currentTape.key === "phone" ? "Nothing's on this phone yet. A tape's ⋯ or a song's ⋯ can keep it here."
+        : currentTape && currentTape.key === "device" ? "Nothing's on this device yet. A tape's ⋯ or a song's ⋯ can keep it here."
         : "No songs yet. Tap + Add to rip one from a link.";
       return;
     }
@@ -1136,7 +1136,7 @@
       const handle = reorderable ? `<span class="tl-drag drag-handle" title="Drag to reorder" aria-hidden="true">${ICONS.grip}</span>` : "";
       li.innerHTML = `${handle}<span class="tl-num">${i + 1}</span>
         <span class="tl-meta"><div class="tl-title"></div><div class="tl-sub"></div></span>
-        <span class="tl-kept ico" title="On this phone" aria-label="On this phone">${ICONS.phone}</span>
+        <span class="tl-kept ico" title="On this device" aria-label="On this device">${ICONS.device}</span>
         <span class="tl-dur">${t.duration ? fmt(t.duration) : ""}</span>
         <button class="tl-add tl-addto" title="Add to…" aria-label="Add to tape or queue">${ICONS.plus}</button>
         <button class="tl-add tl-more" title="More" aria-label="More">${ICONS.more}</button>`;
@@ -1229,7 +1229,7 @@
   function playFromList(list, i) {
     // Offline, a tap that can't play anything changes nothing (what's playing plays on).
     if (!navigator.onLine && !(shuffleOn ? list : list.slice(i)).some(playableNow)) {
-      toast("That isn't on this phone, and nothing after it is.");
+      toast("That isn't on this device, and nothing after it is.");
       return;
     }
     newTape(list);
@@ -1246,11 +1246,11 @@
   }
   function loadCurrent(autoplay) {
     if (queue[qi] && !playableNow(queue[qi])) {
-      // Offline: on to the next song that's on this phone (newer, for episodes).
+      // Offline: on to the next song that's on this device (newer, for episodes).
       const step = activeIsEpisode() ? -1 : 1;
       let j = qi;
       do { j += step; } while (queue[j] && !playableNow(queue[j]));
-      if (!queue[j]) { audio.pause(); toast("Nothing more on this phone to play offline."); return; }
+      if (!queue[j]) { audio.pause(); toast("Nothing more on this device to play offline."); return; }
       qi = j;
     }
     const t = queue[qi];
@@ -1989,28 +1989,28 @@
       menu.appendChild(menuItem("Remove from tape", () => removeFromTape(t), closeMenu));
     }
     if (Offline.supported) {
-      if (Offline.keepsSingle(t.id)) menu.appendChild(menuItem("Remove from this phone", () => forgetSong(t), closeMenu));
-      else if (!Offline.keepsSong(t.id)) menu.appendChild(menuItem("Keep on this phone", () => keepOnPhone(`“${t.title}”`, () => Offline.keepSong(t)), closeMenu));
+      if (Offline.keepsSingle(t.id)) menu.appendChild(menuItem("Remove from this device", () => forgetSong(t), closeMenu));
+      else if (!Offline.keepsSong(t.id)) menu.appendChild(menuItem("Keep on this device", () => keepOnDevice(`“${t.title}”`, () => Offline.keepSong(t)), closeMenu));
     }
     menu.appendChild(menuItem("Edit…", () => openEdit(t)));
     menu.appendChild(menuItem("Delete from library", () => deleteTrack(t), closeMenu, { danger: true }));
     showMenuAt(e);
   }
-  // Keep something on this phone, and say how it went once it's down.
-  async function keepOnPhone(what, keep) {
-    if (!navigator.onLine) { toast("Connect to keep it on this phone."); return; }
-    toast(`Keeping ${what} on this phone…`);
+  // Keep something on this device, and say how it went once it's down.
+  async function keepOnDevice(what, keep) {
+    if (!navigator.onLine) { toast("Connect to keep it on this device."); return; }
+    toast(`Keeping ${what} on this device…`);
     const r = await keep();
     loadShelf();
     if (!r) return;
-    if (r.full) toast("This phone's out of room for more. Remove something from it first.");
+    if (r.full) toast("This device is out of room for more. Remove something from it first.");
     else if (r.failed) toast(`${r.got} of ${r.total} came down; the rest will when the connection's better.`);
-    else toast(`${what} is on this phone`);
+    else toast(`${what} is on this device`);
   }
   function forgetSong(t) {
     const stays = Offline.forgetSong(t.id);
-    toast(stays ? `“${t.title}” stays on this phone with a tape you kept` : `Removed “${t.title}” from this phone`);
-    if (currentTape?.key === "phone" && !stays) { view = view.filter((x) => x.id !== t.id); applySearch(); }
+    toast(stays ? `“${t.title}” stays on this device with a tape you kept` : `Removed “${t.title}” from this device`);
+    if (currentTape?.key === "device" && !stays) { view = view.filter((x) => x.id !== t.id); applySearch(); }
     loadShelf();
   }
   async function removeFromTape(t) {
@@ -2159,8 +2159,8 @@
     if (currentTape?.kind === "user" && Offline.supported) {
       const tape = currentTape;
       acts.push(Offline.keepsTape(tape.key)
-        ? ["Remove from this phone", () => { Offline.forgetTape(tape.key); toast(`“${tape.name}” isn't kept on this phone now`); loadShelf(); }]
-        : ["Keep on this phone", () => keepOnPhone(`“${tape.name}”`, () => Offline.keepTape(tape.key, tape.name, view))]);
+        ? ["Remove from this device", () => { Offline.forgetTape(tape.key); toast(`“${tape.name}” isn't kept on this device now`); loadShelf(); }]
+        : ["Keep on this device", () => keepOnDevice(`“${tape.name}”`, () => Offline.keepTape(tape.key, tape.name, view))]);
     }
     if (currentTape?.kind === "user") acts.push(["Delete tape", deleteCurrentTape, false, { danger: true }]);
     return sorts.length && acts.length ? [...sorts, null, ...acts] : [...sorts, ...acts];
@@ -2647,7 +2647,7 @@
     // unsupported source): if the server can't be reached, hold the place and
     // resume once it's back instead of skipping.
     if (held || !(await serverReachable())) {
-      // Out of reach: play on from what's on the phone, else wait for the connection.
+      // Out of reach: play on from what's on the device, else wait for the connection.
       const kept = Offline.src(t) ? -1 : queue.findIndex((x, k) => k > qi && Offline.src(x));
       if (kept > 0) { go(kept, true); return; }
       holdForReconnect();
@@ -2722,7 +2722,7 @@
   window.addEventListener("online", () => { markOffline(); if (held) resumeAfterReconnect(); });
   window.addEventListener("offline", markOffline);
   Offline.onChange(markOffline);
-  // (A song on the phone needs no connection: a moment's wait there is just the start.)
+  // (A song on the device needs no connection: a moment's wait there is just the start.)
   audio.addEventListener("waiting", () => {
     const t = currentTrack();
     if (!navigator.onLine && !(t && Offline.src(t))) holdForReconnect();
@@ -2946,7 +2946,7 @@
   (async () => {
     try {
       await loadShelf();
-      await Offline.ready;   // what's on the phone, before picking up what was playing
+      await Offline.ready;   // what's on the device, before picking up what was playing
       await restorePlaystate();
       updateUpNext();
       Offline.init().then(() => { if (Offline.count()) loadShelf(); });   // (the rows redraw through onChange)
