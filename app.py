@@ -113,6 +113,13 @@ def create_app(config=None):
 
     @app.get("/healthz")
     def healthz():
+        # The music lives on a USB disk. If it drops off, the mount shows the empty
+        # folder underneath and Tapes would quietly look empty: say unhealthy instead,
+        # so Monitor shows it. MEDIA_MARKER names a file kept on the disk; unset (as
+        # in development) nothing is checked.
+        marker = os.environ.get("MEDIA_MARKER")
+        if marker and not (pathlib.Path(app.config["MUSIC_DIR"]) / marker).is_file():
+            return "the music disk isn't there", 503
         return "", 200
 
     @app.after_request
