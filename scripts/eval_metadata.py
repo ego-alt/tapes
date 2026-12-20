@@ -43,8 +43,8 @@ def main():
 
     results = {}
     if use_llm:
-        from llm_cleaning import correct_tracks_batch
-        results = correct_tracks_batch(
+        from llm_cleaning import correct_tracks
+        results = correct_tracks(
             items,
             on_item=lambda n, total: print(f"\r{n}/{total}", end="", file=sys.stderr),
         )

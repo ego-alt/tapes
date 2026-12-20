@@ -1803,7 +1803,7 @@
     await reloadCurrentList();
     const n = (k) => `${k} song${k === 1 ? "" : "s"}`;
     toast(`Tidied ${n(ids.length)} — ${changed ? `${changed} changed` : "nothing needed changing"}`
-      + (ai ? "" : ". AI tidying isn't set up (add ANTHROPIC_API_KEY)"));
+      + (ai ? "" : ". AI tidying isn't set up (set LLM_API_KEY and LLM_MODEL)"));
   }
   async function tidyAll() {
     toast("Tidying…");

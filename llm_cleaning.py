@@ -1,11 +1,10 @@
-"""LLM-assisted metadata correction (model from LLM_MODEL; local server or Anthropic API,
-via the shared llm-caller package).
+"""LLM-assisted metadata correction, by the stack's model through the shared
+llm-caller package (LLM_API_KEY, LLM_MODEL, LLM_BASE_URL).
 
 Layered on top of the deterministic `cleaning.py`, never a replacement for it:
-`clean_meta` runs first as a cheap, offline pass *and* as the fallback whenever
-the LLM is unavailable (no API key), errors, or returns low confidence — so a
-flaky network or a bad model day can never leave a track worse than the
-deterministic result.
+`clean_meta` runs first *and* is the fallback whenever the model isn't set up,
+isn't answering (the mini is off or busy), errs, or returns low confidence, so
+a bad model day can never leave a track worse than the deterministic result.
 
 What the model does:
   - Corrects title/artist (cruft removal, capitalization, Artist/Title split,
@@ -19,13 +18,15 @@ What the model does:
   - Gives the track number when the playlist is the album in order.
 
 Two entry points share one request shape:
-  correct_track(meta)           -> one synchronous call (per rip)
-  correct_tracks_batch(items)   -> correct_track, one at a time (flask retag --llm)
+  correct_track(meta)     -> one call (per rip, and per track for Tidy)
+  correct_tracks(items)   -> correct_track for each, stopping if the model stops answering (flask retag --llm)
 
 Structured output is via a forced tool call, so the model must return a typed
 object — no free-text parsing.
 """
 import logging
+
+import llm_caller
 
 log = logging.getLogger("tapes.llm")
 
@@ -107,19 +108,6 @@ _SYSTEM = (
 )
 
 
-def _client():
-    """The llm-caller client, or None when unavailable (no key, no package,
-    no model → caller falls back to deterministic)."""
-    try:
-        import llm_caller
-    except ImportError:
-        return None
-    try:
-        return llm_caller.client()
-    except llm_caller.LLMError:
-        return None
-
-
 def _user_content(meta: dict) -> str:
     # Only non-empty fields are sent. Per-rip calls carry the source signals;
     # the bulk retag path has just filename + current tags.
@@ -144,11 +132,8 @@ def _user_content(meta: dict) -> str:
 
 
 def _params(meta: dict) -> dict:
-    import llm_caller
-
     return dict(
-        model=llm_caller.model(),
-        max_tokens=512,
+        max_tokens=2000,  # room for a local model's thinking before the tool call
         temperature=0,
         system=_SYSTEM,
         tools=[_TOOL],
@@ -177,42 +162,37 @@ def _normalize(raw: dict) -> dict:
 
 
 def _parse(message) -> dict | None:
-    for block in getattr(message, "content", []):
-        if getattr(block, "type", None) == "tool_use" and block.name == "corrected_metadata":
-            return _normalize(block.input)
-    return None
+    raw = llm_caller.tool_input(message, "corrected_metadata")
+    return _normalize(raw) if raw is not None else None
 
 
 def correct_track(meta: dict) -> dict | None:
-    """One synchronous correction. Returns the normalized dict, or None on any failure
-    (no key, network error, bad response) so the caller can fall back to deterministic."""
-    client = _client()
-    if client is None:
+    """One correction. Returns the normalized dict, or None when the model isn't set
+    up or answering, or the call fails, so the caller falls back to deterministic."""
+    if not llm_caller.available():
         return None
     try:
-        msg = client.messages.create(**_params(meta))
-    except Exception as e:  # noqa: BLE001 — any failure → deterministic fallback
-        # Key set but the call failed (e.g. insufficient credit, rate limit, auth).
+        message = llm_caller.complete(**_params(meta))
+    except llm_caller.LLMError as e:
         log.warning("LLM tag correction failed (%s); using deterministic cleanup", e)
         return None
-    return _parse(msg)
+    return _parse(message)
 
 
-def correct_tracks_batch(items, *, on_item=None) -> dict:
-    """Correct many tracks, one call at a time (the local server has no Batches API,
-    and the same path should serve the cloud too).
+def correct_tracks(items, *, on_item=None) -> dict:
+    """Correct many tracks, one call at a time; stops when the model stops answering.
 
-    items: iterable of (custom_id, meta). Returns {custom_id: corrected_dict | None};
-    each track falls back independently (correct_track returns None on failure).
-    Returns {} immediately if the LLM is unavailable. on_item(n, total) is called
-    after each track so callers can show progress.
+    items: iterable of (custom_id, meta). Returns {custom_id: corrected_dict | None}
+    for the tracks it got to (each falls back on its own when its answer is None).
+    on_item(n, total) is called after each track so callers can show progress.
     """
-    if _client() is None:
-        return {}
-
     item_list = list(items)
     results: dict = {}
     for n, (cid, meta) in enumerate(item_list, 1):
+        if not llm_caller.available():
+            if n > 1:
+                log.warning("the model stopped answering after %d of %d tracks", n - 1, len(item_list))
+            break
         results[str(cid)] = correct_track(meta)
         if on_item:
             on_item(n, len(item_list))

@@ -181,7 +181,7 @@ def register_cli(app):
     @app.cli.command("retag")
     @click.option("--write", is_flag=True, help="Apply changes (default: dry run / preview).")
     @click.option("--llm", is_flag=True,
-                  help="Use Claude (Batches API) to correct + enrich tags, not just deterministic cleanup.")
+                  help="Also correct + enrich tags with the LLM (LLM_MODEL), not just deterministic cleanup.")
     @click.option("--pending", is_flag=True,
                   help="Only tracks flagged needs_llm (rips whose LLM pass was missed). "
                        "The flag is cleared once the LLM call goes through.")
@@ -225,7 +225,7 @@ def register_cli(app):
         # With --llm, send the (deterministically-cleaned) tags through the LLM.
         corrections = {}
         if llm:
-            from llm_cleaning import correct_tracks_batch
+            from llm_cleaning import correct_tracks
             items = [
                 (str(i), {
                     "filename": e["path"].stem,
@@ -236,15 +236,16 @@ def register_cli(app):
                 for i, e in enumerate(entries)
             ]
             click.echo(f"correcting {len(items)} track(s) with the LLM…")
-            corrections = correct_tracks_batch(
+            corrections = correct_tracks(
                 items,
                 on_item=lambda n, total: click.echo(f"\r  {n}/{total}", nl=False),
             )
             if items:
                 click.echo()
-            if not corrections:
-                click.echo("! no LLM results (key or model unset, or the calls failed "
-                           "— check the log) — falling back to deterministic")
+            answered = sum(c is not None for c in corrections.values())
+            if answered < len(items):
+                click.echo(f"! the LLM answered for {answered} of {len(items)} (not set up, or it stopped "
+                           "answering; see the log): the rest stay deterministic, and --pending picks them up later")
 
         # Snapped against the library as it stands at the start of the run, so the
         # first-seen spelling wins and casing variants across the library collapse

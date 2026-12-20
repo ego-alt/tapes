@@ -1,8 +1,9 @@
 """Library-side metadata fixes the page can trigger: re-run the rip cleanup on
 existing songs ("tidy"), and edit a whole album (name, artist, cover). Each one
 writes the file tags and keeps the DB row (and cover thumbnail) in step."""
-import os
 import pathlib
+
+import llm_caller
 
 from models import Track, db
 from scan import _write_cover, partial_hash
@@ -39,12 +40,12 @@ def set_cover(app, track, jpg_bytes: bytes) -> bool:
 
 
 def ai_available(app) -> bool:
-    return bool(app.config.get("LLM_CLEANING", True) and os.environ.get("LLM_API_KEY"))
+    return bool(app.config.get("LLM_CLEANING", True) and llm_caller.enabled())
 
 
 def tidy_tracks(app, tracks) -> dict:
     """Run the same cleanup a rip gets: deterministic title/artist cleanup, the
-    Claude pass when a key is set, and a MusicBrainz cover when one is missing."""
+    LLM pass when the model is set up, and a MusicBrainz cover when one is missing."""
     from downloader import _clean_tag
     use_llm = ai_available(app)
     changed = []
