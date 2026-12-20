@@ -5,7 +5,8 @@ WORKDIR /app
 
 # ffmpeg: required by yt-dlp audio extraction.
 # libchromaprint-tools: provides `fpcalc` for acoustic-fingerprint dedup.
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools \
+# git: uv sync needs it to fetch llm-caller from GitHub.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools git \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
