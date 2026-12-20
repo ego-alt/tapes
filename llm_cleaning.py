@@ -1,4 +1,5 @@
-"""LLM-assisted metadata correction (Anthropic Claude — Haiku 4.5).
+"""LLM-assisted metadata correction (model from LLM_MODEL; local server or Anthropic API,
+via the shared llm-caller package).
 
 Layered on top of the deterministic `cleaning.py`, never a replacement for it:
 `clean_meta` runs first as a cheap, offline pass *and* as the fallback whenever
@@ -19,18 +20,14 @@ What the model does:
 
 Two entry points share one request shape:
   correct_track(meta)           -> one synchronous call (per rip)
-  correct_tracks_batch(items)   -> Message Batches API, 50% cost (flask retag --llm)
+  correct_tracks_batch(items)   -> correct_track, one at a time (flask retag --llm)
 
 Structured output is via a forced tool call, so the model must return a typed
 object — no free-text parsing.
 """
 import logging
-import os
-import time
 
 log = logging.getLogger("tapes.llm")
-
-MODEL = "claude-haiku-4-5"
 
 _TOOL = {
     "name": "corrected_metadata",
@@ -111,14 +108,16 @@ _SYSTEM = (
 
 
 def _client():
-    """Anthropic client, or None when unavailable (no key / package → caller falls back)."""
-    if not os.getenv("ANTHROPIC_API_KEY"):
-        return None
+    """The llm-caller client, or None when unavailable (no key, no package,
+    no model → caller falls back to deterministic)."""
     try:
-        import anthropic
+        import llm_caller
     except ImportError:
         return None
-    return anthropic.Anthropic()
+    try:
+        return llm_caller.client()
+    except llm_caller.LLMError:
+        return None
 
 
 def _user_content(meta: dict) -> str:
@@ -145,8 +144,10 @@ def _user_content(meta: dict) -> str:
 
 
 def _params(meta: dict) -> dict:
+    import llm_caller
+
     return dict(
-        model=MODEL,
+        model=llm_caller.model(),
         max_tokens=512,
         temperature=0,
         system=_SYSTEM,
@@ -197,42 +198,22 @@ def correct_track(meta: dict) -> dict | None:
     return _parse(msg)
 
 
-def correct_tracks_batch(items, *, poll_secs: int = 15, on_status=None) -> dict:
-    """Correct many tracks via the Message Batches API (50% cheaper, async).
+def correct_tracks_batch(items, *, on_item=None) -> dict:
+    """Correct many tracks, one call at a time (the local server has no Batches API,
+    and the same path should serve the cloud too).
 
-    items: iterable of (custom_id, meta). Returns {custom_id: corrected_dict | None}.
-    Returns {} immediately if the API key is missing.
+    items: iterable of (custom_id, meta). Returns {custom_id: corrected_dict | None};
+    each track falls back independently (correct_track returns None on failure).
+    Returns {} immediately if the LLM is unavailable. on_item(n, total) is called
+    after each track so callers can show progress.
     """
-    client = _client()
-    if client is None:
+    if _client() is None:
         return {}
-
-    from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
-    from anthropic.types.messages.batch_create_params import Request
 
     item_list = list(items)
-    requests = [
-        Request(custom_id=str(cid), params=MessageCreateParamsNonStreaming(**_params(meta)))
-        for cid, meta in item_list
-    ]
-    if not requests:
-        return {}
-
-    try:
-        batch = client.messages.batches.create(requests=requests)
-        while True:
-            b = client.messages.batches.retrieve(batch.id)
-            if b.processing_status == "ended":
-                break
-            if on_status:
-                on_status(b)
-            time.sleep(poll_secs)
-
-        results: dict = {}
-        for r in client.messages.batches.results(batch.id):
-            results[r.custom_id] = _parse(r.result.message) if r.result.type == "succeeded" else None
-        return results
-    except Exception as e:  # noqa: BLE001 — whole-batch failure → caller falls back
-        # e.g. insufficient credit, auth, or a network drop mid-poll.
-        log.warning("LLM batch failed (%s); falling back to deterministic", e)
-        return {}
+    results: dict = {}
+    for n, (cid, meta) in enumerate(item_list, 1):
+        results[str(cid)] = correct_track(meta)
+        if on_item:
+            on_item(n, len(item_list))
+    return results

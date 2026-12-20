@@ -39,7 +39,7 @@ def set_cover(app, track, jpg_bytes: bytes) -> bool:
 
 
 def ai_available(app) -> bool:
-    return bool(app.config.get("LLM_CLEANING", True) and os.environ.get("ANTHROPIC_API_KEY"))
+    return bool(app.config.get("LLM_CLEANING", True) and os.environ.get("LLM_API_KEY"))
 
 
 def tidy_tracks(app, tracks) -> dict:

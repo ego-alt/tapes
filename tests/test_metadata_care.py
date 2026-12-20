@@ -62,7 +62,7 @@ def test_album_cover_upload(app, client, add_track):
 
 
 def test_tidy_runs_deterministic_cleanup_without_a_key(app, client, add_track, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     t = add_track(title="The Reels - Warm Static (Official Video)", artist=None)
     r = client.post("/api/tracks/tidy", json={"track_ids": [t.id]}).get_json()
     assert r["tidied"] == 1 and r["ai"] is False

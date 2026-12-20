@@ -61,7 +61,9 @@ Tests and lint: `uv run pytest` and `uv run ruff check .`
 | Variable | Does |
 |---|---|
 | `MUSIC_DIR` | Where the MP3s live |
-| `ANTHROPIC_API_KEY` | Turns on the Claude tag pass (optional) |
+| `LLM_API_KEY` | Turns on the LLM tag pass (optional; any value works) |
+| `LLM_MODEL` | Model id for the tag pass, e.g. `qwen4-35b-a3b` |
+| `LLM_BASE_URL` | Endpoint override for the local server (optional) |
 | `LLM_CLEANING`, `ART_LOOKUP`, `FINGERPRINT_DEDUP` | Set to `0` to turn a pass off |
 | `MUSICBRAINZ_CONTACT` | Your email or URL, for MusicBrainz's user-agent policy |
 | `TAPES_ADMINS` | Usernames allowed to delete songs and rename artists library-wide |
@@ -88,7 +90,7 @@ uv run flask --app app:create_app purge-trash [--days 30]   # empty the trash
 uv run flask --app app:create_app db migrate -m "what changed"   # after editing models.py
 ```
 
-`retag` and `art` only preview until you add `--write`. `uv run python scripts/eval_metadata.py [--llm]` scores the cleanup against ~670 real YouTube titles and playlists in `tests/fixtures`. `retag --llm` uses the Message Batches API (about half price, can take up to an hour); `retag --llm --pending` sweeps up rips whose Claude pass was skipped.
+`retag` and `art` only preview until you add `--write`. `uv run python scripts/eval_metadata.py [--llm]` scores the cleanup against ~670 real YouTube titles and playlists in `tests/fixtures`. `retag --llm` corrects tracks one at a time through the configured model; `retag --llm --pending` sweeps up rips whose LLM pass was skipped.
 
 `analyze` writes standard ReplayGain tags into each file (tags only; the audio is untouched), so other players get the same levelling.
 

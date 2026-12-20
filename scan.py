@@ -222,7 +222,7 @@ def register_cli(app):
                 "track": track_by_path.get(str(p.relative_to(music_dir))),
             })
 
-        # With --llm, send the (deterministically-cleaned) tags through Claude in one batch.
+        # With --llm, send the (deterministically-cleaned) tags through the LLM.
         corrections = {}
         if llm:
             from llm_cleaning import correct_tracks_batch
@@ -235,14 +235,16 @@ def register_cli(app):
                 })
                 for i, e in enumerate(entries)
             ]
-            click.echo(f"submitting {len(items)} track(s) to Claude (Batches API)…")
+            click.echo(f"correcting {len(items)} track(s) with the LLM…")
             corrections = correct_tracks_batch(
                 items,
-                on_status=lambda b: click.echo(f"  batch {b.processing_status}…"),
+                on_item=lambda n, total: click.echo(f"\r  {n}/{total}", nl=False),
             )
+            if items:
+                click.echo()
             if not corrections:
-                click.echo("! no LLM results (key unset, or the batch failed — check the log) "
-                           "— falling back to deterministic")
+                click.echo("! no LLM results (key or model unset, or the calls failed "
+                           "— check the log) — falling back to deterministic")
 
         # Snapped against the library as it stands at the start of the run, so the
         # first-seen spelling wins and casing variants across the library collapse

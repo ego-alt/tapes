@@ -1,7 +1,7 @@
 """Score metadata cleanup against the real YouTube cases in tests/fixtures.
 
     uv run python scripts/eval_metadata.py            # deterministic only
-    uv run python scripts/eval_metadata.py --llm      # also the LLM (needs ANTHROPIC_API_KEY; uses the Batch API)
+    uv run python scripts/eval_metadata.py --llm      # also the LLM (needs LLM_API_KEY and LLM_MODEL)
     uv run python scripts/eval_metadata.py --llm -v   # list every miss
 
 Titles are compared ignoring case, spacing and punctuation, so the LLM fixing
@@ -44,9 +44,13 @@ def main():
     results = {}
     if use_llm:
         from llm_cleaning import correct_tracks_batch
-        results = correct_tracks_batch(items, on_status=lambda b: print("batch:", b.processing_status, file=sys.stderr))
+        results = correct_tracks_batch(
+            items,
+            on_item=lambda n, total: print(f"\r{n}/{total}", end="", file=sys.stderr),
+        )
+        print(file=sys.stderr)
         if not results:
-            sys.exit("LLM unavailable: set ANTHROPIC_API_KEY")
+            sys.exit("LLM unavailable: set LLM_API_KEY and LLM_MODEL (see .env.example)")
 
     def score(name, rows):
         ok = sum(1 for r in rows if r[0])

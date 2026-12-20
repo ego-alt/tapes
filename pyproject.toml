@@ -4,13 +4,13 @@ version = "0.1.0"
 description = "Personal cassette-deck music streamer for the home stack"
 requires-python = ">=3.11"
 dependencies = [
-    "anthropic>=0.49.0",
     "feedparser>=6.0.12",
     "flask>=3.1.0",
     "flask-login>=0.6.3",
     "flask-migrate>=4.0",
     "flask-sqlalchemy>=3.1.1",
     "gunicorn>=23.0.0",
+    "llm-caller @ git+https://github.com/ego-alt/llm-caller@main",
     "mutagen>=1.47.0",
     "pillow>=10.3.0",
     "yt-dlp[default]>=2026.11.23",
