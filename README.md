@@ -36,7 +36,7 @@ Eight designs, all in one palette of red, orange, mustard and brown on cream: th
 - **Gapless and levelled**: songs join without a gap (each MP3's encoder delay and padding are trimmed, on one continuous stream), and every song plays at the same loudness: EBU R128, with album gain when an album plays in order and a clip-safe ceiling.
 - **Your library**: All Tracks (sortable), Singles, Albums, Artists, your own tapes, and search across everything.
 - **Rip** any link to MP3 with `yt-dlp` and `ffmpeg`; a playlist link becomes a new tape. Duplicates are caught by URL and by acoustic fingerprint.
-- **Tidy tags**: titles and artists are cleaned on rip and refined by the stack's model on the Mac mini (through [llm-caller](https://github.com/ego-alt/llm-caller)) when it's set up and answering. Rips from an album playlist (the artist's own, a "Full Album" upload, or a YouTube Music album) get the album, track number and year. Cover art comes from MusicBrainz when there's a confident match.
+- **Clean tags**: every rip's title and artist are cleaned by rules, then by the stack's model on the Mac mini (through [llm-caller](https://github.com/ego-alt/llm-caller)). If the model can't be reached, the rules' cleanup stands and the model is asked again in the background once it answers; nothing to do by hand. Rips from an album playlist (the artist's own, a "Full Album" upload, or a YouTube Music album) get the album, track number and year. Cover art comes from MusicBrainz when there's a confident match.
 - **Podcasts**: follow RSS feeds or YouTube channels, checked for new episodes every six hours; an episode downloads when you first play it and streams while it does, with skips, speed and resume.
 - **Safe edits**: deletes go to a 30-day trash with Undo; artist renames show any merge first.
 - **Installable**, and works offline once loaded.
@@ -61,9 +61,8 @@ Tests and lint: `uv run pytest` and `uv run ruff check .`
 | Variable | Does |
 |---|---|
 | `MUSIC_DIR` | Where the MP3s live |
-| `LLM_API_KEY`, `LLM_MODEL` | Turn on the LLM tag pass: the model server's key and the model it serves, e.g. `qwen4-35b-a3b` (optional) |
-| `LLM_BASE_URL` | The model server, e.g. the mini's `http://100.121.233.21:8000` |
-| `LLM_CLEANING`, `ART_LOOKUP`, `FINGERPRINT_DEDUP` | Set to `0` to turn a pass off |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Turn on the model's tag pass: the model server (the mini's `http://100.121.233.21:8000`), its key, and the model it serves, e.g. `qwen4-35b-a3b`. Without all three, rips get the rules' cleanup only |
+| `ART_LOOKUP`, `FINGERPRINT_DEDUP` | Set to `0` to turn a pass off |
 | `MUSICBRAINZ_CONTACT` | Your email or URL, for MusicBrainz's user-agent policy |
 | `TAPES_ADMINS` | Usernames allowed to delete songs and rename artists library-wide |
 | `AUDIO_ANALYSIS` | Set to `0` to stop measuring loudness and gapless info (on rip, and slowly in the background) |
@@ -81,7 +80,7 @@ To install it on a phone, open it at the Pi's Tailscale HTTPS address, `https://
 
 ```sh
 uv run flask --app app:create_app scan [--full] [--prune]   # index MUSIC_DIR
-uv run flask --app app:create_app retag [--write] [--llm] [--pending]   # clean tags
+uv run flask --app app:create_app retag [--write] [--llm]    # clean the whole library's tags again
 uv run flask --app app:create_app art [--write] [--all]     # cover art from MusicBrainz
 uv run flask --app app:create_app fingerprint [--all]       # backfill fingerprints
 uv run flask --app app:create_app analyze [--all] [--no-tags]   # loudness + gapless info (also runs in the background)
@@ -89,7 +88,7 @@ uv run flask --app app:create_app purge-trash [--days 30]   # empty the trash
 uv run flask --app app:create_app db migrate -m "what changed"   # after editing models.py
 ```
 
-`retag` and `art` only preview until you add `--write`. `uv run python scripts/eval_metadata.py [--llm]` scores the cleanup against ~670 real YouTube titles and playlists in `tests/fixtures`. `retag --llm` corrects tracks one at a time through the model, and stops if the model stops answering; `retag --llm --pending` sweeps up rips whose LLM pass was missed (the mini was off, say).
+`retag` and `art` only preview until you add `--write`. `retag --llm` asks the model about every track, one at a time, and stops if it stops answering: for after the rules or the prompt change. `uv run python scripts/eval_metadata.py [--llm]` scores the cleanup against ~670 real YouTube titles and playlists in `tests/fixtures`.
 
 `analyze` writes standard ReplayGain tags into each file (tags only; the audio is untouched), so other players get the same levelling.
 
