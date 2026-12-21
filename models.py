@@ -59,8 +59,8 @@ class Track(db.Model):
     # Original source (e.g. the YouTube URL the track was ripped from); NULL for
     # files added outside the ripper. Indexed for the re-rip exact-match dedup.
     source_url = db.Column(db.String, index=True)
-    # Set when the automatic LLM cleanup didn't run on rip (no key / API failure),
-    # so `retag --llm --pending` can sweep up all the misses later.
+    # Set when a rip's model pass couldn't be asked (not set up, off or busy), so
+    # it's asked again in the background (metadata_ops.retry_missed).
     needs_llm = db.Column(db.Boolean, default=False)
     # Chromaprint acoustic fingerprint (raw sub-fingerprints) for local content
     # dedup — same recording from any URL. NULL until fingerprinted.

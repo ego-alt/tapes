@@ -12,6 +12,8 @@ import threading
 import time
 from urllib.parse import urlparse
 
+import llm_caller
+
 import netguard
 import podcasts
 import youtube
@@ -81,6 +83,10 @@ def start_worker(app):
     threading.Thread(target=_loop, args=(app,), daemon=True).start()
     if app.config.get("PODCAST_AUTO_REFRESH", True):
         threading.Thread(target=_refresh_loop, args=(app,), daemon=True).start()
+    if llm_caller.enabled():
+        # Ask the model again about rips it missed, whenever it's answering.
+        import metadata_ops
+        threading.Thread(target=metadata_ops.retry_loop, args=(app,), daemon=True).start()
     if app.config.get("AUDIO_ANALYSIS", True):
         # Measure loudness + gapless info for the rest of the library, slowly.
         import audio_analysis
@@ -444,8 +450,7 @@ def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
         pl = db.session.get(Playlist, job.playlist_id)
         if pl and pl.name:
             source["playlist"] = pl.name
-    llm_ok = _clean_tag(final_mp3, source=source, use_llm=app.config.get("LLM_CLEANING", True),
-                        verify_album=app.config.get("ART_LOOKUP", True))
+    model_missed = _clean_tag(final_mp3, source=source, verify_album=app.config.get("ART_LOOKUP", True))
     if app.config.get("ART_LOOKUP", True):
         _fetch_art(final_mp3)
     final_mp3 = str(_move_into_library(final_mp3, _library_path(music_dir, final_mp3)))
@@ -458,8 +463,7 @@ def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
         if fp:
             import fingerprint as fpr
             track.fingerprint = fpr.encode(fp)
-        if llm_ok is not None:
-            track.needs_llm = not llm_ok  # flag misses for `retag --llm --pending`
+        track.needs_llm = model_missed   # asked again in the background (metadata_ops.retry_missed)
         if app.config.get("AUDIO_ANALYSIS", True):
             import audio_analysis
             audio_analysis.analyze_new_track(track, music_dir)   # loudness + gapless
@@ -516,10 +520,11 @@ def _fetch_art(path: str):
         pass
 
 
-def _clean_tag(path: str, *, source: dict | None = None, use_llm: bool = True, verify_album: bool = False):
-    """Returns True/False when the LLM pass was attempted (succeeded/failed), or
-    None when it wasn't — so the caller can flag the track for a later retry."""
-    llm_ok = None
+def _clean_tag(path: str, *, source: dict | None = None, verify_album: bool = False) -> bool:
+    """Clean a file's tags: the rules, then the model's correction, then album,
+    track number and year. Returns True when the model couldn't be asked (not set
+    up, off or busy), so the caller can mark the track to ask again later."""
+    model_missed = False
     source = source or {}
     try:
         from mutagen.easyid3 import EasyID3
@@ -539,9 +544,11 @@ def _clean_tag(path: str, *, source: dict | None = None, use_llm: bool = True, v
         playlist_album = None if album else album_from_playlist(ctx, new_artist or artist or "")
 
         # 2. LLM correction, and the album decision when the playlist could be one.
-        #    Falls back to the deterministic result when unavailable or unsure.
+        #    Falls back to the deterministic result when the model can't be asked or is unsure.
         llm = None
-        if use_llm:
+        if not llm_caller.available():
+            model_missed = True
+        else:
             from llm_cleaning import correct_track
             meta = {"filename": pathlib.Path(path).stem, "title": new_title or title, "artist": new_artist or artist, "album": album}
             for k in ("url", "channel", "yt_track", "yt_artist", "yt_album", "year", "playlist", "playlist_index"):
@@ -549,12 +556,16 @@ def _clean_tag(path: str, *, source: dict | None = None, use_llm: bool = True, v
                     meta[k] = source[k]
             if ctx:
                 meta.update(playlist_id=ctx.get("id"), playlist_owner=ctx.get("owner"), playlist_album=playlist_album)
-            result = correct_track(meta)
-            llm_ok = result is not None
-            if result and result["confidence"] in ("high", "medium"):
-                new_title = result["title"] or new_title
-                new_artist = result["artist"] or new_artist
-                llm = result
+            try:
+                result = correct_track(meta)
+            except llm_caller.Unreachable as e:
+                log.warning("tag correction for %s missed (%s); asked again later", pathlib.Path(path).name, e)
+                model_missed = True
+            else:
+                if result and result["confidence"] in ("high", "medium"):
+                    new_title = result["title"] or new_title
+                    new_artist = result["artist"] or new_artist
+                    llm = result
 
         # Snap the artist onto an existing library spelling (a casing/punctuation
         # variant) so the same act doesn't split into two shelves. This new rip
@@ -574,7 +585,7 @@ def _clean_tag(path: str, *, source: dict | None = None, use_llm: bool = True, v
             audio.save()
     except Exception:  # noqa: BLE001
         pass
-    return llm_ok
+    return model_missed
 
 
 def _album_tags(album: str | None, artist: str | None, source: dict, llm: dict | None, verify: bool) -> dict:

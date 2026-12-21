@@ -1,12 +1,15 @@
-"""Library-side metadata fixes the page can trigger: re-run the rip cleanup on
-existing songs ("tidy"), and edit a whole album (name, artist, cover). Each one
+"""Library-side metadata fixes: the model's pass for rips it missed (asked again
+in the background), and edits to a whole album (name, artist, cover). Each one
 writes the file tags and keeps the DB row (and cover thumbnail) in step."""
+import logging
 import pathlib
 
 import llm_caller
 
 from models import Track, db
 from scan import _write_cover, partial_hash
+
+log = logging.getLogger("tapes.metadata")
 
 
 def _path(app, track) -> pathlib.Path:
@@ -39,35 +42,59 @@ def set_cover(app, track, jpg_bytes: bytes) -> bool:
     return track.has_cover
 
 
-def ai_available(app) -> bool:
-    return bool(app.config.get("LLM_CLEANING", True) and llm_caller.enabled())
+RETRY_EVERY_S = 600   # how often to look for rips the model missed
+RETRY_BATCH = 20      # at most this many a round, oldest first
 
 
-def tidy_tracks(app, tracks) -> dict:
-    """Run the same cleanup a rip gets: deterministic title/artist cleanup, the
-    LLM pass when the model is set up, and a MusicBrainz cover when one is missing."""
+def retry_missed(app) -> int:
+    """Ask the model again about rips it missed (marked needs_llm: it was off or
+    busy), oldest first, while it answers; a MusicBrainz cover follows when the
+    answer gives an album. Returns how many it did."""
     from downloader import _clean_tag
-    use_llm = ai_available(app)
-    changed = []
-    for t in tracks:
-        before = (t.title, t.artist, t.album, bool(t.has_cover))
-        source = {"url": t.source_url} if t.source_url else None
-        ok = _clean_tag(str(_path(app, t)), source=source, use_llm=use_llm)
+    done = 0
+    for t in Track.query.filter(Track.needs_llm.is_(True)).order_by(Track.id).limit(RETRY_BATCH).all():
+        if not llm_caller.available():
+            break
+        missed = _clean_tag(str(_path(app, t)), source={"url": t.source_url} if t.source_url else None)
         refresh_from_tags(app, t)
-        if use_llm and ok is not None:
-            t.needs_llm = not ok
+        t.needs_llm = missed
+        db.session.commit()
+        if missed:
+            break
+        done += 1
         if app.config.get("ART_LOOKUP", True) and not t.has_cover and t.artist and t.album:
             try:
                 from art import fetch_cover
                 img = fetch_cover(t.artist, t.album)
                 if img:
                     set_cover(app, t, img)
+                    db.session.commit()
             except Exception:  # noqa: BLE001 — art is best-effort
                 pass
-        if (t.title, t.artist, t.album, bool(t.has_cover)) != before:
-            changed.append(t.id)
-    db.session.commit()
-    return {"tidied": len(tracks), "changed": changed, "ai": use_llm}
+    return done
+
+
+def retry_loop(app):
+    """Background: retry_missed every RETRY_EVERY_S. One gunicorn worker does it,
+    whichever takes the lock file first."""
+    import fcntl
+    import time
+
+    lock = open(pathlib.Path(app.instance_path) / "model-retry.lock", "w")   # held for as long as the loop runs
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    while True:
+        with app.app_context():
+            try:
+                done = retry_missed(app)
+                if done:
+                    log.info("asked the model again about %d missed rip(s)", done)
+            except Exception as e:  # noqa: BLE001 — never kill the loop
+                log.warning("retrying missed rips failed: %s", e)
+                db.session.rollback()
+        time.sleep(RETRY_EVERY_S)
 
 
 def edit_album(app, album: str, *, name: str | None, artist: str | None) -> list:

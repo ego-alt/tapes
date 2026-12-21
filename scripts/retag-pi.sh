@@ -21,7 +21,7 @@
 # USAGE
 #   ./retag-pi.sh           # interactive: preview, then confirm
 #   ./retag-pi.sh -y        # skip the confirmation prompt
-#   MUSIC_SERVICE=music COMPOSE_DIR=~/dashboard ./retag-pi.sh
+#   MUSIC_SERVICE=music COMPOSE_DIR=~/Projects/dashboard ./retag-pi.sh
 
 set -euo pipefail
 

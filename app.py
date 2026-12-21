@@ -50,8 +50,6 @@ def create_app(config=None):
         pathlib.Path(music_dir) / "_podcasts")
 
     app.config["USE_X_ACCEL"] = os.environ.get("USE_X_ACCEL", "").lower() in ("1", "true", "yes")
-    # LLM tag correction on rip (needs LLM_API_KEY and LLM_MODEL; falls back to deterministic without them).
-    app.config["LLM_CLEANING"] = os.environ.get("LLM_CLEANING", "1").lower() in ("1", "true", "yes")
     # Fetch real cover art from MusicBrainz on rip (replaces the yt-dlp video thumbnail).
     app.config["ART_LOOKUP"] = os.environ.get("ART_LOOKUP", "1").lower() in ("1", "true", "yes")
     # Acoustic-fingerprint dedup on rip (needs the fpcalc binary).

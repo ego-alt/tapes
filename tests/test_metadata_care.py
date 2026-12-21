@@ -1,5 +1,5 @@
-"""Audit 1.4, 1.5, 2.8: a Needs-tidying shelf, a real Singles shelf, album
-editing, and a tidy action that reuses the rip cleanup."""
+"""A real Singles shelf, album editing, and the model's pass asked again in the
+background for rips it missed."""
 import io
 import pathlib
 
@@ -11,22 +11,6 @@ from models import Track, db
 
 def _shelf(client):
     return {s["key"]: s for s in client.get("/api/playlists").get_json()}
-
-
-def test_needs_tidying_shelf_lists_reasons(client, add_track):
-    add_track(title="Fine", artist="A", album="X", has_cover=True)
-    add_track(title="No artist", artist=None, album="X", has_cover=True)
-    add_track(title="No cover", artist="A", album="X", has_cover=False)
-    add_track(title="AI missed", artist="A", album="X", has_cover=True, needs_llm=True)
-    shelf = _shelf(client)
-    assert shelf["tidy"]["count"] == 3 and shelf["tidy"]["name"] == "Needs tidying"
-    rows = {r["title"]: r["issues"] for r in client.get("/api/playlists/tidy/tracks").get_json()}
-    assert rows == {"No artist": ["no artist"], "No cover": ["no cover"], "AI missed": ["AI pass missed"]}
-
-
-def test_tidy_shelf_hidden_when_nothing_to_tidy(client, add_track):
-    add_track(title="Fine", artist="A", album="X", has_cover=True)
-    assert "tidy" not in _shelf(client)
 
 
 def test_singles_need_an_artist(client, add_track):
@@ -61,10 +45,50 @@ def test_album_cover_upload(app, client, add_track):
     assert client.get(f"/cover/{t.id}").status_code == 200
 
 
-def test_tidy_runs_deterministic_cleanup_without_a_key(app, client, add_track, monkeypatch):
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    t = add_track(title="The Reels - Warm Static (Official Video)", artist=None)
-    r = client.post("/api/tracks/tidy", json={"track_ids": [t.id]}).get_json()
-    assert r["tidied"] == 1 and r["ai"] is False
-    row = db.session.get(Track, t.id)
-    assert (row.title, row.artist) == ("Warm Static", "The Reels")
+def _model(monkeypatch, answering):
+    """The model, faked: answering, or not; returns the tracks it was asked about."""
+    import llm_caller
+
+    import llm_cleaning
+    asked = []
+
+    def correct_track(meta):
+        asked.append(meta["title"])
+        if not answering():
+            raise llm_caller.Unreachable("the mini is off")
+        return {"title": meta["title"].upper(), "artist": "The Reels", "confidence": "high", "album": None, "track_no": None}
+
+    monkeypatch.setattr(llm_caller, "available", answering)
+    monkeypatch.setattr(llm_cleaning, "correct_track", correct_track)
+    return asked
+
+
+def test_missed_rips_are_asked_about_again_oldest_first(app, add_track, monkeypatch):
+    import metadata_ops
+    asked = _model(monkeypatch, lambda: True)
+    first = add_track(title="warm static", artist=None, needs_llm=True)
+    add_track(title="fine already", artist="A")
+    second = add_track(title="low tide", artist=None, needs_llm=True)
+    assert metadata_ops.retry_missed(app) == 2
+    assert asked == ["warm static", "low tide"]
+    for t in (first, second):
+        row = db.session.get(Track, t.id)
+        assert row.needs_llm is False and row.artist == "The Reels" and row.title == t.title.upper()
+
+
+def test_the_retry_waits_while_the_model_isnt_answering(app, add_track, monkeypatch):
+    import metadata_ops
+    up = {"now": False}
+    asked = _model(monkeypatch, lambda: up["now"])
+    t = add_track(title="warm static", artist=None, needs_llm=True)
+    assert metadata_ops.retry_missed(app) == 0 and asked == []
+    assert db.session.get(Track, t.id).needs_llm is True, "still marked for the next round"
+    up["now"] = True
+    assert metadata_ops.retry_missed(app) == 1
+    assert db.session.get(Track, t.id).needs_llm is False
+
+
+def test_the_old_tidy_route_and_list_are_gone(client, add_track):
+    add_track(title="No artist", artist=None, needs_llm=True)
+    assert client.post("/api/tracks/tidy", json={"track_ids": [1]}).status_code in (404, 405)
+    assert "tidy" not in _shelf(client)

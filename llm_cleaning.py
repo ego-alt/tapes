@@ -4,7 +4,9 @@ llm-caller package (LLM_API_KEY, LLM_MODEL, LLM_BASE_URL).
 Layered on top of the deterministic `cleaning.py`, never a replacement for it:
 `clean_meta` runs first *and* is the fallback whenever the model isn't set up,
 isn't answering (the mini is off or busy), errs, or returns low confidence, so
-a bad model day can never leave a track worse than the deterministic result.
+a bad model day can never leave a track worse than the deterministic result. A
+rip the model couldn't be asked about is marked, and asked about again in the
+background once it answers (metadata_ops.retry_missed).
 
 What the model does:
   - Corrects title/artist (cruft removal, capitalization, Artist/Title split,
@@ -18,7 +20,7 @@ What the model does:
   - Gives the track number when the playlist is the album in order.
 
 Two entry points share one request shape:
-  correct_track(meta)     -> one call (per rip, and per track for Tidy)
+  correct_track(meta)     -> one call (per rip, and per retry)
   correct_tracks(items)   -> correct_track for each, stopping if the model stops answering (flask retag --llm)
 
 Structured output is via a forced tool call, so the model must return a typed
@@ -29,6 +31,8 @@ import logging
 import llm_caller
 
 log = logging.getLogger("tapes.llm")
+
+TIMEOUT = 30  # seconds for one track's answer: a short tool call, and rips wait on it
 
 _TOOL = {
     "name": "corrected_metadata",
@@ -133,7 +137,7 @@ def _user_content(meta: dict) -> str:
 
 def _params(meta: dict) -> dict:
     return dict(
-        max_tokens=2000,  # room for a local model's thinking before the tool call
+        max_tokens=512,
         temperature=0,
         system=_SYSTEM,
         tools=[_TOOL],
@@ -167,14 +171,15 @@ def _parse(message) -> dict | None:
 
 
 def correct_track(meta: dict) -> dict | None:
-    """One correction. Returns the normalized dict, or None when the model isn't set
-    up or answering, or the call fails, so the caller falls back to deterministic."""
-    if not llm_caller.available():
-        return None
+    """The model's correction, or None when it answered with nothing usable or
+    refused the request (logged). Raises llm_caller.Unreachable when it gave no
+    answer, so the caller can ask again later."""
     try:
-        message = llm_caller.complete(**_params(meta))
+        message = llm_caller.complete(**_params(meta), timeout=TIMEOUT)
+    except llm_caller.Unreachable:
+        raise
     except llm_caller.LLMError as e:
-        log.warning("LLM tag correction failed (%s); using deterministic cleanup", e)
+        log.warning("the model refused a tag correction (%s); using deterministic cleanup", e)
         return None
     return _parse(message)
 
@@ -186,14 +191,16 @@ def correct_tracks(items, *, on_item=None) -> dict:
     for the tracks it got to (each falls back on its own when its answer is None).
     on_item(n, total) is called after each track so callers can show progress.
     """
+    if not llm_caller.enabled():
+        return {}
     item_list = list(items)
     results: dict = {}
     for n, (cid, meta) in enumerate(item_list, 1):
-        if not llm_caller.available():
-            if n > 1:
-                log.warning("the model stopped answering after %d of %d tracks", n - 1, len(item_list))
+        try:
+            results[str(cid)] = correct_track(meta)
+        except llm_caller.Unreachable as e:
+            log.warning("the model stopped answering after %d of %d tracks (%s)", n - 1, len(item_list), e)
             break
-        results[str(cid)] = correct_track(meta)
         if on_item:
             on_item(n, len(item_list))
     return results

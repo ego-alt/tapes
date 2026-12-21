@@ -182,10 +182,7 @@ def register_cli(app):
     @click.option("--write", is_flag=True, help="Apply changes (default: dry run / preview).")
     @click.option("--llm", is_flag=True,
                   help="Also correct + enrich tags with the LLM (LLM_MODEL), not just deterministic cleanup.")
-    @click.option("--pending", is_flag=True,
-                  help="Only tracks flagged needs_llm (rips whose LLM pass was missed). "
-                       "The flag is cleared once the LLM call goes through.")
-    def retag(write, llm, pending):
+    def retag(write, llm):
         """Clean title/artist tags in place (and, with --llm, fill a blank album), then rescan."""
         from mutagen.easyid3 import EasyID3
 
@@ -194,15 +191,8 @@ def register_cli(app):
 
         music_dir = pathlib.Path(app.config["MUSIC_DIR"])
         track_by_path = {t.file_path: t for t in Track.query.all()}
-        if pending:
-            targets = sorted(music_dir / t.file_path
-                             for t in track_by_path.values() if t.needs_llm)
-            click.echo(f"{len(targets)} track(s) flagged for LLM retry")
-            if not llm:
-                click.echo("note: --pending without --llm only re-runs deterministic cleanup")
-        else:
-            targets = sorted(p for p in music_dir.rglob("*.mp3")
-                             if PODCAST_DIRNAME not in p.relative_to(music_dir).parts)
+        targets = sorted(p for p in music_dir.rglob("*.mp3")
+                         if PODCAST_DIRNAME not in p.relative_to(music_dir).parts)
 
         # Read tags + run the deterministic pass for every file up front.
         library_artists = distinct_artists()
@@ -245,7 +235,7 @@ def register_cli(app):
             answered = sum(c is not None for c in corrections.values())
             if answered < len(items):
                 click.echo(f"! the LLM answered for {answered} of {len(items)} (not set up, or it stopped "
-                           "answering; see the log): the rest stay deterministic, and --pending picks them up later")
+                           "answering; see the log): the rest keep the deterministic cleanup")
 
         # Snapped against the library as it stands at the start of the run, so the
         # first-seen spelling wins and casing variants across the library collapse
@@ -261,7 +251,7 @@ def register_cli(app):
             if new_artist:
                 new_artist = reconcile_artist(new_artist, existing)
 
-            # The LLM call went through this time → drop the retry flag.
+            # The model answered this time: the background retry can skip it.
             if write and res is not None and e["track"] is not None and e["track"].needs_llm:
                 e["track"].needs_llm = False
                 cleared += 1

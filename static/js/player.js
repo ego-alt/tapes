@@ -188,7 +188,6 @@
     disc: svgIcon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>'),
     artist: svgIcon('<path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><path d="M12 18v4"/>'),
     tape: svgIcon('<rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><circle cx="16" cy="11" r="2"/><path d="M10 11h4M6 19l2-4h8l2 4"/>'),
-    sparkle: svgIcon('<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>'),
     podcast: svgIcon('<circle cx="12" cy="11" r="2"/><path d="M8.5 15.5a5 5 0 1 1 7 0"/><path d="M5.6 18.4a9 9 0 1 1 12.8 0"/><path d="M12 13v8"/>'),
     check: svgIcon('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
     circleO: svgIcon('<circle cx="12" cy="12" r="9"/>'),
@@ -232,7 +231,7 @@
     $("firstRun").hidden = !(all && all.count === 0 && !shelf.some((x) => x.kind === "user"));
     const list = $("shelfList");
     list.innerHTML = "";
-    const icon = { all: ICONS.list, singles: ICONS.note, albums: ICONS.disc, artists: ICONS.artist, tidy: ICONS.sparkle,
+    const icon = { all: ICONS.list, singles: ICONS.note, albums: ICONS.disc, artists: ICONS.artist,
                    device: ICONS.device };
     // What's kept on this device, when anything is: its list lives here, so it opens offline.
     const kept = Offline.count();
@@ -1115,7 +1114,6 @@
       el.innerHTML = `<div class="empty-note"></div>`;
       el.firstChild.textContent = q ? `Nothing matches “${q}”.`
         : currentTape && currentTape.kind === "user" ? "This tape is empty. Tap + on any song to add it here."
-        : currentTape && currentTape.key === "tidy" ? "Nothing needs tidying."
         : currentTape && currentTape.key === "device" ? "Nothing's on this device yet. A tape's ⋯ or a song's ⋯ can keep it here."
         : "No songs yet. Tap + Add to rip one from a link.";
       return;
@@ -1151,12 +1149,6 @@
         sub.append(u);
       }
       if (!sub.textContent) sub.remove();
-      if (t.issues && t.issues.length) {
-        const chips = document.createElement("div");
-        chips.className = "tl-issues";
-        t.issues.forEach((x) => { const c = document.createElement("span"); c.className = "tl-issue"; c.textContent = x; chips.appendChild(c); });
-        li.querySelector(".tl-meta").appendChild(chips);
-      }
       li.querySelector(".tl-addto").addEventListener("click", (e) => { e.stopPropagation(); openAddMenu(e, t); });
       li.querySelector(".tl-more").addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1701,14 +1693,6 @@
     $("edTrackNo").value = t.track_no == null ? "" : t.track_no;
   }
   function closeEdit() { editing = null; closeMenu(); }
-  // Tidy up fills the form with the cleaned details.
-  $("edTidy").addEventListener("click", async () => {
-    if (!editing) return;
-    const id = editing.id;
-    try { await tidy([id]); } catch (e) { console.error(e); toast(errText(e, "Couldn't tidy that song.")); return; }
-    const t = view.find((x) => x.id === id);
-    if (t && editing) fillEdit(t);
-  });
   // Tapping outside or Escape with unsaved changes asks first; Cancel doesn't.
   async function dismissEdit() {
     if (editing && Object.keys(editChanges()).length
@@ -1790,27 +1774,7 @@
   $("firstRip").addEventListener("click", () => addFromLink("music"));
   $("firstFollow").addEventListener("click", () => addFromLink("podcasts"));
 
-  // ---------- tidying + album edits ----------
-  async function tidy(ids) {
-    let changed = 0, ai = true;
-    for (let i = 0; i < ids.length; i += 25) {
-      const chunk = ids.slice(i, i + 25);
-      if (ids.length > 25) toast(`Tidying ${i + 1}–${i + chunk.length} of ${ids.length}…`);
-      const r = await jsend("api/tracks/tidy", "POST", { track_ids: chunk }).then((x) => x.json());
-      changed += r.changed.length; ai = r.ai;
-    }
-    await loadShelf();
-    await reloadCurrentList();
-    const n = (k) => `${k} song${k === 1 ? "" : "s"}`;
-    toast(`Tidied ${n(ids.length)} — ${changed ? `${changed} changed` : "nothing needed changing"}`
-      + (ai ? "" : ". AI tidying isn't set up (set LLM_API_KEY and LLM_MODEL)"));
-  }
-  async function tidyAll() {
-    toast("Tidying…");
-    try { await tidy(view.map((t) => t.id)); }
-    catch (e) { console.error(e); toast(errText(e, "Couldn't tidy those songs.")); }
-  }
-
+  // ---------- album edits ----------
   async function saveAlbum(album, { name, artist } = {}) {
     const r = await jsend("api/albums", "PATCH", { album, name, artist }).then((x) => x.json());
     await loadShelf();
@@ -2154,7 +2118,6 @@
     const sorts = currentTape?.sortable
       ? SORTS.map(([k, label]) => [label, () => setSort(k), false, { current: k === currentSort }]) : [];
     const acts = [];
-    if (currentTape?.key === "tidy") acts.push(["Tidy all", tidyAll]);
     if (!currentTape && trackParent === "albums") acts.push(["Edit album…", editAlbum, true]);
     if (currentTape?.kind === "user" && Offline.supported) {
       const tape = currentTape;
