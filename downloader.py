@@ -18,7 +18,7 @@ import netguard
 import podcasts
 import youtube
 from cleaning import clean_meta, clean_title, reconcile_artist
-from models import DownloadJob, Episode, Playlist, PlaylistTrack, Track, db, utcnow
+from models import DownloadJob, Episode, PlaylistTrack, Track, db, utcnow
 from scan import scan_library
 
 log = logging.getLogger("tapes.downloader")
@@ -446,10 +446,10 @@ def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
             pass
         if job.playlist_index:
             source["playlist_index"] = job.playlist_index
-    if job.playlist_id and not source.get("playlist"):
-        pl = db.session.get(Playlist, job.playlist_id)
-        if pl and pl.name:
-            source["playlist"] = pl.name
+    # The link's own playlist, not the tape the song goes on: that can be one of
+    # yours ("Road trip"), which says nothing about the album.
+    if not source.get("playlist") and source.get("source_playlist"):
+        source["playlist"] = source["source_playlist"].get("title") or None
     model_missed = _clean_tag(final_mp3, source=source, verify_album=app.config.get("ART_LOOKUP", True))
     if app.config.get("ART_LOOKUP", True):
         _fetch_art(final_mp3)

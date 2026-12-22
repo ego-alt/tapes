@@ -105,20 +105,27 @@ def stream_jobs():
 @downloads_blueprint.route("/api/downloads", methods=["POST"])
 @login_required
 def create_job():
-    url = (request.json or {}).get("url", "").strip()
+    """Rip a link. A playlist link queues every song and collects them on a new
+    tape named after it, unless `playlist_id` names one of yours to put them on."""
+    body = request.json or {}
+    url = (body.get("url") or "").strip()
     try:
         netguard.check(url)               # a link into the home network isn't ripped (netguard.py)
     except netguard.Refused as e:
         abort(400, str(e))
+    target = None
+    if body.get("playlist_id") is not None:
+        target = Playlist.query.filter_by(id=body["playlist_id"], user_id=current_user.id).first()
+        if target is None:
+            abort(404, "That playlist isn't one of yours.")
 
     video_urls, playlist_title, source = expand_playlist(url)
 
-    playlist_id = None
-    if playlist_title:
-        pl = Playlist(user_id=current_user.id, name=playlist_title)
-        db.session.add(pl)
+    if target is None and playlist_title:
+        target = Playlist(user_id=current_user.id, name=playlist_title)
+        db.session.add(target)
         db.session.flush()
-        playlist_id = pl.id
+    playlist_id = target.id if target else None
 
     jobs = []
     for i, u in enumerate(video_urls, start=1):
@@ -132,5 +139,5 @@ def create_job():
     for job in jobs:
         enqueue(job.id)
 
-    return jsonify({"queued": len(jobs), "playlist": playlist_title,
-                    "job_ids": [j.id for j in jobs]}), 201
+    return jsonify({"queued": len(jobs), "playlist": target.name if target else None,
+                    "playlist_id": playlist_id, "job_ids": [j.id for j in jobs]}), 201
