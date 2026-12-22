@@ -1,6 +1,7 @@
 import json
 import logging
 import pathlib
+from datetime import UTC, date, datetime, time, timedelta
 
 from flask import Blueprint, abort, current_app, jsonify, request
 from flask_login import current_user, login_required
@@ -408,7 +409,10 @@ def search_tracks():
     insensitive), best-known first. For programmatic clients (the MCP server);
     the deck filters its loaded list in the browser."""
     words = (request.args.get("q") or "").split()
-    if not words:
+    sort = request.args.get("sort") or "default"
+    if sort not in SORTS:
+        abort(400, "Sort by added, played or most.")
+    if not words and sort == "default":
         abort(400, "Say what to search for.")
     limit = min(max(request.args.get("limit", 25, type=int) or 25, 1), MAX_SEARCH_RESULTS)
     query = Track.query
@@ -416,10 +420,56 @@ def search_tracks():
         like = f"%{word}%"
         query = query.filter(or_(Track.title.ilike(like), Track.artist.ilike(like),
                                  Track.album.ilike(like)))
-    tracks = (query.order_by(Track.artist.is_(None), Track.artist, Track.album,
-                             Track.track_no, Track.title)
-              .limit(limit).all())
-    return jsonify(_serialize(tracks))
+    return jsonify(_serialize(_apply_sort(query, sort, _uid(), limit)))
+
+
+def _date_range():
+    """``from`` and ``to`` (ISO dates, both inclusive) as UTC instants, or a 400."""
+    try:
+        start = date.fromisoformat(request.args.get("from", ""))
+        end = date.fromisoformat(request.args.get("to", ""))
+    except ValueError:
+        abort(400, "Give from and to as YYYY-MM-DD.")
+    if end < start:
+        abort(400, "The end is before the start.")
+    return (datetime.combine(start, time.min, tzinfo=UTC),
+            datetime.combine(end + timedelta(days=1), time.min, tzinfo=UTC))
+
+
+@library_blueprint.route("/api/plays/summary")
+@login_required
+def plays_summary():
+    """What you listened to between ``from`` and ``to`` (ISO dates, inclusive,
+    UTC): plays, time, and your top songs, artists and albums. For the MCP
+    server ("my top songs this year"); songs since deleted don't count."""
+    start, end = _date_range()
+    limit = min(max(request.args.get("limit", 20, type=int) or 20, 1), 100)
+    rows = (db.session.query(Play.track_id, db.func.count().label("n"), db.func.max(Play.played_at).label("last"))
+            .filter(Play.user_id == _uid(), Play.played_at >= start, Play.played_at < end)
+            .group_by(Play.track_id).all())
+    tracks = {t.id: t for t in Track.query.filter(Track.id.in_([r.track_id for r in rows]))}
+    rows = sorted((r for r in rows if r.track_id in tracks), key=lambda r: (-r.n, -r.last.timestamp()))
+    artists, albums = {}, {}
+    for r in rows:
+        t = tracks[r.track_id]
+        if t.artist:
+            a = artists.setdefault(t.artist, {"name": t.artist, "plays": 0, "songs": 0})
+            a["plays"] += r.n
+            a["songs"] += 1
+        if t.album:
+            b = albums.setdefault((t.album, t.artist or ""), {"album": t.album, "artist": t.artist or "", "plays": 0})
+            b["plays"] += r.n
+    def top(found):
+        return sorted(found.values(), key=lambda x: -x["plays"])
+
+    return jsonify({
+        "plays": sum(r.n for r in rows),
+        "songs": len(rows),
+        "minutes": round(sum(r.n * (tracks[r.track_id].duration_s or 0) for r in rows) / 60),
+        "tracks": [{**tracks[r.track_id].to_dict(), "plays": r.n} for r in rows[:limit]],
+        "artists": top(artists)[:limit],
+        "albums": top(albums)[:limit],
+    })
 
 
 # ---- per-track edit / delete ----
@@ -574,7 +624,9 @@ def playstate():
         else:
             queue = _tracks_by_ids(ids)
             position = s.position_s or 0
-        return jsonify({"queue": queue, "index": s.cursor or 0, "position": position})
+        # context and updated_at: for the MCP server's "what's playing?" (the deck ignores them).
+        return jsonify({"queue": queue, "index": s.cursor or 0, "position": position, "context": s.context,
+                        "updated_at": s.updated_at.isoformat(timespec="seconds") if s.updated_at else None})
 
     data = request.get_json(force=True, silent=True) or {}
     context = "podcast" if data.get("context") == "podcast" else "music"
