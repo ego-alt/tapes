@@ -36,6 +36,15 @@ def test_summary_counts_a_period_and_ranks_songs_artists_and_albums(app, client,
     assert client.get("/api/plays/summary?from=2026-01-01&to=2026-12-31").get_json()["plays"] == 3, "deleted songs drop out"
 
 
+def test_summary_days_follow_the_time_zone(app, client, add_track):
+    a = add_track(title="Ocean")
+    _play(app, a, _me(client), datetime(2025, 12, 31, 23, 30, tzinfo=UTC))   # 1 Jan in Hong Kong
+    year = "/api/plays/summary?from=2026-01-01&to=2026-12-31"
+    assert client.get(year).get_json()["plays"] == 0
+    assert client.get(year + "&tz=Asia/Hong_Kong").get_json()["plays"] == 1
+    assert client.get(year + "&tz=Mars/Base").status_code == 400
+
+
 def test_summary_needs_a_sensible_range(client):
     assert client.get("/api/plays/summary?from=2026-01-01").status_code == 400
     assert client.get("/api/plays/summary?from=2026-02-01&to=2026-01-01").status_code == 400

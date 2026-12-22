@@ -2,6 +2,7 @@ import json
 import logging
 import pathlib
 from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Blueprint, abort, current_app, jsonify, request
 from flask_login import current_user, login_required
@@ -424,7 +425,8 @@ def search_tracks():
 
 
 def _date_range():
-    """``from`` and ``to`` (ISO dates, both inclusive) as UTC instants, or a 400."""
+    """``from`` and ``to`` (ISO dates, both inclusive, days in ``tz``, else UTC)
+    as instants, or a 400."""
     try:
         start = date.fromisoformat(request.args.get("from", ""))
         end = date.fromisoformat(request.args.get("to", ""))
@@ -432,15 +434,19 @@ def _date_range():
         abort(400, "Give from and to as YYYY-MM-DD.")
     if end < start:
         abort(400, "The end is before the start.")
-    return (datetime.combine(start, time.min, tzinfo=UTC),
-            datetime.combine(end + timedelta(days=1), time.min, tzinfo=UTC))
+    try:
+        zone = ZoneInfo(request.args["tz"]) if request.args.get("tz") else UTC
+    except (ZoneInfoNotFoundError, ValueError):
+        abort(400, "Unknown time zone.")
+    return (datetime.combine(start, time.min, tzinfo=zone),
+            datetime.combine(end + timedelta(days=1), time.min, tzinfo=zone))
 
 
 @library_blueprint.route("/api/plays/summary")
 @login_required
 def plays_summary():
     """What you listened to between ``from`` and ``to`` (ISO dates, inclusive,
-    UTC): plays, time, and your top songs, artists and albums. For the MCP
+    days in ``tz``): plays, time, and your top songs, artists and albums. For the MCP
     server ("my top songs this year"); songs since deleted don't count."""
     start, end = _date_range()
     limit = min(max(request.args.get("limit", 20, type=int) or 20, 1), 100)
