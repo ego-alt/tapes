@@ -54,7 +54,9 @@ def test_search_can_sort_and_list_without_words(app, client, add_track):
     old = add_track(title="Old", artist="Fike")
     add_track(title="New", artist="Fike")
     _play(app, old, _me(client), datetime(2026, 5, 1, tzinfo=UTC), times=2)
-    titles = lambda **q: [t["title"] for t in client.get("/api/tracks", query_string=q).get_json()]  # noqa: E731
+    def titles(**q):
+        return [t["title"] for t in client.get("/api/tracks", query_string=q).get_json()]
+
     assert titles(sort="most") == ["Old", "New"]
     assert titles(sort="added", q="fike") == ["New", "Old"]
     assert client.get("/api/tracks").status_code == 400

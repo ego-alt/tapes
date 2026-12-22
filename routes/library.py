@@ -407,8 +407,9 @@ MAX_SEARCH_RESULTS = 100
 @login_required
 def search_tracks():
     """Tracks whose title, artist or album contains every word of ``q`` (case-
-    insensitive), best-known first. For programmatic clients (the MCP server);
-    the deck filters its loaded list in the browser."""
+    insensitive), by artist and album, or by ``sort`` (added, played, most), when
+    ``q`` may be empty. For programmatic clients (the MCP server); the deck
+    filters its loaded list in the browser."""
     words = (request.args.get("q") or "").split()
     sort = request.args.get("sort") or "default"
     if sort not in SORTS:
