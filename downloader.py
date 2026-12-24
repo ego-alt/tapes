@@ -61,7 +61,7 @@ def enqueue(job_id: int):
 
 def recover_interrupted_jobs():
     """Put jobs a restart cut off ("running" with no one running them) back in
-    the queue. Under gunicorn this runs once in the master, before any worker
+    the queue. Under gunicorn this runs once at start-up, before any worker
     starts; in a worker it could reset a job its sibling is busy with."""
     n = DownloadJob.query.filter_by(status="running").update({"status": "queued"})
     db.session.commit()
