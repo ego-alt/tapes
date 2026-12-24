@@ -61,7 +61,7 @@ Tests and lint: `uv run pytest` and `uv run ruff check .`
 | Variable | Does |
 |---|---|
 | `MUSIC_DIR` | Where the MP3s live |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Turn on the model's tag pass: the model server (the mini's `http://100.121.233.21:8000`), its key, and the model it serves, e.g. `qwen4-35b-a3b`. Without all three, rips get the rules' cleanup only |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Turn on the model's tag pass: the model server (the mini's `http://100.121.233.21:8000`), its key, and the model it serves, e.g. `qwen4-35b-a3b`. In the stack they come from the dashboard's `.env`. Without all three, rips get the rules' cleanup only |
 | `ART_LOOKUP`, `FINGERPRINT_DEDUP` | Set to `0` to turn a pass off |
 | `MUSICBRAINZ_CONTACT` | Your email or URL, for MusicBrainz's user-agent policy |
 | `TAPES_ADMINS` | Usernames allowed to delete songs and rename artists library-wide |

@@ -12,3 +12,6 @@ folders = ["music"]
 MUSIC_DIR = "/data/music"
 MEDIA_MARKER = ".home-stack-media"
 USE_X_ACCEL = "1"
+LLM_BASE_URL = "${LLM_BASE_URL:-}"
+LLM_API_KEY = "${LLM_API_KEY:-}"
+LLM_MODEL = "${LLM_MODEL:-}"
