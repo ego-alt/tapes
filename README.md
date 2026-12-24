@@ -70,7 +70,7 @@ Tests and lint: `uv run pytest` and `uv run ruff check .`
 
 ## Home stack
 
-Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and serves the audio itself (`X-Accel-Redirect`). How the stack runs it is in `homestack.toml`; the music itself is the Pi's shared folder `music`. After adding a user in the dashboard, run `uv run python scripts/sync_household_users.py` there.
+Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and serves the audio itself (`X-Accel-Redirect`). How the stack runs it is in `homestack.toml`; the music itself is the Pi's shared folder `music`. Accounts are created on first visit.
 
 Commits merged to `main` that pass CI deploy to the Pi on their own (see the dashboard README). The container applies database migrations when it starts.
 
