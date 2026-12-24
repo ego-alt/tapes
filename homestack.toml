@@ -1,0 +1,14 @@
+# How the home stack runs this app (see the dashboard's docs/APPS.md).
+title = "Tapes"
+description = "Music and podcasts"
+icon = "icon.svg"
+accent = "#ff8904"
+path = "music"
+port = 5003
+data = "/app/instance"
+folders = ["music"]
+
+[env]
+MUSIC_DIR = "/data/music"
+MEDIA_MARKER = ".home-stack-media"
+USE_X_ACCEL = "1"
