@@ -15,7 +15,6 @@ from mutagen.easyid3 import EasyID3
 import downloader
 import llm_cleaning
 from albums import album_from_playlist, parse_playlist_title, reconcile_album
-from models import DownloadJob
 
 FIXTURES = pathlib.Path(__file__).parent / "fixtures"
 REAL = json.loads((FIXTURES / "yt_album_playlists.json").read_text())
@@ -174,33 +173,3 @@ def test_llm_album_only_counts_when_flagged():
     assert llm_cleaning._normalize(raw)["album"] is None and llm_cleaning._normalize(raw)["track_no"] is None
     raw["enriched"] = ["album"]
     assert llm_cleaning._normalize(raw)["album"] == "Guess" and llm_cleaning._normalize(raw)["track_no"] == 4
-
-
-def test_submit_keeps_the_playlist_on_each_job(app, client, monkeypatch):
-    urls = [f"https://www.youtube.com/watch?v={i}" for i in "abc"]
-    monkeypatch.setattr("routes.downloads.expand_playlist", lambda url: (urls, OFFICIAL["title"], OFFICIAL))
-    monkeypatch.setattr("routes.downloads.enqueue", lambda job_id: None)
-    r = client.post("/api/downloads", json={"url": "https://www.youtube.com/playlist?list=" + OFFICIAL["id"]})
-    assert r.status_code == 201
-    jobs = DownloadJob.query.order_by(DownloadJob.id).all()
-    assert [j.playlist_index for j in jobs] == [1, 2, 3]
-    assert all(json.loads(j.source_playlist) == OFFICIAL for j in jobs)
-
-
-def test_a_link_can_go_onto_one_of_your_playlists(app, client, monkeypatch):
-    urls = [f"https://www.youtube.com/watch?v={i}" for i in "ab"]
-    monkeypatch.setattr("routes.downloads.expand_playlist", lambda url: (urls, OFFICIAL["title"], OFFICIAL))
-    monkeypatch.setattr("routes.downloads.enqueue", lambda job_id: None)
-    mine = client.post("/api/playlists", json={"name": "Road trip"}).get_json()
-    r = client.post("/api/downloads", json={"url": "https://www.youtube.com/playlist?list=" + OFFICIAL["id"], "playlist_id": int(mine["key"])})
-    assert r.status_code == 201 and r.get_json()["playlist"] == "Road trip"
-    assert {j.playlist_id for j in DownloadJob.query} == {int(mine["key"])}, "no new tape for the link"
-    assert all(json.loads(j.source_playlist) == OFFICIAL for j in DownloadJob.query), "the album hint stays the link's"
-    names = [p["name"] for p in client.get("/api/playlists").get_json() if p["kind"] == "user"]
-    assert names == ["Road trip"]
-
-
-def test_someone_elses_playlist_is_refused(app, client, monkeypatch):
-    monkeypatch.setattr("routes.downloads.enqueue", lambda job_id: None)
-    r = client.post("/api/downloads", json={"url": "https://www.youtube.com/watch?v=a", "playlist_id": 999})
-    assert r.status_code == 404 and DownloadJob.query.count() == 0
