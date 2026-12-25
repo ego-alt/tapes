@@ -30,7 +30,7 @@ ENV FLASK_ENV=production
 ENV FLASK_APP=app:create_app
 
 EXPOSE 5003
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5003/healthz')"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5003 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && read -r _ code _ <&3 && [ \"$code\" = 200 ]"]
 
 # gunicorn.conf.py runs the database migrations before starting workers.
 # Straight from the virtualenv: `uv run` would install the dev tools on every start.
