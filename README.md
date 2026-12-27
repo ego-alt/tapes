@@ -94,4 +94,4 @@ uv run flask --app app:create_app db migrate -m "what changed"   # after editing
 
 Rips are filed as `MUSIC_DIR/Artist/Album/NN Title.mp3`. Deleted songs wait in `MUSIC_DIR/.trash/` for 30 days.
 
-Planned work is in [`docs/roadmap.md`](docs/roadmap.md).
+Planned work is in 大鵰's tickets (repo `tapes`). Not planned unless something needs it: tracks identified by `file_hash` instead of `file_path` (only if something starts reorganising files), and beets.
