@@ -6,6 +6,8 @@ import subprocess
 import sys
 from urllib.parse import parse_qs, urlparse
 
+import netguard
+
 HOSTS = ("youtube.com", "youtu.be", "music.youtube.com")
 
 
@@ -61,7 +63,7 @@ def flat_playlist_json(url: str, *, end: int, timeout: int):
     result = subprocess.run(
         [sys.executable, "-m", "yt_dlp",
          "--flat-playlist", "--dump-single-json", "--no-warnings",
-         "--playlist-end", str(end), url],
+         "--playlist-end", str(end), "--proxy", netguard.proxy_url(), url],
         capture_output=True, text=True, timeout=timeout,
     )
     if result.returncode != 0:

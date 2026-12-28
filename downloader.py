@@ -163,6 +163,8 @@ class _YtDlp:
 
 # yt-dlp error text -> what to tell the user. First match wins.
 _RIP_ERRORS = [
+    # The proxy refused the host (netguard.py), answering 403: before the plain 403 rule.
+    (("inside the home network",), "That link leads inside the home network, so Tapes won't fetch it."),
     (("private video",), "This video is private."),
     (("sign in to confirm your age", "age-restricted", "inappropriate for some users"),
      "This video is age-restricted, so it can't be ripped."),
@@ -375,7 +377,8 @@ def _process(app, job_id: int):
 
 
 def _rip(app, job, music_dir: pathlib.Path, work: pathlib.Path):
-    cmd = [*_YT_DLP_AUDIO, "--embed-thumbnail", "--embed-metadata", "--write-info-json",
+    cmd = [*_YT_DLP_AUDIO, "--proxy", netguard.proxy_url(),
+           "--embed-thumbnail", "--embed-metadata", "--write-info-json",
            "-o", str(work / "%(title)s.%(ext)s"), job.url]
     proc = _YtDlp(cmd)
 
@@ -719,7 +722,7 @@ def _download_youtube_audio(url: str, target: pathlib.Path, job) -> pathlib.Path
     """Extract a YouTube video's audio to mp3 at `target` (no thumbnail/metadata
     passes — episodes don't get the music rip treatment)."""
     out_tmpl = str(target.with_suffix("")) + ".%(ext)s"
-    cmd = [*_YT_DLP_AUDIO, "-o", out_tmpl, url]
+    cmd = [*_YT_DLP_AUDIO, "--proxy", netguard.proxy_url(), "-o", out_tmpl, url]
     proc = _YtDlp(cmd)
     last = -1
     for line in proc:
