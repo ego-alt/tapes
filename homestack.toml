@@ -1,6 +1,6 @@
 # How the home stack runs this app (see the dashboard's docs/APPS.md).
 title = "Tapes"
-description = "Music and podcasts"
+description = "Self-hosted music and podcast player"
 icon = "icon.svg"
 accent = "#ff8904"
 path = "music"
