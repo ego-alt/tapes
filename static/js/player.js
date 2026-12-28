@@ -2261,7 +2261,7 @@
       if (j.status === "queued" || j.status === "running") {
         li.innerHTML = `<div class="dl-msg"></div>
           <div class="dl-bar"><div class="dl-bar-fill" style="width:${j.progress}%"></div></div>`;
-        li.querySelector(".dl-msg").textContent = j.status === "queued" ? `Waiting… ${j.url}`
+        li.querySelector(".dl-msg").textContent = j.status === "queued" ? (j.message ? `${j.message} · ${j.url}` : `Waiting… ${j.url}`)
           : j.message && j.message !== "downloading" ? `${j.message} · ${Math.round(j.progress)}%`
           : `Starting… ${j.url}`;
       } else {

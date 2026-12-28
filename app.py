@@ -48,6 +48,9 @@ def create_app(config=None):
     app.config["PODCAST_REL"] = "_podcasts"
     app.config["PODCAST_DIR"] = os.environ.get("PODCAST_DIR") or str(
         pathlib.Path(music_dir) / "_podcasts")
+    # Rips wait while the music disk has less than this many GB free, and the
+    # queue resumes by itself once there's room (downloader.pause_message).
+    app.config["MIN_FREE_GB"] = float(os.environ.get("MIN_FREE_GB", "5"))
 
     app.config["USE_X_ACCEL"] = os.environ.get("USE_X_ACCEL", "").lower() in ("1", "true", "yes")
     # Fetch real cover art from MusicBrainz on rip (replaces the yt-dlp video thumbnail).
