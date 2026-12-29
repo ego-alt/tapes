@@ -163,7 +163,6 @@ class _YtDlp:
 
 # yt-dlp error text -> what to tell the user. First match wins.
 _RIP_ERRORS = [
-    # The proxy refused the host (netguard.py), answering 403: before the plain 403 rule.
     (("inside the home network",), "That link leads inside the home network, so Tapes won't fetch it."),
     (("private video",), "This video is private."),
     (("sign in to confirm your age", "age-restricted", "inappropriate for some users"),

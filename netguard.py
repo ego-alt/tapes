@@ -11,8 +11,8 @@ loopback, private (the compose network, the LAN), link-local, or shared (Tailsca
 yt-dlp does its own fetching, so a rip's link is checked before it's queued, and
 yt-dlp then runs with --proxy pointing at this process's forward proxy (proxy_url):
 every host it connects to is resolved and checked here before anything is connected
-to, so a link that redirects inward — or a host that answers differently between
-lookups (DNS rebinding) — is refused too.
+to, so a link that redirects inward, or a host that answers differently between
+lookups (DNS rebinding), is refused too.
 """
 import ipaddress
 import select
@@ -69,12 +69,8 @@ def urlopen(url: str, *, headers: dict | None = None, timeout: float):
     return _opener.open(urllib.request.Request(check(url), headers=headers or {}), timeout=timeout)
 
 
-# The forward proxy yt-dlp is run with --proxy pointing at. It resolves each host
-# itself and connects only to addresses called public, so what yt-dlp follows after
-# the first link — a redirect inward, a host that rebinds — is checked too.
-
-_CONNECT_S = 30       # one address gets this long to accept, before the next is tried
-_IDLE_S = 900         # a proxied connection silent this long is dropped
+_CONNECT_S = 30
+_IDLE_S = 900
 _INSIDE = b"HTTP/1.1 403 Inside the home network\r\nConnection: close\r\n\r\n"
 _UNREACHABLE = b"HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n"
 
@@ -108,7 +104,7 @@ class _Proxy(socketserver.BaseRequestHandler):
                 else:
                     self._forward(method, p, head, rest)
         except (OSError, ValueError):
-            pass                       # a client that went away, or a malformed request
+            pass
 
     def _read_head(self) -> bytes | None:
         head = b""
@@ -119,15 +115,25 @@ class _Proxy(socketserver.BaseRequestHandler):
             head += chunk
         return head
 
-    def _tunnel(self, host: str, port: int, rest: bytes):
+    def _open(self, host: str, port: int) -> socket.socket | None:
+        """A connection to one of the host's addresses, each checked and connected to as
+        checked, never looked up again; else the client is told why not and None."""
         try:
             addresses = _addresses(host, port)
         except Refused:
             self.request.sendall(_INSIDE)
-            return
-        upstream = self._connect(addresses, port)
+            return None
+        for address in addresses:
+            try:
+                return socket.create_connection((address, port), timeout=_CONNECT_S)
+            except OSError:
+                continue
+        self.request.sendall(_UNREACHABLE)
+        return None
+
+    def _tunnel(self, host: str, port: int, rest: bytes):
+        upstream = self._open(host, port)
         if upstream is None:
-            self.request.sendall(_UNREACHABLE)
             return
         self.request.sendall(b"HTTP/1.1 200 Connection established\r\n\r\n")
         if rest:
@@ -135,14 +141,8 @@ class _Proxy(socketserver.BaseRequestHandler):
         self._pump(upstream)
 
     def _forward(self, method: str, p, head: bytes, rest: bytes):
-        try:
-            addresses = _addresses(p.hostname, p.port or 80)
-        except Refused:
-            self.request.sendall(_INSIDE)
-            return
-        upstream = self._connect(addresses, p.port or 80)
+        upstream = self._open(p.hostname, p.port or 80)
         if upstream is None:
-            self.request.sendall(_UNREACHABLE)
             return
         path = p.path or "/"
         if p.query:
@@ -151,14 +151,6 @@ class _Proxy(socketserver.BaseRequestHandler):
         upstream.sendall(method.encode("latin-1") + b" " + path.encode("latin-1") + b" HTTP/1.1\r\n"
                          + headers + b"\r\n\r\n" + rest)
         self._pump(upstream)
-
-    def _connect(self, addresses: list[str], port: int) -> socket.socket | None:
-        for address in addresses:      # connect to the checked address itself, never re-resolve the name
-            try:
-                return socket.create_connection((address, port), timeout=_CONNECT_S)
-            except OSError:
-                continue
-        return None
 
     def _pump(self, upstream: socket.socket):
         socks = [self.request, upstream]
