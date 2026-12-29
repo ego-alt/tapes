@@ -2,6 +2,8 @@
 import http.server
 import socket
 import threading
+import urllib.error
+import urllib.request
 
 import pytest
 
@@ -71,6 +73,33 @@ def test_a_redirect_inward_is_refused(dns, monkeypatch):
         monkeypatch.setattr(netguard, "_public", lambda a: a == "127.0.0.1")   # ...so 127.0.0.1 counts as one
         with pytest.raises(netguard.Refused):
             netguard.urlopen(f"http://public.example:{server.server_port}/feed", timeout=5)
+    finally:
+        server.shutdown()
+
+
+def test_a_redirect_inward_is_refused_by_the_proxy(dns, monkeypatch):
+    """yt-dlp follows a redirect itself, but what it then asks the proxy for is
+    checked: the proxy refuses the inside host, and says so."""
+    class Bounce(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802
+            self.send_response(302)
+            self.send_header("Location", f"http://inside.example:{self.server.server_port}/secret")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Bounce)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        dns["public.example"] = "127.0.0.1"           # this test's stand-in for a public host...
+        dns["inside.example"] = "10.0.0.5"
+        monkeypatch.setattr(netguard, "_public", lambda a: a == "127.0.0.1")   # ...so 127.0.0.1 counts as one
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": netguard.proxy_url()}))
+        with pytest.raises(urllib.error.HTTPError) as refused:
+            opener.open(f"http://public.example:{server.server_port}/feed", timeout=5)
+        assert "inside the home network" in refused.value.reason.lower()
     finally:
         server.shutdown()
 
