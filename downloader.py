@@ -343,7 +343,7 @@ def _claim(job_id: int) -> bool:
     return claimed == 1
 
 
-PAUSE_RETRY_S = 60    # how often a paused queue looks at the music disk for room again
+PAUSE_RETRY_S = 60
 
 
 def _free_gb(music_dir) -> float:
@@ -351,9 +351,8 @@ def _free_gb(music_dir) -> float:
 
 
 def pause_message(app) -> str | None:
-    """Why queued jobs wait — "paused: the music disk has N GB free" — or None
-    when there's room. A nearly full disk holds the queue here instead of
-    failing rips one by one, and the downloads endpoints show this."""
+    """Why queued jobs wait, "paused: the music disk has N GB free", or None when
+    there's room: a nearly full disk holds the queue instead of failing each rip."""
     free = _free_gb(app.config["MUSIC_DIR"])
     if free >= app.config["MIN_FREE_GB"]:
         return None
@@ -366,7 +365,7 @@ def _wait_for_room(app):
 
 
 def _process(app, job_id: int):
-    _wait_for_room(app)              # a nearly full music disk pauses the queue until there's room
+    _wait_for_room(app)
     if not _claim(job_id):
         return                                       # done, or another worker has it
     job = db.session.get(DownloadJob, job_id)
