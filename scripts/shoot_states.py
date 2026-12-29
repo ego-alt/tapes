@@ -47,7 +47,10 @@ def shoot(size, page):
             last = t
             page.screenshot(path=str(out / f"{name}-{t}ms.png"))
         page.wait_for_timeout(1700)
-        page.evaluate("document.querySelectorAll('style').forEach((s) => s.textContent.includes('--dur-open: 1600ms') && s.remove())")
+        page.evaluate(
+            "document.querySelectorAll('style')"
+            ".forEach((s) => s.textContent.includes('--dur-open: 1600ms') && s.remove())"
+        )
 
     def step(name, fn):
         try:
@@ -65,47 +68,169 @@ def shoot(size, page):
     page.wait_for_timeout(1500)
     step("shelf", lambda: snap("01-shelf"))
     step("plus", lambda: (page.click("#dlToggle"), snap("02-plus-choices")))
-    step("add-tape", lambda: (page.locator(".slot-choice").nth(1).click(), page.keyboard.type("Road Trip"), snap("03-add-tape-typed")))
-    step("add-tape-error", lambda: (page.keyboard.press("Enter"), page.wait_for_timeout(600), snap("04-add-tape-duplicate")))
+    step(
+        "add-tape",
+        lambda: (
+            page.locator(".slot-choice").nth(1).click(),
+            page.keyboard.type("Road Trip"),
+            snap("03-add-tape-typed"),
+        ),
+    )
+    step(
+        "add-tape-error",
+        lambda: (page.keyboard.press("Enter"), page.wait_for_timeout(600), snap("04-add-tape-duplicate")),
+    )
     step("rip-error", lambda: (page.keyboard.press("Escape"), page.wait_for_timeout(300), page.click("#dlToggle"),
                                 page.locator(".slot-choice").first.click(), page.keyboard.type("https://example.invalid/nope"),
                                 page.keyboard.press("Enter"), page.wait_for_timeout(4000), snap("05-downloads-error")))
     step("dl-open", lambda: (page.click("#dlSummary"), snap("06-downloads-open"), page.click("#dlSummary")))
-    step("all-tracks", lambda: (page.locator(".shelf-row", has_text="All Tracks").click(), page.wait_for_timeout(900), snap("07-all-tracks")))
-    step("row-menu", lambda: (page.locator("#trackList li").nth(1).hover(), page.locator("#trackList li").nth(1).locator(".tl-more").click(), snap("08-row-menu")))
-    step("row-menu-hover", lambda: (page.locator(".menu-item").first.hover(), page.wait_for_timeout(300), page.screenshot(path=str(out / "09-row-menu-hover.png"))))
+    step(
+        "all-tracks",
+        lambda: (
+            page.locator(".shelf-row", has_text="All Tracks").click(),
+            page.wait_for_timeout(900),
+            snap("07-all-tracks"),
+        ),
+    )
+    step(
+        "row-menu",
+        lambda: (
+            page.locator("#trackList li").nth(1).hover(),
+            page.locator("#trackList li").nth(1).locator(".tl-more").click(),
+            snap("08-row-menu"),
+        ),
+    )
+    step(
+        "row-menu-hover",
+        lambda: (
+            page.locator(".menu-item").first.hover(),
+            page.wait_for_timeout(300),
+            page.screenshot(path=str(out / "09-row-menu-hover.png")),
+        ),
+    )
     step("edit", lambda: (page.locator(".menu-item", has_text="Edit").click(), snap("10-edit-form")))
     step("confirm", lambda: (page.fill("#edTitle", "Changed"), page.keyboard.press("Escape"), snap("11-confirm")))
-    step("confirm-close", lambda: (page.click("#confirmOk") if page.is_visible("#confirmOk") else None, page.wait_for_timeout(500)))
-    step("add-to", lambda: (page.locator("#trackList li").nth(2).hover(), page.locator("#trackList li").nth(2).locator(".tl-addto").click(), snap("12-add-to-menu")))
+    step(
+        "confirm-close",
+        lambda: (page.click("#confirmOk") if page.is_visible("#confirmOk") else None, page.wait_for_timeout(500)),
+    )
+    step(
+        "add-to",
+        lambda: (
+            page.locator("#trackList li").nth(2).hover(),
+            page.locator("#trackList li").nth(2).locator(".tl-addto").click(),
+            snap("12-add-to-menu"),
+        ),
+    )
     step("bar-menu", lambda: (page.keyboard.press("Escape"), page.click("#tapeMoreBtn"), snap("13-bar-menu")))
-    step("list-search", lambda: (page.keyboard.press("Escape"), page.click("[data-search='search']"), page.keyboard.type("zzz"), snap("14-search-no-results")))
+    step(
+        "list-search",
+        lambda: (
+            page.keyboard.press("Escape"),
+            page.click("[data-search='search']"),
+            page.keyboard.type("zzz"),
+            snap("14-search-no-results"),
+        ),
+    )
     step("back-shelf", lambda: (page.keyboard.press("Escape"), back()))
-    step("albums", lambda: (page.locator(".shelf-row", has_text="Albums").click(), page.wait_for_timeout(900), snap("15-albums")))
+    step(
+        "albums",
+        lambda: (page.locator(".shelf-row", has_text="Albums").click(), page.wait_for_timeout(900), snap("15-albums")),
+    )
     step("album", lambda: (page.locator(".browse-row").first.click(), page.wait_for_timeout(900), snap("16-album")))
-    step("album-form", lambda: (page.click("#tapeMoreBtn"), page.locator(".menu-item", has_text="Edit album").click(), snap("17-album-form")))
+    step(
+        "album-form",
+        lambda: (
+            page.click("#tapeMoreBtn"),
+            page.locator(".menu-item", has_text="Edit album").click(),
+            snap("17-album-form"),
+        ),
+    )
     step("back-shelf2", lambda: (page.click("#alCancel"), page.wait_for_timeout(400), back(), back()))
-    step("empty-tape", lambda: (page.locator(".shelf-row", has_text="Road Trip").click(), page.wait_for_timeout(900), snap("18-empty-tape"), back()))
+    step(
+        "empty-tape",
+        lambda: (
+            page.locator(".shelf-row", has_text="Road Trip").click(),
+            page.wait_for_timeout(900),
+            snap("18-empty-tape"),
+            back(),
+        ),
+    )
     step("podcasts", lambda: (page.click("#modePods"), page.wait_for_timeout(900), snap("19-podcasts")))
-    step("show", lambda: (page.locator("#showList .browse-row, #showList .shelf-row").first.click(), page.wait_for_timeout(900), snap("20-show"), back()))
+    step(
+        "show",
+        lambda: (
+            page.locator("#showList .browse-row, #showList .shelf-row").first.click(),
+            page.wait_for_timeout(900),
+            snap("20-show"),
+            back(),
+        ),
+    )
     step("music", lambda: (page.click("#modeMusic"), page.wait_for_timeout(700)))
-    step("playing", lambda: (page.locator(".shelf-row", has_text="All Tracks").click(), page.wait_for_timeout(900),
-                             page.locator("#trackList li").nth(2).click(), page.wait_for_timeout(1500), snap("21-playing")))
-    step("deck", lambda: (page.click("#miniOpen") if page.is_visible("#miniOpen") else None, page.wait_for_timeout(800), snap("22-deck")))
+    step(
+        "playing",
+        lambda: (
+            page.locator(".shelf-row", has_text="All Tracks").click(),
+            page.wait_for_timeout(900),
+            page.locator("#trackList li").nth(2).click(),
+            page.wait_for_timeout(1500),
+            snap("21-playing"),
+        ),
+    )
+    step(
+        "deck",
+        lambda: (
+            page.click("#miniOpen") if page.is_visible("#miniOpen") else None,
+            page.wait_for_timeout(800),
+            snap("22-deck"),
+        ),
+    )
     step("up-next", lambda: (page.click("#upnextBar"), snap("23-up-next"), page.click("#upnextBar")))
-    step("full-screen", lambda: (page.evaluate("DeckFX.setImmersive(true)"), snap("24-full-screen"), page.evaluate("DeckFX.setImmersive(false)")))
-    step("toast", lambda: (page.goto(BASE + "/"), page.wait_for_timeout(1200), page.evaluate("document.querySelector('.toast') || 0"),
-                           page.click("#dlToggle"), page.locator(".slot-choice").nth(1).click(), page.keyboard.type(f"Toast Tape {size}"),
-                           page.keyboard.press("Enter"), page.wait_for_timeout(250), page.screenshot(path=str(out / "25-toast.png"))))
+    step(
+        "full-screen",
+        lambda: (
+            page.evaluate("DeckFX.setImmersive(true)"),
+            snap("24-full-screen"),
+            page.evaluate("DeckFX.setImmersive(false)"),
+        ),
+    )
+    step(
+        "toast",
+        lambda: (
+            page.goto(BASE + "/"),
+            page.wait_for_timeout(1200),
+            page.evaluate("document.querySelector('.toast') || 0"),
+            page.click("#dlToggle"),
+            page.locator(".slot-choice").nth(1).click(),
+            page.keyboard.type(f"Toast Tape {size}"),
+            page.keyboard.press("Enter"),
+            page.wait_for_timeout(250),
+            page.screenshot(path=str(out / "25-toast.png")),
+        ),
+    )
 
     # Motion, slowed: + opening, a row menu opening and shutting, going into a list and back.
     page.goto(BASE + "/")
     page.wait_for_timeout(1200)
     step("f-plus", lambda: frames("m1-plus-open", lambda: page.click("#dlToggle")))
     step("f-plus-shut", lambda: frames("m2-plus-shut", lambda: page.click("#dlToggle")))
-    step("f-into", lambda: frames("m3-into-list", lambda: page.locator(".shelf-row", has_text="All Tracks").click(), (60, 180, 320, 600)))
-    step("f-menu", lambda: (page.locator("#trackList li").nth(1).hover(), frames("m4-menu-open", lambda: page.locator("#trackList li").nth(1).locator(".tl-more").click())))
-    step("f-menu-shut", lambda: frames("m5-menu-shut", lambda: page.locator("#trackList li").nth(1).locator(".tl-more").click()))
+    step(
+        "f-into",
+        lambda: frames(
+            "m3-into-list", lambda: page.locator(".shelf-row", has_text="All Tracks").click(), (60, 180, 320, 600)
+        ),
+    )
+    step(
+        "f-menu",
+        lambda: (
+            page.locator("#trackList li").nth(1).hover(),
+            frames("m4-menu-open", lambda: page.locator("#trackList li").nth(1).locator(".tl-more").click()),
+        ),
+    )
+    step(
+        "f-menu-shut",
+        lambda: frames("m5-menu-shut", lambda: page.locator("#trackList li").nth(1).locator(".tl-more").click()),
+    )
     step("f-back", lambda: frames("m6-back", lambda: page.click("#backBtn"), (60, 180, 320, 600)))
     if errors:
         print(f"  {size}: page errors: {errors}")

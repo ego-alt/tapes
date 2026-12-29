@@ -59,8 +59,14 @@ def test_playstate_accepts_beacon_post(client, add_track):
 def test_add_to_tape_reports_duplicates(client, add_track):
     t = add_track()
     pid = client.post("/api/playlists", json={"name": "Road trip"}).get_json()["key"]
-    assert client.post(f"/api/playlists/{pid}/tracks", json={"track_id": t.id}).get_json() == {"added": True, "tape": "Road trip"}
-    assert client.post(f"/api/playlists/{pid}/tracks", json={"track_id": t.id}).get_json() == {"added": False, "tape": "Road trip"}
+    assert client.post(f"/api/playlists/{pid}/tracks", json={"track_id": t.id}).get_json() == {
+        "added": True,
+        "tape": "Road trip",
+    }
+    assert client.post(f"/api/playlists/{pid}/tracks", json={"track_id": t.id}).get_json() == {
+        "added": False,
+        "tape": "Road trip",
+    }
 
 
 def test_two_tapes_cant_share_a_name(client):
@@ -69,7 +75,7 @@ def test_two_tapes_cant_share_a_name(client):
     assert client.post("/api/playlists", json={"name": "road trip "}).status_code == 409
     assert client.patch(f"/api/playlists/{other}", json={"name": "Road Trip"}).status_code == 409
     assert client.post("/api/playlists", json={"name": "Road Trip"}).get_json()["error"] == "That name's taken."
-    assert client.patch(f"/api/playlists/{pid}", json={"name": "Road Trip"}).status_code == 200   # its own name, recased
+    assert client.patch(f"/api/playlists/{pid}", json={"name": "Road Trip"}).status_code == 200  # its own name, recased
     client.delete(f"/api/playlists/{pid}")
     assert client.post("/api/playlists", json={"name": "Road trip"}).status_code == 200   # the old one is in the trash
 

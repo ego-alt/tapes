@@ -64,8 +64,10 @@ def _hidden_mid_download(app, monkeypatch, hide_when):
         target.parent.mkdir(parents=True, exist_ok=True)
         final = pathlib.Path(f"{target}.mp3")
         final.write_bytes(b"audio")
-        if hide_when == "downloading":   # hidden from another request meanwhile
-            db.session.execute(db.text("UPDATE episodes SET hidden_at = CURRENT_TIMESTAMP WHERE id = :id"), {"id": ep.id})
+        if hide_when == "downloading":  # hidden from another request meanwhile
+            db.session.execute(
+                db.text("UPDATE episodes SET hidden_at = CURRENT_TIMESTAMP WHERE id = :id"), {"id": ep.id}
+            )
         fake_download.final = final
         return final
     fake_download.final = None

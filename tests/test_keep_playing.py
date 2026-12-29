@@ -29,7 +29,12 @@ def test_songs_heard_together_come_before_strangers(app, client, add_track):
     long_ago = datetime.now(UTC) - timedelta(days=3)
     for k in range(4):   # four evenings where S and F were played back to back
         at = long_ago - timedelta(days=k)
-        db.session.add_all([Play(user_id=uid, track_id=seed.id, played_at=at), Play(user_id=uid, track_id=friend.id, played_at=at + timedelta(minutes=4))])
+        db.session.add_all(
+            [
+                Play(user_id=uid, track_id=seed.id, played_at=at),
+                Play(user_id=uid, track_id=friend.id, played_at=at + timedelta(minutes=4)),
+            ]
+        )
     db.session.commit()
     picked = radio.pick(uid, [seed.id], [seed.id], rng=random.Random(1))
     assert picked[0].id == friend.id

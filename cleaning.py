@@ -140,8 +140,13 @@ _NOTE_WORDS = re.compile(
     r"가사|해석|번역|자막|한글|中字|中文|翻譯|翻译|歌詞|歌词|和訳|日本語|แปล|перевод|текст)",
     re.I)
 _YEAR_ONLY = re.compile(r"^\s*(19|20)\d{2}\s*$")
-_REMASTER = re.compile(r"^\s*((19|20)\d{2}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*version)?(\s*(19|20)\d{2})?\s*$", re.I)
-_QUALITY = re.compile(r"^\s*(\d{3,4}p|hd|hq|4k|8k|high\s*quality|best\s*quality|audio(\s*only)?|official|explicit|clean|uncensored|dirty)(\s*(hd|hq|\d{3,4}p))?\s*$", re.I)
+_REMASTER = re.compile(
+    r"^\s*((19|20)\d{2}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*version)?(\s*(19|20)\d{2})?\s*$", re.I
+)
+_QUALITY = re.compile(
+    r"^\s*(\d{3,4}p|hd|hq|4k|8k|high\s*quality|best\s*quality|audio(\s*only)?|official|explicit|clean|uncensored|dirty)(\s*(hd|hq|\d{3,4}p))?\s*$",
+    re.I,
+)
 _EDITION = re.compile(r"^\s*(deluxe|expanded|anniversary|bonus)(\s+(edition|version|track))?\s*$", re.I)
 _PROD = re.compile(r"^\s*(prod\.?|produced)\s+(by\s+)?\S", re.I)
 _ANY_BRACKET = re.compile(r"\s*([\(\[【〔（{])([^()\[\]【】〔〕（）{}]*)([\)\]】〕）}])")

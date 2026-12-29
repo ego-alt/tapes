@@ -57,11 +57,16 @@ _TOOL = {
             },
             "album": {
                 "type": ["string", "null"],
-                "description": "The album this recording belongs to, spelled as officially released; null if unknown or if the playlist is not an album.",
+                "description": (
+                    "The album this recording belongs to, spelled as officially released; "
+                    "null if unknown or if the playlist is not an album."
+                ),
             },
             "track_no": {
                 "type": ["integer", "null"],
-                "description": "Track number on that album; null unless you know it or the playlist is the album in order.",
+                "description": (
+                    "Track number on that album; null unless you know it or the playlist is the album in order."
+                ),
             },
             "confidence": {
                 "type": "string",
@@ -71,7 +76,7 @@ _TOOL = {
             "enriched": {
                 "type": "array",
                 "items": {"type": "string", "enum": ["album"]},
-                "description": "Include \"album\" only if you are confident enough to apply it; otherwise leave empty.",
+                "description": 'Include "album" only if you are confident enough to apply it; otherwise leave empty.',
             },
         },
         "required": ["title", "artist", "album", "track_no", "confidence", "enriched"],

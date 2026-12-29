@@ -27,20 +27,37 @@ def _together(user_id: int, seed_ids: list[int]) -> Counter:
     for (at,) in seed_plays:
         if at is None:
             continue
-        rows = (db.session.query(Play.track_id).filter(Play.user_id == user_id, Play.played_at.between(at - SESSION, at + SESSION))
-                .all())
+        rows = (
+            db.session.query(Play.track_id)
+            .filter(Play.user_id == user_id, Play.played_at.between(at - SESSION, at + SESSION))
+            .all()
+        )
         near.update(tid for (tid,) in rows)
     return near
 
 
-def pick(user_id: int, seed_ids: list[int], exclude_ids: list[int], limit: int = 15, rng: random.Random | None = None) -> list[Track]:
+def pick(
+    user_id: int, seed_ids: list[int], exclude_ids: list[int], limit: int = 15, rng: random.Random | None = None
+) -> list[Track]:
     rng = rng or random.Random()
     seeds = Track.query.filter(Track.id.in_(seed_ids)).all() if seed_ids else []
     artists = Counter(t.artist.lower() for t in seeds if t.artist)
     albums = {(t.album.lower(), (t.artist or "").lower()) for t in seeds if t.album}
     together = _together(user_id, seed_ids) if seed_ids else Counter()
-    plays = Counter(dict(db.session.query(Play.track_id, db.func.count()).filter(Play.user_id == user_id).group_by(Play.track_id).all()))
-    recent = {tid for (tid,) in db.session.query(Play.track_id).filter(Play.user_id == user_id, Play.played_at >= utcnow() - RECENT)}
+    plays = Counter(
+        dict(
+            db.session.query(Play.track_id, db.func.count())
+            .filter(Play.user_id == user_id)
+            .group_by(Play.track_id)
+            .all()
+        )
+    )
+    recent = {
+        tid
+        for (tid,) in db.session.query(Play.track_id).filter(
+            Play.user_id == user_id, Play.played_at >= utcnow() - RECENT
+        )
+    }
     skip = set(exclude_ids) | set(seed_ids) | recent
 
     scored = []

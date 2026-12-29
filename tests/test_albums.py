@@ -30,12 +30,18 @@ CASES = [
     # (playlist title, owner, playlist id, track artist) → album
     ("Don't Forget About Me, Demos", FIKE, "PL8W7wLaHW9iaUdMsCajvCvP_YDyzUG4m7", FIKE, "Don't Forget About Me, Demos"),
     ("dominic fike - don’t forget about me, demos", "a fan", "PL1", FIKE, "don’t forget about me, demos"),
-    ("Don’t Forget About Me, Demos - Dominic Fike (Full Album) (Lyrics)", "a fan", "PL2", FIKE, "Don’t Forget About Me, Demos"),
+    (
+        "Don’t Forget About Me, Demos - Dominic Fike (Full Album) (Lyrics)",
+        "a fan",
+        "PL2",
+        FIKE,
+        "Don’t Forget About Me, Demos",
+    ),
     ("Don’t Forget About Me, Demos - Dominic Fike ( slowed + reverb )", "a fan", "PL3", FIKE, None),
     ("Dominic Fike 'What Could Possibly Go Wrong?' Album", FIKE, "PL4", FIKE, "What Could Possibly Go Wrong?"),
     ("Dominic Fike, Sunburn", "a fan", "PL5", FIKE, "Sunburn"),
     ("Sunburn", FIKE, "PL6", FIKE, "Sunburn"),
-    ("Sunburn", "a fan", "PL7", FIKE, None),                       # bare title, no evidence: not without a check
+    ("Sunburn", "a fan", "PL7", FIKE, None),  # bare title, no evidence: not without a check
     ("Album - Sunburn", "Dominic Fike - Topic", "OLAK5uy_abc", FIKE, "Sunburn"),
     ("Uploads from Dominic Fike", FIKE, "UU1", FIKE, None),
     ("Dominic Fike - Babydoll", "a fan", "RDnb8CnIo_-_A", FIKE, None),
@@ -43,7 +49,13 @@ CASES = [
     ("Dominic Fike Mix", "a fan", "RD1", FIKE, None),
     ("chill vibes", "a fan", "PL9", FIKE, None),
     ("Dominic Fike", "a fan", "PL10", FIKE, None),
-    ("Kendrick Lamar - good kid, m.A.A.d city (Full Album)", "a fan", "PL11", "Kendrick Lamar", "good kid, m.A.A.d city"),
+    (
+        "Kendrick Lamar - good kid, m.A.A.d city (Full Album)",
+        "a fan",
+        "PL11",
+        "Kendrick Lamar",
+        "good kid, m.A.A.d city",
+    ),
     ("Tyler, The Creator's IGOR - Full Album", "a fan", "PL12", "Tyler, The Creator", "IGOR"),
     ("米津玄師 4th Album「BOOTLEG」", "a fan", "PL13", "Kenshi Yonezu", "BOOTLEG"),
     ("ROSALÍA - MOTOMAMI (Album Completo)", "a fan", "PL14", "Rosalía", "MOTOMAMI"),
@@ -58,7 +70,10 @@ def test_playlist_albums(title, owner, pid, artist, want):
 def test_a_check_settles_a_bare_title():
     ctx = {"id": "PL7", "title": "good kid mAAd city", "owner": "a fan"}
     assert album_from_playlist(ctx, "Kendrick Lamar") is None
-    assert album_from_playlist(ctx, "Kendrick Lamar", verify=lambda a, b: "good kid, m.A.A.d city") == "good kid, m.A.A.d city"
+    assert (
+        album_from_playlist(ctx, "Kendrick Lamar", verify=lambda a, b: "good kid, m.A.A.d city")
+        == "good kid, m.A.A.d city"
+    )
     assert album_from_playlist(ctx, "Kendrick Lamar", verify=lambda a, b: None) is None
     assert album_from_playlist(ctx, "Kendrick Lamar", verify=lambda a, b: "Something Else") is None
 
@@ -69,7 +84,10 @@ def test_named_artist_flag():
 
 
 def test_reconcile_album_takes_the_library_spelling():
-    assert reconcile_album("don’t forget about me, demos", ["Sunburn", "Don't Forget About Me, Demos"]) == "Don't Forget About Me, Demos"
+    assert (
+        reconcile_album("don’t forget about me, demos", ["Sunburn", "Don't Forget About Me, Demos"])
+        == "Don't Forget About Me, Demos"
+    )
     assert reconcile_album("New One", ["Sunburn"]) == "New One"
 
 
@@ -97,8 +115,16 @@ OFFICIAL = {"id": "PL8W7wLaHW9iaUdMsCajvCvP_YDyzUG4m7", "title": "Don't Forget A
 def test_official_playlist_without_llm(app, tmp_path):
     path = _rip_file(tmp_path, 'Dominic Fike "King Of Everything" (Official Audio)', FIKE)
     downloader._clean_tag(path, source={"source_playlist": OFFICIAL, "playlist_index": 6})
-    assert _tags(path) == {"title": "King Of Everything", "artist": FIKE, "album": "Don't Forget About Me, Demos", "tracknumber": "6"}
-    assert downloader._library_path(tmp_path, path) == tmp_path / FIKE / "Don't Forget About Me, Demos" / "06 King Of Everything.mp3"
+    assert _tags(path) == {
+        "title": "King Of Everything",
+        "artist": FIKE,
+        "album": "Don't Forget About Me, Demos",
+        "tracknumber": "6",
+    }
+    assert (
+        downloader._library_path(tmp_path, path)
+        == tmp_path / FIKE / "Don't Forget About Me, Demos" / "06 King Of Everything.mp3"
+    )
 
 
 def test_youtube_album_wins_and_year_is_kept(app, tmp_path):
@@ -128,12 +154,30 @@ def _fake_llm(monkeypatch, reply):
 
 
 def test_llm_sees_the_playlist_and_decides_the_album(app, tmp_path, monkeypatch):
-    seen = _fake_llm(monkeypatch, {"title": "3 Nights", "artist": FIKE, "confidence": "high", "album": "Don't Forget About Me, Demos", "track_no": 1})
+    seen = _fake_llm(
+        monkeypatch,
+        {
+            "title": "3 Nights",
+            "artist": FIKE,
+            "confidence": "high",
+            "album": "Don't Forget About Me, Demos",
+            "track_no": 1,
+        },
+    )
     fan = {"id": "PL3", "title": "dominic fike - don’t forget about me, demos", "owner": "a fan"}
     path = _rip_file(tmp_path, "3 Nights", "Dominic Fike - Topic")
     downloader._clean_tag(path, source={"source_playlist": fan, "playlist_index": 1, "playlist": fan["title"]})
-    assert seen["playlist_owner"] == "a fan" and seen["playlist_index"] == 1 and seen["playlist_album"] == "don’t forget about me, demos"
-    assert _tags(path) == {"title": "3 Nights", "artist": FIKE, "album": "Don't Forget About Me, Demos", "tracknumber": "1"}
+    assert (
+        seen["playlist_owner"] == "a fan"
+        and seen["playlist_index"] == 1
+        and seen["playlist_album"] == "don’t forget about me, demos"
+    )
+    assert _tags(path) == {
+        "title": "3 Nights",
+        "artist": FIKE,
+        "album": "Don't Forget About Me, Demos",
+        "tracknumber": "1",
+    }
 
 
 def test_llm_saying_no_album_overrides_the_parser(app, tmp_path, monkeypatch):

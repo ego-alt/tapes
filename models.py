@@ -218,7 +218,9 @@ class Episode(db.Model):
     channel_id = db.Column(db.String)
     # Relative to MUSIC_DIR (under the reserved _podcasts/ subdir); null until fetched.
     file_path = db.Column(db.String)
-    status = db.Column(db.String, nullable=False, default="new")  # new|downloading|ready (a failed download goes back to new)
+    status = db.Column(
+        db.String, nullable=False, default="new"
+    )  # new|downloading|ready (a failed download goes back to new)
     duration_s = db.Column(db.Float)
     description = db.Column(db.Text)
     published_at = db.Column(UtcDateTime, index=True)

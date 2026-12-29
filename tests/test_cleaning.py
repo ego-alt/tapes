@@ -29,7 +29,12 @@ CASES = [
     ("King of Everything", "Dominic Fike - Topic", (), ("King of Everything", "Dominic Fike")),
     # Plain "Artist - Song" with cruft
     ("The 1975 - Somebody Else (Official Video)", "The 1975", (), ("Somebody Else", "The 1975")),
-    ("Kate Bush - Running Up That Hill (A Deal With God) - Official Music Video", "KateBushMusic", (), ("Running Up That Hill (A Deal With God)", "Kate Bush")),
+    (
+        "Kate Bush - Running Up That Hill (A Deal With God) - Official Music Video",
+        "KateBushMusic",
+        (),
+        ("Running Up That Hill (A Deal With God)", "Kate Bush"),
+    ),
     ("Daft Punk - Digital Love video oficial HD", "Some Uploader", (), ("Digital Love", "Daft Punk")),
     ("the beatles- here comes the sun original video", "Some Uploader", (), ("here comes the sun", "the beatles")),
     ("Radiohead - Reckoner (By Clement Picon)", "Radiohead", (), ("Reckoner", "Radiohead")),
@@ -41,14 +46,34 @@ CASES = [
     ("Ditto - NewJeans [Music Bank] | KBS WORLD TV 230127", "KBS WORLD TV", ("NewJeans",), ("Ditto", "NewJeans")),
     # Translation and lyric notes
     ("(한글 번역) Dominic Fike - Vampire 🧛‍♂️", "Some Uploader", (), ("Vampire", "Dominic Fike")),
-    ("[라이브] 그냥 미친 알앤비 원탑 노래 ㄷㄷ SZA - Good Days [가사해석/한글자막]", "Some Uploader", ("SZA",), ("Good Days", "SZA")),
+    (
+        "[라이브] 그냥 미친 알앤비 원탑 노래 ㄷㄷ SZA - Good Days [가사해석/한글자막]",
+        "Some Uploader",
+        ("SZA",),
+        ("Good Days", "SZA"),
+    ),
     ("「coffee - beabadoobee (lyrics)☕️」", "Some Uploader", ("Beabadoobee",), ("coffee", "beabadoobee")),
-    ('Portishead - Glory Box (Lyrics) "I\'m a Woman Written By a Man"', "Some Uploader", (), ("Glory Box", "Portishead")),
+    (
+        'Portishead - Glory Box (Lyrics) "I\'m a Woman Written By a Man"',
+        "Some Uploader",
+        (),
+        ("Glory Box", "Portishead"),
+    ),
     # "Song - Artist" told apart by a known artist
     ("nobody - mitski (speed up)", "Some Uploader", ("Mitski",), ("nobody", "mitski")),
-    ("Coffee (death bed) by Beabadoobee | 10HourBGM", "10 HOUR BGM", ("Beabadoobee",), ("Coffee (death bed)", "Beabadoobee")),
+    (
+        "Coffee (death bed) by Beabadoobee | 10HourBGM",
+        "10 HOUR BGM",
+        ("Beabadoobee",),
+        ("Coffee (death bed)", "Beabadoobee"),
+    ),
     # Duets stay whole
-    ("Dua Lipa & Arctic Monkeys - Do I Wanna Know", "Some Uploader", ("Arctic Monkeys",), ("Do I Wanna Know", "Dua Lipa & Arctic Monkeys")),
+    (
+        "Dua Lipa & Arctic Monkeys - Do I Wanna Know",
+        "Some Uploader",
+        ("Arctic Monkeys",),
+        ("Do I Wanna Know", "Dua Lipa & Arctic Monkeys"),
+    ),
     # Names in two scripts keep the Latin one
     ("[MV] IU(아이유) _ Blueming(블루밍)", "1theK (원더케이)", ("IU",), ("Blueming(블루밍)", "IU")),
     # Short known names don't split ordinary titles

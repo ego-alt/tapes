@@ -33,7 +33,9 @@ _DECOR_WORDS = (
 )
 _DECOR_BRACKET = re.compile(r"\s*[\(\[]\s*(?:[^()\[\]]*?)\s*[\)\]]", re.I)
 _DECOR_TAIL = re.compile(r"(?:\s*[-–—/|•·:]?\s*\b(?:" + _DECOR_WORDS + r")\b\.?)+\s*$", re.I)
-_DECOR_HEAD = re.compile(r"^\s*(?:(?:album|álbum|full\s+album)\s*[-–—:]\s+|\d{1,2}\s*[-.]\s*(?=\D)|\[[\d.\s-]+\]\s*)", re.I)
+_DECOR_HEAD = re.compile(
+    r"^\s*(?:(?:album|álbum|full\s+album)\s*[-–—:]\s+|\d{1,2}\s*[-.]\s*(?=\D)|\[[\d.\s-]+\]\s*)", re.I
+)
 # "4th Album", "2nd EP", "1st Mini Album", "Vol.2": numbering, not the name.
 _ORDINAL = re.compile(r"\b(?:\d+(?:st|nd|rd|th)\s+(?:mini\s+|full\s+|studio\s+)?(?:album|ep|lp)|vol\.?\s*\d+)\b", re.I)
 # A channel section, not an album, when it's the whole title.
@@ -155,7 +157,9 @@ def parse_playlist_title(title: str, artist: str):
         for h in hints:
             m = re.match(r"^" + re.escape(h) + r"\s+(.+)$", t, re.I)
             if m:
-                rest = re.sub(r"^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+", "", m.group(1), flags=re.I)
+                rest = re.sub(
+                    r"^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+", "", m.group(1), flags=re.I
+                )
                 return _unquote(rest), True, marked
             # loose spelling: "Tyler the Creator - …", "Fred Again"
             words = t.split()

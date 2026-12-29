@@ -28,10 +28,7 @@ jobs:
         run: uv sync --frozen --all-groups
       - name: Tests
         run: uv run pytest -q
-      # Advisory until the existing warnings are cleaned up: shows issues
-      # inline on the PR without failing the build.
-      - name: Lint (advisory)
-        continue-on-error: true
+      - name: Lint
         run: uvx ruff@0.9.7 check . --output-format github
 
   # The Pi runs this image instead of building it (dashboard/scripts/deploy.sh

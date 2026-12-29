@@ -28,7 +28,13 @@ def model(monkeypatch):
 
 def test_correct_track_sends_a_forced_tool_call_and_reads_its_answer(model):
     result = llm_cleaning.correct_track({"filename": "x", "title": "warm static (official video)"})
-    assert result == {"title": "Warm Static", "artist": "The Reels", "confidence": "high", "album": None, "track_no": None}
+    assert result == {
+        "title": "Warm Static",
+        "artist": "The Reels",
+        "confidence": "high",
+        "album": None,
+        "track_no": None,
+    }
     sent = model[0]
     assert sent["tool_choice"] == {"type": "tool", "name": "corrected_metadata"} and sent["temperature"] == 0
     assert sent["timeout"] == llm_cleaning.TIMEOUT and sent["max_tokens"] == 512
@@ -63,7 +69,9 @@ def test_correct_tracks_stops_when_the_model_stops_answering(model, monkeypatch)
 
     monkeypatch.setattr(llm_caller, "complete", complete)
     progress = []
-    results = llm_cleaning.correct_tracks([(i, {"filename": f"t{i}"}) for i in range(5)], on_item=lambda n, total: progress.append((n, total)))
+    results = llm_cleaning.correct_tracks(
+        [(i, {"filename": f"t{i}"}) for i in range(5)], on_item=lambda n, total: progress.append((n, total))
+    )
     assert list(results) == ["0", "1"] and progress == [(1, 5), (2, 5)]
 
 

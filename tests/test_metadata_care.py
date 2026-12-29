@@ -56,7 +56,13 @@ def _model(monkeypatch, answering):
         asked.append(meta["title"])
         if not answering():
             raise llm_caller.Unreachable("the mini is off")
-        return {"title": meta["title"].upper(), "artist": "The Reels", "confidence": "high", "album": None, "track_no": None}
+        return {
+            "title": meta["title"].upper(),
+            "artist": "The Reels",
+            "confidence": "high",
+            "album": None,
+            "track_no": None,
+        }
 
     monkeypatch.setattr(llm_caller, "available", answering)
     monkeypatch.setattr(llm_cleaning, "correct_track", correct_track)

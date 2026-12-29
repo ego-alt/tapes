@@ -7,10 +7,19 @@ def test_youtube_search_lists_videos_and_their_channels(client, monkeypatch):
 
     def fake(url, *, end, timeout):
         seen["url"], seen["end"] = url, end
-        return {"entries": [
-            {"id": "abc", "title": "Talk", "channel": "Chan", "channel_url": "https://www.youtube.com/channel/UC1", "duration": 3600},
-            None, {"title": "no id"},
-        ]}
+        return {
+            "entries": [
+                {
+                    "id": "abc",
+                    "title": "Talk",
+                    "channel": "Chan",
+                    "channel_url": "https://www.youtube.com/channel/UC1",
+                    "duration": 3600,
+                },
+                None,
+                {"title": "no id"},
+            ]
+        }
 
     monkeypatch.setattr(youtube, "flat_playlist_json", fake)
     r = client.get("/api/youtube/search?q=dwarkesh%20podcast&limit=3")

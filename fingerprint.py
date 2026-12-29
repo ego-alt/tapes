@@ -76,6 +76,6 @@ def similarity(a: list, b: list) -> float:
         n = min(len(aa), len(bb))
         if n < _MIN_OVERLAP:
             continue
-        matches = sum(1 for x, y in zip(aa, bb) if (x ^ y).bit_count() <= _BIT_THRESH)
+        matches = sum(1 for x, y in zip(aa, bb, strict=False) if (x ^ y).bit_count() <= _BIT_THRESH)
         best = max(best, matches / n)
     return best

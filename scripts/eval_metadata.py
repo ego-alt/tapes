@@ -38,8 +38,20 @@ def main():
     for i, c in enumerate(albums):
         pl = c["playlist"]
         t, a = clean_meta(c["track"], c["artist"])
-        items.append((f"a{i}", {"filename": c["track"], "title": t, "artist": c["artist"], "playlist": pl["title"], "playlist_id": pl["id"],
-                                "playlist_owner": pl["owner"], "playlist_album": album_from_playlist(pl, c["artist"])}))
+        items.append(
+            (
+                f"a{i}",
+                {
+                    "filename": c["track"],
+                    "title": t,
+                    "artist": c["artist"],
+                    "playlist": pl["title"],
+                    "playlist_id": pl["id"],
+                    "playlist_owner": pl["owner"],
+                    "playlist_album": album_from_playlist(pl, c["artist"]),
+                },
+            )
+        )
 
     results = {}
     if use_llm:
@@ -64,21 +76,39 @@ def main():
     for i, c in enumerate(titles):
         want_t, want_a = c["want"]
         _, meta = items[i]
-        det_t.append((norm(meta["title"]) == norm(want_t) and norm(meta["artist"]) == norm(want_a), f'{c["title"]} → {meta["title"]} / {meta["artist"]}'))
+        det_t.append(
+            (
+                norm(meta["title"]) == norm(want_t) and norm(meta["artist"]) == norm(want_a),
+                f"{c['title']} → {meta['title']} / {meta['artist']}",
+            )
+        )
         r = results.get(f"t{i}")
         if use_llm:
             got = (r or {}).get("title"), (r or {}).get("artist")
-            llm_t.append((r is not None and norm(got[0]) == norm(want_t) and norm(got[1]) == norm(want_a), f'{c["title"]} → {got[0]} / {got[1]}  (want {want_t} / {want_a})'))
+            llm_t.append(
+                (
+                    r is not None and norm(got[0]) == norm(want_t) and norm(got[1]) == norm(want_a),
+                    f"{c['title']} → {got[0]} / {got[1]}  (want {want_t} / {want_a})",
+                )
+            )
     for i, c in enumerate(albums):
         want = c["want"]
         _, meta = items[len(titles) + i]
-        det_a.append((norm(meta["playlist_album"]) == norm(want), f'{c["playlist"]["title"]} → {meta["playlist_album"]!r}  (want {want!r})'))
+        det_a.append(
+            (
+                norm(meta["playlist_album"]) == norm(want),
+                f"{c['playlist']['title']} → {meta['playlist_album']!r}  (want {want!r})",
+            )
+        )
         r = results.get(f"a{i}")
         if use_llm:
             got = (r or {}).get("album")
-            # When the playlist isn't the album, the LLM may still know the track's album; only taking the playlist for one is a miss.
+            # When the playlist isn't the album, the LLM may still know the track's album;
+            # only taking the playlist for one is a miss.
             good = norm(got) == norm(want) if want else (not got or norm(got) not in norm(c["playlist"]["title"]))
-            llm_a.append((r is not None and good, f'{c["playlist"]["title"]} | {c["track"]} → {got!r}  (want {want!r})'))
+            llm_a.append(
+                (r is not None and good, f"{c['playlist']['title']} | {c['track']} → {got!r}  (want {want!r})")
+            )
 
     score("titles, deterministic", det_t)
     if use_llm:

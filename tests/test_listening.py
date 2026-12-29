@@ -33,7 +33,9 @@ def test_summary_counts_a_period_and_ranks_songs_artists_and_albums(app, client,
     assert s["artists"] == [{"name": "Fike", "plays": 4, "songs": 2}, {"name": "Other", "plays": 2, "songs": 1}]
     assert s["albums"] == [{"album": "Sunburn", "artist": "Fike", "plays": 4}]
     assert client.delete(f"/api/tracks/{a.id}").status_code == 204
-    assert client.get("/api/plays/summary?from=2026-01-01&to=2026-12-31").get_json()["plays"] == 3, "deleted songs drop out"
+    assert client.get("/api/plays/summary?from=2026-01-01&to=2026-12-31").get_json()["plays"] == 3, (
+        "deleted songs drop out"
+    )
 
 
 def test_summary_days_follow_the_time_zone(app, client, add_track):

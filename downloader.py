@@ -574,7 +574,13 @@ def _clean_tag(path: str, *, source: dict | None = None, verify_album: bool = Fa
             model_missed = True
         else:
             from llm_cleaning import correct_track
-            meta = {"filename": pathlib.Path(path).stem, "title": new_title or title, "artist": new_artist or artist, "album": album}
+
+            meta = {
+                "filename": pathlib.Path(path).stem,
+                "title": new_title or title,
+                "artist": new_artist or artist,
+                "album": album,
+            }
             for k in ("url", "channel", "yt_track", "yt_artist", "yt_album", "year", "playlist", "playlist_index"):
                 if source.get(k):
                     meta[k] = source[k]
