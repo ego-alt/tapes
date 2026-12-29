@@ -63,7 +63,7 @@ def recover_interrupted_jobs():
     """Put jobs a restart cut off ("running" with no one running them) back in
     the queue. Under gunicorn this runs once at start-up, before any worker
     starts; in a worker it could reset a job its sibling is busy with."""
-    n = DownloadJob.query.filter_by(status="running").update({"status": "queued"})
+    n = DownloadJob.query.filter_by(status="running").update({"status": "queued", "message": ""})
     db.session.commit()
     return n
 
@@ -344,7 +344,29 @@ def _claim(job_id: int) -> bool:
     return claimed == 1
 
 
+PAUSE_RETRY_S = 60
+
+
+def _free_gb(music_dir) -> float:
+    return shutil.disk_usage(music_dir).free / 1e9
+
+
+def pause_message(app) -> str | None:
+    """Why queued jobs wait, "paused: the music disk has N GB free", or None when
+    there's room: a nearly full disk holds the queue instead of failing each rip."""
+    free = _free_gb(app.config["MUSIC_DIR"])
+    if free >= app.config["MIN_FREE_GB"]:
+        return None
+    return f"paused: the music disk has {free:.1f} GB free"
+
+
+def _wait_for_room(app):
+    while pause_message(app) is not None:
+        time.sleep(PAUSE_RETRY_S)
+
+
 def _process(app, job_id: int):
+    _wait_for_room(app)
     if not _claim(job_id):
         return                                       # done, or another worker has it
     job = db.session.get(DownloadJob, job_id)

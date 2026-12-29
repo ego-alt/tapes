@@ -2,12 +2,12 @@ import json
 import time
 from datetime import timedelta
 
-from flask import Blueprint, Response, abort, jsonify, request, stream_with_context
+from flask import Blueprint, Response, abort, current_app, jsonify, request, stream_with_context
 from flask_login import current_user, login_required
 
 import netguard
 import youtube
-from downloader import enqueue, expand_playlist
+from downloader import enqueue, expand_playlist, pause_message
 from models import DownloadJob, Playlist, db, utcnow
 
 downloads_blueprint = Blueprint("downloads", __name__)
@@ -34,6 +34,18 @@ def _panel_jobs(user_id):
     return _active_jobs(user_id) + recent
 
 
+def _panel_payload(uid):
+    """The panel's jobs for the API. While the music disk is low, queued jobs
+    carry the pause message, so waiting rips say why instead of sitting silent."""
+    payload = [j.to_dict() for j in _panel_jobs(uid)]
+    paused = pause_message(current_app)
+    if paused:
+        for d in payload:
+            if d["status"] == "queued":
+                d["message"] = paused
+    return payload
+
+
 @downloads_blueprint.route("/api/youtube/search")
 @login_required
 def youtube_search():
@@ -52,7 +64,7 @@ def youtube_search():
 @downloads_blueprint.route("/api/downloads", methods=["GET"])
 @login_required
 def list_jobs():
-    return jsonify([j.to_dict() for j in _panel_jobs(current_user.id)])
+    return jsonify(_panel_payload(current_user.id))
 
 
 @downloads_blueprint.route("/api/downloads/<int:job_id>", methods=["DELETE"])
@@ -79,7 +91,7 @@ def stream_jobs():
         idle = ticks = 0
         while True:
             jobs = _active_jobs(uid)
-            payload = json.dumps([j.to_dict() for j in _panel_jobs(uid)])
+            payload = json.dumps(_panel_payload(uid))
             if payload != last:
                 last = payload
                 yield f"data: {payload}\n\n"
@@ -139,5 +151,9 @@ def create_job():
     for job in jobs:
         enqueue(job.id)
 
-    return jsonify({"queued": len(jobs), "playlist": target.name if target else None,
-                    "playlist_id": playlist_id, "job_ids": [j.id for j in jobs]}), 201
+    resp = {"queued": len(jobs), "playlist": target.name if target else None,
+            "playlist_id": playlist_id, "job_ids": [j.id for j in jobs]}
+    paused = pause_message(current_app)
+    if paused:
+        resp["paused"] = paused
+    return jsonify(resp), 201
