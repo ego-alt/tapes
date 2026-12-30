@@ -4,7 +4,7 @@ from flask import g
 from models import User
 
 
-def test_the_user_header_needs_the_proxy_secret_when_one_is_set(app, client):
+def test_the_user_header_needs_the_proxy_secret(app, client):
     """Another container on the network (a rip runs yt-dlp on any link) can't call the
     app as you: without nginx's secret the header is ignored."""
     app.config["AUTH_PROXY_HEADER"] = "X-Forwarded-User"
@@ -21,8 +21,7 @@ def test_the_user_header_needs_the_proxy_secret_when_one_is_set(app, client):
     assert get(**{"X-Forwarded-User": "ellery"}) == 401
 
 
-def test_without_a_secret_the_header_is_enough(app, client):
+def test_without_a_secret_the_header_is_never_enough(app, client):
     app.config["AUTH_PROXY_HEADER"] = "X-Forwarded-User"
-    assert client.get("/api/tracks?q=a").status_code == 401
-    g.pop("_login_user", None)
-    assert client.get("/api/tracks?q=a", headers={"X-Forwarded-User": "ellery"}).status_code == 200
+    assert client.get("/api/tracks?q=a", headers={"X-Forwarded-User": "ellery"}).status_code == 401
+    assert User.query.filter_by(username="ellery").count() == 0

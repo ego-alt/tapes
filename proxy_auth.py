@@ -28,6 +28,6 @@ def load_user_for_request() -> User | None:
 
 
 def from_the_proxy() -> bool:
-    """Whether the request carries INTERNAL_AUTH_SECRET as X-Internal-Auth (always, when unset)."""
+    """Whether the request carries INTERNAL_AUTH_SECRET as X-Internal-Auth (never, when unset)."""
     secret = current_app.config.get("INTERNAL_AUTH_SECRET")
-    return not secret or hmac.compare_digest(request.headers.get("X-Internal-Auth", "").encode(), secret.encode())
+    return bool(secret) and hmac.compare_digest(request.headers.get("X-Internal-Auth", "").encode(), secret.encode())
