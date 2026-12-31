@@ -2,6 +2,7 @@
 shipped to the client with the track."""
 import pathlib
 
+from mutagen.easyid3 import EasyID3
 from mutagen.id3 import ID3, TCON, TDRC, TPOS, TYER
 
 from models import Track, db
@@ -55,3 +56,15 @@ def test_the_albums_list_carries_a_year_and_a_genre(app, add_track, client):
     rows = client.get("/api/albums").get_json()
     album = next(r for r in rows if r["name"] == "Al")
     assert (album["year"], album["genre"]) == (2003, "Pop")
+
+
+def test_the_editor_sets_a_year_and_a_genre_in_the_row_and_the_file(app, add_track, client):
+    t = add_track(title="One", artist="A")
+    path = pathlib.Path(app.config["MUSIC_DIR"]) / t.file_path
+    path.write_bytes(FIXTURE.read_bytes())
+    res = client.patch(f"/api/tracks/{t.id}", json={"year": "2005", "genre": " Pop "})
+    assert res.status_code == 200
+    assert (res.get_json()["year"], res.get_json()["genre"]) == (2005, "Pop")
+    tags = EasyID3(str(path))
+    assert (tags["date"], tags["genre"]) == (["2005"], ["Pop"])
+    assert client.patch(f"/api/tracks/{t.id}", json={"year": "1066"}).status_code == 400

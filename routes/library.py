@@ -505,7 +505,7 @@ def plays_summary():
 @library_blueprint.route("/api/tracks/<int:track_id>", methods=["PATCH"])
 @login_required
 def update_track(track_id):
-    """Edit a single track's title/artist/album/track number in both the file tag
+    """Edit a single track's title/artist/album/track number/year/genre in both the file tag
     (so a later `scan --full` keeps it) and the DB row. The DB is authoritative if
     the tag write fails. Unlike the global artist rename, this writes exactly what
     the user typed (no canonical-spelling reconcile) — they're in explicit control."""
@@ -530,6 +530,15 @@ def update_track(track_id):
             abort(400, "Track number must be a number.")
         if track_no is not None and track_no < 1:
             abort(400, "Track number must be 1 or more.")
+    year = None
+    if "year" in data:
+        try:
+            year = int(data["year"]) if data["year"] not in (None, "") else None
+        except (TypeError, ValueError):
+            abort(400, "The year must be a number.")
+        if year is not None and not 1900 < year < 2100:
+            abort(400, "The year must be between 1901 and 2099.")
+    genre = _clean("genre") if "genre" in data else None
 
     if title is not None:
         t.title = title
@@ -540,6 +549,10 @@ def update_track(track_id):
         t.album = album or None
     if "track_no" in data:
         t.track_no = track_no
+    if "year" in data:
+        t.year = year
+    if "genre" in data:
+        t.genre = genre or None
     if t.album != old_album:   # album levelling figures follow the move
         import audio_analysis
         for name in {old_album, t.album}:
@@ -560,6 +573,10 @@ def update_track(track_id):
             audio["album"] = album or ""
         if "track_no" in data:
             audio["tracknumber"] = str(track_no) if track_no else ""
+        if "year" in data:
+            audio["date"] = str(year) if year else ""
+        if "genre" in data:
+            audio["genre"] = genre or ""
         audio.save()
     except Exception as e:  # noqa: BLE001 — DB is authoritative
         log.warning("tag write failed for %s: %s", t.file_path, e)

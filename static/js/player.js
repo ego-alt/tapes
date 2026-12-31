@@ -1157,7 +1157,7 @@
       li.querySelector(".tl-title").textContent = t.title;
       li.querySelector(".tl-title").title = t.title;   // full text on hover
       const sub = li.querySelector(".tl-sub");
-      if (inArtist) sub.textContent = t.album || "";
+      if (inArtist) sub.textContent = [t.album, t.year].filter(Boolean).join(" · ");
       else if (t.artist) sub.textContent = inAlbum && t.artist === albumArtist ? "" : t.artist;
       else if (!inAlbum || albumArtist) {
         const u = document.createElement("span");
@@ -1707,6 +1707,8 @@
     $("edArtist").value = t.artist || "";
     $("edAlbum").value = t.album || "";
     $("edTrackNo").value = t.track_no == null ? "" : t.track_no;
+    $("edYear").value = t.year == null ? "" : t.year;
+    $("edGenre").value = t.genre || "";
   }
   function closeEdit() { editing = null; closeMenu(); }
   // Tapping outside or Escape with unsaved changes asks first; Cancel doesn't.
@@ -1724,10 +1726,12 @@
     const before = {
       title: editing.title || "", artist: editing.artist || "",
       album: editing.album || "", track_no: editing.track_no == null ? "" : String(editing.track_no),
+      year: editing.year == null ? "" : String(editing.year), genre: editing.genre || "",
     };
     const after = {
       title: $("edTitle").value, artist: $("edArtist").value,
       album: $("edAlbum").value, track_no: $("edTrackNo").value,
+      year: $("edYear").value, genre: $("edGenre").value,
     };
     return Object.fromEntries(Object.entries(after).filter(([k, v]) => v.trim() !== before[k].trim()));
   }
