@@ -231,6 +231,7 @@ body {
    opening in it, or a copy of it moving, then costs a few rows, not hundreds. */
 .track-list li, .shelf-list li { content-visibility: auto; contain-intrinsic-size: auto 52px; }
 .track-list li {
+    padding-inline: var(--space-3);   /* songs sit closer to the edges than other lists: the title gets the width */
     display: flex;
     align-items: center;
     gap: var(--space-3);
