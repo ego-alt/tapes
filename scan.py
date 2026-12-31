@@ -32,6 +32,7 @@ def _read_tags(path: str) -> dict:
     out = {
         "title": None, "artist": None, "album": None,
         "track_no": None, "duration_s": None, "bitrate": None, "cover": None,
+        "year": None, "disc_no": None, "genre": None,
     }
     try:
         audio = MutagenFile(path)
@@ -65,6 +66,18 @@ def _read_tags(path: str) -> dict:
             out["track_no"] = int(trck.split("/")[0])
         except (ValueError, IndexError):
             pass
+    for key in ("TDRC", "TYER"):
+        year = first(key)
+        if year and year[:4].isdigit():
+            out["year"] = int(year[:4])
+            break
+    disc = first("TPOS")
+    if disc:
+        try:
+            out["disc_no"] = int(disc.split("/")[0])
+        except (ValueError, IndexError):
+            pass
+    out["genre"] = first("TCON")
     for key in tags.keys():
         if key.startswith("APIC"):
             try:
@@ -140,6 +153,9 @@ def scan_library(music_dir, cover_dir, *, full=False, prune=False) -> dict:
             track.artist = tags["artist"]
             track.album = tags["album"]
             track.track_no = tags["track_no"]
+            track.year = tags["year"]
+            track.disc_no = tags["disc_no"]
+            track.genre = tags["genre"]
             track.duration_s = tags["duration_s"]
             track.bitrate = tags["bitrate"]
             track.size_bytes = st.st_size

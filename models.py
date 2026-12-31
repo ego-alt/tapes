@@ -66,6 +66,12 @@ class Track(db.Model):
     # dedup — same recording from any URL. NULL until fingerprinted.
     fingerprint = db.Column(db.Text)
     track_no = db.Column(db.Integer)
+    # Release metadata, filled at rip time (downloader._album_tags) and by the
+    # library pass (metadata_ops.enrich_backlog); scan.py keeps rows in step
+    # with the files' tags.
+    year = db.Column(db.Integer)
+    disc_no = db.Column(db.Integer)
+    genre = db.Column(db.String)
     duration_s = db.Column(db.Float)
     bitrate = db.Column(db.Integer)
     size_bytes = db.Column(db.Integer)
@@ -96,6 +102,9 @@ class Track(db.Model):
             "artist": self.artist or "",
             "album": self.album or "",
             "track_no": self.track_no,
+            "year": self.year,
+            "disc": self.disc_no,
+            "genre": self.genre or "",
             "duration": self.duration_s or 0,
             "has_cover": bool(self.has_cover),
             "source_url": self.source_url or "",
