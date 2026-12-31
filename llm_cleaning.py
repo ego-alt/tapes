@@ -68,6 +68,21 @@ _TOOL = {
                     "Track number on that album; null unless you know it or the playlist is the album in order."
                 ),
             },
+            "year": {
+                "type": ["integer", "null"],
+                "description": "The album's release year; null unless the evidence or your knowledge is certain.",
+            },
+            "genre": {
+                "type": ["string", "null"],
+                "description": (
+                    "The album's primary genre in one or two words ('pop', 'hip hop', 'indie rock'); "
+                    "null unless certain."
+                ),
+            },
+            "disc_no": {
+                "type": ["integer", "null"],
+                "description": "The disc this recording sits on for a multi-disc album; null unless certain.",
+            },
             "confidence": {
                 "type": "string",
                 "enum": ["high", "medium", "low"],
@@ -75,11 +90,14 @@ _TOOL = {
             },
             "enriched": {
                 "type": "array",
-                "items": {"type": "string", "enum": ["album"]},
-                "description": 'Include "album" only if you are confident enough to apply it; otherwise leave empty.',
+                "items": {"type": "string", "enum": ["album", "year", "genre", "disc"]},
+                "description": (
+                    'Include "album" only if you are confident enough to apply it; likewise "year", '
+                    '"genre" and "disc" for those fields; otherwise leave empty.'
+                ),
             },
         },
-        "required": ["title", "artist", "album", "track_no", "confidence", "enriched"],
+        "required": ["title", "artist", "album", "track_no", "year", "genre", "disc_no", "confidence", "enriched"],
         "additionalProperties": False,
     },
 }
@@ -113,6 +131,9 @@ _SYSTEM = (
     "recording, but only when certain. When the playlist is the album in order, its "
     "position is the track number. List \"album\" in `enriched` only when you are "
     "confident; prefer null over a plausible guess.\n"
+    "You may also give the album's release year, its primary genre, and the disc "
+    "number on a multi-disc album. List each in `enriched` only when certain; "
+    "prefer null over a guess.\n"
     "Always call the corrected_metadata tool exactly once."
 )
 
@@ -152,7 +173,8 @@ def _params(meta: dict) -> dict:
 
 
 def _normalize(raw: dict) -> dict:
-    """Sanitize the tool output; only keep the album when the model flagged it in `enriched`."""
+    """Sanitize the tool output; only keep the album (and year/genre/disc) when
+    the model flagged them in `enriched`."""
     enriched = set(raw.get("enriched") or [])
 
     def _str(key):
@@ -161,12 +183,20 @@ def _normalize(raw: dict) -> dict:
 
     track_no = raw.get("track_no")
     album = _str("album") if "album" in enriched else None
+    year = raw.get("year")
+    year = year if "year" in enriched and isinstance(year, int) and 1900 < year < 2100 else None
+    genre = _str("genre") if "genre" in enriched else None
+    disc = raw.get("disc_no")
+    disc = disc if "disc" in enriched and isinstance(disc, int) and 0 < disc < 100 else None
     return {
         "title": _str("title"),
         "artist": _str("artist"),
         "confidence": raw.get("confidence") or "low",
         "album": album,
         "track_no": track_no if album and isinstance(track_no, int) and 0 < track_no < 1000 else None,
+        "year": year,
+        "genre": genre,
+        "disc_no": disc,
     }
 
 

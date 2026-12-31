@@ -648,6 +648,13 @@ def _album_tags(album: str | None, artist: str | None, source: dict, llm: dict |
             tags["tracknumber"] = str(track_no)
     if source.get("year"):
         tags["date"] = str(source["year"])
+    elif llm is not None and llm.get("year"):
+        tags["date"] = str(llm["year"])
+    if llm is not None:
+        if llm.get("genre"):
+            tags["genre"] = llm["genre"]
+        if llm.get("disc_no"):
+            tags["discnumber"] = str(llm["disc_no"])
     return tags
 
 

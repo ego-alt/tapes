@@ -34,6 +34,9 @@ def test_correct_track_sends_a_forced_tool_call_and_reads_its_answer(model):
         "confidence": "high",
         "album": None,
         "track_no": None,
+        "year": None,
+        "genre": None,
+        "disc_no": None,
     }
     sent = model[0]
     assert sent["tool_choice"] == {"type": "tool", "name": "corrected_metadata"} and sent["temperature"] == 0
@@ -78,3 +81,15 @@ def test_correct_tracks_stops_when_the_model_stops_answering(model, monkeypatch)
 def test_correct_tracks_asks_nothing_when_not_set_up(monkeypatch):
     monkeypatch.setattr(llm_caller, "complete", lambda **kw: pytest.fail("not set up: no call"))
     assert llm_cleaning.correct_tracks([(0, {"filename": "x"})]) == {}
+
+
+def test_year_genre_and_disc_only_count_when_flagged():
+    raw = {"title": "T", "artist": "A", "album": None, "track_no": None, "year": 2022,
+           "genre": "Pop", "disc_no": 2, "confidence": "high", "enriched": []}
+    got = llm_cleaning._normalize(raw)
+    assert (got["year"], got["genre"], got["disc_no"]) == (None, None, None)
+    raw["enriched"] = ["year", "genre", "disc"]
+    got = llm_cleaning._normalize(raw)
+    assert (got["year"], got["genre"], got["disc_no"]) == (2022, "Pop", 2)
+    raw["year"] = 1800
+    assert llm_cleaning._normalize(raw)["year"] is None

@@ -106,7 +106,7 @@ def _rip_file(tmp_path, title, artist, album=None):
 
 def _tags(path):
     t = EasyID3(path)
-    return {k: t[k][0] for k in ("title", "artist", "album", "tracknumber", "date") if k in t}
+    return {k: t[k][0] for k in ("title", "artist", "album", "tracknumber", "date", "genre", "discnumber") if k in t}
 
 
 OFFICIAL = {"id": "PL8W7wLaHW9iaUdMsCajvCvP_YDyzUG4m7", "title": "Don't Forget About Me, Demos", "owner": FIKE}
@@ -217,3 +217,21 @@ def test_llm_album_only_counts_when_flagged():
     assert llm_cleaning._normalize(raw)["album"] is None and llm_cleaning._normalize(raw)["track_no"] is None
     raw["enriched"] = ["album"]
     assert llm_cleaning._normalize(raw)["album"] == "Guess" and llm_cleaning._normalize(raw)["track_no"] == 4
+
+
+def test_llm_fills_year_genre_and_disc_when_flagged(app, tmp_path, monkeypatch):
+    _fake_llm(monkeypatch, {"title": "Sunburn", "artist": FIKE, "confidence": "high",
+                            "album": None, "track_no": None, "year": 2022, "genre": "Pop", "disc_no": 2})
+    path = _rip_file(tmp_path, "Sunburn", FIKE)
+    fan = {"id": "PL5", "title": "my summer", "owner": "a fan"}
+    downloader._clean_tag(path, source={"source_playlist": fan, "playlist_index": 1})
+    tags = _tags(path)
+    assert (tags.get("date"), tags.get("genre"), tags.get("discnumber")) == ("2022", "Pop", "2")
+
+
+def test_yt_dlp_year_wins_over_the_models(app, tmp_path, monkeypatch):
+    _fake_llm(monkeypatch, {"title": "Sunburn", "artist": FIKE, "confidence": "high",
+                            "album": None, "track_no": None, "year": 2022, "genre": None, "disc_no": None})
+    path = _rip_file(tmp_path, "Sunburn", FIKE)
+    downloader._clean_tag(path, source={"year": 2018})
+    assert _tags(path).get("date") == "2018"
