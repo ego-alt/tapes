@@ -8,7 +8,9 @@ from flask import Blueprint, abort, current_app, jsonify, request
 from flask_login import current_user, login_required
 from sqlalchemy import or_
 
-from models import Episode, Play, PlaybackSession, Playlist, PlaylistTrack, Show, Track, db, utcnow
+import search
+from albums import album_rows, artist_rows
+from models import LIBRARY_ORDER, Episode, Play, PlaybackSession, Playlist, PlaylistTrack, Show, Track, db, utcnow
 
 library_blueprint = Blueprint("library", __name__)
 log = logging.getLogger("tapes.library")
@@ -155,8 +157,7 @@ def _apply_sort(base, sort, uid, limit=None):
                .filter(Play.user_id == uid).group_by(Play.track_id).subquery())
         return _take(base.outerjoin(cnt, cnt.c.track_id == Track.id)
                      .order_by(db.func.coalesce(cnt.c.c, 0).desc(), Track.added_at.desc()), limit)
-    order = (Track.artist.is_(None), Track.artist, Track.album, Track.track_no, Track.title)
-    return _take(base.order_by(*order), limit)
+    return _take(base.order_by(*LIBRARY_ORDER), limit)
 
 
 @library_blueprint.route("/api/playlists/<key>/tracks")
@@ -226,40 +227,13 @@ def reorder_playlist(pid):
 @library_blueprint.route("/api/albums")
 @login_required
 def albums():
-    rows = (db.session.query(
-                Track.album,
-                db.func.count(Track.id),
-                db.func.count(db.func.distinct(Track.artist)),
-                db.func.min(Track.artist),
-                db.func.min(Track.year),
-                db.func.max(db.func.nullif(Track.genre, "")),
-            )
-            .filter(Track.album.isnot(None), Track.album != "")
-            .group_by(Track.album).order_by(Track.album).all())
-    # One extra query maps each album to a cover-bearing track id (for the thumb).
-    covers = dict(
-        db.session.query(Track.album, db.func.min(Track.id))
-        .filter(Track.has_cover.is_(True), Track.album.isnot(None), Track.album != "")
-        .group_by(Track.album).all()
-    )
-    out = []
-    for album, count, n_artists, rep_artist, year, genre in rows:
-        artist = "Various Artists" if n_artists > 1 else (rep_artist or "")
-        out.append({
-            "name": album, "artist": artist,
-            "count": count, "cover_id": covers.get(album),
-            "year": year, "genre": genre,
-        })
-    return jsonify(out)
+    return jsonify(album_rows())
 
 
 @library_blueprint.route("/api/artists")
 @login_required
 def artists():
-    rows = (db.session.query(Track.artist, db.func.count(Track.id))
-            .filter(Track.artist.isnot(None), Track.artist != "")
-            .group_by(Track.artist).order_by(Track.artist).all())
-    return jsonify([{"name": a, "count": c} for a, c in rows])
+    return jsonify(artist_rows())
 
 
 @library_blueprint.route("/api/metadata/enrich", methods=["POST"])
@@ -427,23 +401,32 @@ MAX_SEARCH_RESULTS = 100
 @library_blueprint.route("/api/tracks")
 @login_required
 def search_tracks():
-    """Tracks whose title, artist or album contains every word of ``q`` (case-
-    insensitive), by artist and album, or by ``sort`` (added, played, most), when
-    ``q`` may be empty. For programmatic clients (the MCP server); the deck
-    filters its loaded list in the browser."""
-    words = (request.args.get("q") or "").split()
+    """Tracks matching every word of ``q`` across title, artist and album, typos
+    forgiven (search.py), best first or by ``sort`` (added, played, most), when
+    ``q`` may be empty. For programmatic clients (the MCP server)."""
+    q = (request.args.get("q") or "").strip()
     sort = request.args.get("sort") or "default"
     if sort not in SORTS:
         abort(400, "Sort by added, played or most.")
-    if not words and sort == "default":
+    if not q and sort == "default":
         abort(400, "Say what to search for.")
     limit = min(max(request.args.get("limit", 25, type=int) or 25, 1), MAX_SEARCH_RESULTS)
-    query = Track.query
-    for word in words:
-        like = f"%{word}%"
-        query = query.filter(or_(Track.title.ilike(like), Track.artist.ilike(like),
-                                 Track.album.ilike(like)))
-    return jsonify(_serialize(_apply_sort(query, sort, _uid(), limit)))
+    if q and sort == "default":
+        return jsonify(_tracks_by_ids(search.song_ids(q)[:limit]))
+    base = Track.query.filter(Track.id.in_(search.song_ids(q))) if q else Track.query
+    return jsonify(_serialize(_apply_sort(base, sort, _uid(), limit)))
+
+
+@library_blueprint.route("/api/search")
+@login_required
+def search_library():
+    """Songs, albums, artists, shows and episodes matching ``q``: the first few of
+    each with their totals, or with ``kind``, that kind's page from ``offset``."""
+    kind = request.args.get("kind") or None
+    if kind is not None and kind not in search.KINDS:
+        abort(400, "Search songs, albums, artists, shows or episodes.")
+    return jsonify(search.search(request.args.get("q") or "", _uid(), kind,
+                                 max(request.args.get("offset", 0, type=int) or 0, 0)))
 
 
 def _date_range():

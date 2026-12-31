@@ -81,10 +81,14 @@ def clean_title(title: str) -> str:
     return _unwrap_quotes(out)
 
 
-def _norm_artist(s):
+def fold(s):
+    """Accents set aside: "ROSALÍA" → "ROSALIA"."""
     s = unicodedata.normalize("NFKD", s or "")
-    s = "".join(c for c in s if not unicodedata.combining(c))      # "ROSALÍA" = "Rosalia"
-    s = re.sub(r"(vevo|official|music|tv|records|hq|hd)$", "", s.lower().strip())
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
+def _norm_artist(s):
+    s = re.sub(r"(vevo|official|music|tv|records|hq|hd)$", "", fold(s).lower().strip())
     return re.sub(r"[^0-9a-z一-鿿]+", "", s)
 
 

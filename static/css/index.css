@@ -223,7 +223,7 @@ body {
 }
 /* Rows run edge to edge with square highlights, like the slots under them: a row
    whose menu is open reads as that drawer's lid. */
-.track-list li, .shelf-row, .browse-row {
+.track-list li, .shelf-row, .browse-row, .hit-row {
     margin-inline: calc(-1 * var(--space-2));
     padding-inline: calc(var(--space-3) + var(--space-2));
 }
@@ -352,12 +352,16 @@ body {
 
 
 /* ---- album / artist browse rows ---- */
-.browse-row {
+.browse-row, .hit-row {
     display: flex; align-items: center; gap: var(--space-3);
     padding-block: var(--space-2);
     cursor: pointer;
 }
-.browse-row:hover { background: var(--track-hover); }
+.browse-row:hover, .hit-row:hover { background: var(--track-hover); }
+.sidebar.searching .shelf, .sidebar.searching .podcasts-view { display: none; }
+.hit-head { display: flex; justify-content: space-between; padding: var(--space-3) var(--space-3) var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.hit-more { padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-sm); color: var(--color-accent); cursor: pointer; }
+.hit-more:hover { color: var(--color-accent-hover); }
 .browse-cover {
     width: 38px; height: 38px; flex-shrink: 0;
     border-radius: var(--radius-sm); object-fit: cover;
@@ -739,7 +743,7 @@ body {
     .bar-btn { width: 44px; height: 44px; }
     .dl-summary { min-height: 44px; }
     .lib-tab { min-height: 44px; }
-    .shelf-row, .browse-row { min-height: 48px; }
+    .shelf-row, .browse-row, .hit-row { min-height: 48px; }
     .ep-filter-btn { min-height: 44px; padding-inline: var(--space-3); }
     .dl-act, .dl-dismiss { min-height: 44px; min-width: 44px; }
     .form-actions .btn { min-height: 44px; }

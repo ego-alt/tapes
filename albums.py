@@ -5,11 +5,12 @@ uploads). Most album playlists are something else: the artist's own channel
 posting "Dominic Fike "3 Nights" (Official Audio)", or a fan's "Dominic Fike -
 Sunburn (Full Album)". This module reads the playlist's title and owner, and
 the ripped track's artist, to decide whether the playlist *is* an album and,
-if so, which one.
+if so, which one. It also lists the library's albums and artists.
 """
 import re
 
 from cleaning import _find_artist, _norm_artist, _same_artist
+from models import Track, db
 
 # YouTube Music album playlists ("OLAK5uy_…") are the album, always; a
 # channel's uploads (UU…), a mix (RD…) or liked videos (LL…) never are.
@@ -236,3 +237,22 @@ def reconcile_album(album: str | None, existing) -> str | None:
         if e and e != album and _same_album(e, album):
             return e
     return album
+
+
+def album_rows() -> list[dict]:
+    """Every album: its artist (or Various Artists), songs, year, genre and a cover track."""
+    rows = (db.session.query(Track.album, db.func.count(Track.id), db.func.count(db.func.distinct(Track.artist)),
+                             db.func.min(Track.artist), db.func.min(Track.year),
+                             db.func.max(db.func.nullif(Track.genre, "")),
+                             db.func.min(db.case((Track.has_cover.is_(True), Track.id))))
+            .filter(Track.album.isnot(None), Track.album != "").group_by(Track.album).order_by(Track.album).all())
+    return [{"name": album, "artist": "Various Artists" if n_artists > 1 else artist or "", "count": count,
+             "cover_id": cover, "year": year, "genre": genre}
+            for album, count, n_artists, artist, year, genre, cover in rows]
+
+
+def artist_rows() -> list[dict]:
+    """Every artist, with how many songs and albums."""
+    rows = (db.session.query(Track.artist, db.func.count(Track.id), db.func.count(db.func.distinct(Track.album)))
+            .filter(Track.artist.isnot(None), Track.artist != "").group_by(Track.artist).order_by(Track.artist).all())
+    return [{"name": a, "count": n, "albums": albums} for a, n, albums in rows]

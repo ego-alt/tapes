@@ -27,7 +27,7 @@ def _episode_or_404(eid):
 
 
 def _show_dict(s):
-    visible = Episode.query.filter_by(user_id=_uid(), show_id=s.id).filter(Episode.hidden_at.is_(None))
+    visible = Episode.visible(_uid()).filter_by(show_id=s.id)
     total = visible.count()
     unplayed = visible.filter_by(played=False).count()
     return {
@@ -119,7 +119,7 @@ def shows():
 
 
 def _episodes_query(show_id):
-    q = Episode.query.filter_by(user_id=_uid()).filter(Episode.hidden_at.is_(None))
+    q = Episode.visible(_uid())
     q = q.filter_by(show_id=show_id) if show_id is not None else q.filter(Episode.show_id.is_(None))
     # RSS sorts newest-first by real date. YouTube has no per-video dates, so it
     # follows the order YouTube returned (id asc) — newest-first for a channel's

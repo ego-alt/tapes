@@ -24,6 +24,11 @@
     : streamUrl(t.id));
   // Whether it can play right now: anything online, only what's on the device offline.
   const playableNow = (t) => navigator.onLine || !!Offline.src(t);
+  // A row's cover, or the kind's icon in its place.
+  const coverHtml = (src, icon) => src
+    ? `<img class="browse-cover" src="${src}" alt="" loading="lazy" decoding="async">`
+    : `<span class="browse-cover browse-cover--blank">${icon}</span>`;
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const artUrl = (t) => t.kind === "episode"
     ? (t.show_id ? M.epEpisodeCoverBase + t.id : null)
     : (t.has_cover ? coverUrl(t.id) : null);
@@ -268,7 +273,6 @@
     $("modeMusic").setAttribute("aria-selected", String(m === "music"));
     $("modePods").setAttribute("aria-selected", String(m === "podcasts"));
     closeSlot();
-    $("libSearchBtn").hidden = m !== "music";   // shows have no library-wide search
     if (m === "music") showView("shelf");
     else openPodcasts();
   }
@@ -390,7 +394,7 @@
   const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList" };
   let currentView = "shelf", currentShown = "shelf", pending = null;
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const motionOff = () => libJumping || reducedMotion() || !Element.prototype.animate;
+  const motionOff = () => reducedMotion() || !Element.prototype.animate;
   const rowLabel = (row) => row?.querySelector(".shelf-name, .browse-name");
   const rowKey = (li) => li.dataset.id || li.dataset.job || "";   // a song, episode or download
   const ease = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -636,7 +640,7 @@
     // Depth: each level in is a step darker.
     sidebar.dataset.depth = name === "browse" || name === "episodes" ? 1
       : name === "tracks" ? (trackParent === "albums" || trackParent === "artists" ? 2 : 1) : 0;
-    if (sidebar.classList.contains("in-list") && !libJumping) closeSlot();   // (a library search closes it itself, after moving its text across)
+    if (sidebar.classList.contains("in-list")) closeSlot();
     const back = scrollMem[scrollKey(name)], list = $(LIST_ID[name]);
     if (back != null) {
       if (back > list.scrollHeight - list.clientHeight) list.fillNow?.();   // rows still to come
@@ -650,14 +654,18 @@
     const tok = ++navToken;
     const rows = await quickGet(kind === "albums" ? "api/albums" : "api/artists", tok, (fresh) => { browseRows = fresh; applyBrowseSearch(); });
     if (tok !== navToken) return;
-    currentBrowse = kind;
+    setBrowse(kind);
     browseRows = rows;
-    $("metaEnrichBtn").hidden = kind !== "albums";
-    if (!metaPolling) resetMetaPanel();
-    $("browseTitle").textContent = kind === "albums" ? "Albums" : "Artists";
     closeSearch($("browseSearch"));
     renderBrowse(browseRows);
     showView("browse");
+  }
+  // The browse list a song list goes back to: its kind, title and tools.
+  function setBrowse(kind) {
+    currentBrowse = kind;
+    $("metaEnrichBtn").hidden = kind !== "albums";
+    if (!metaPolling) resetMetaPanel();
+    $("browseTitle").textContent = kind === "albums" ? "Albums" : "Artists";
   }
   function renderBrowse(rows) {
     const el = $("browseList");
@@ -675,10 +683,7 @@
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
       li.className = "browse-row";
       if (currentBrowse === "albums") {
-        const art = r.cover_id
-          ? `<img class="browse-cover" src="${coverUrl(r.cover_id)}" alt="" loading="lazy" decoding="async">`
-          : `<span class="browse-cover browse-cover--blank">${ICONS.disc}</span>`;
-        li.innerHTML = `${art}<span class="browse-meta">
+        li.innerHTML = `${coverHtml(r.cover_id && coverUrl(r.cover_id), ICONS.disc)}<span class="browse-meta">
           <span class="browse-name"></span><span class="browse-sub"></span></span>
           <span class="shelf-count">${r.count}</span>`;
         li.querySelector(".browse-sub").textContent = [r.artist, r.year, r.genre].filter(Boolean).join(" · ");
@@ -795,10 +800,7 @@
       const li = document.createElement("li");
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
       li.className = "browse-row";
-      const art = s.has_image
-        ? `<img class="browse-cover" src="${M.epShowCoverBase + s.id}" alt="" loading="lazy" decoding="async">`
-        : `<span class="browse-cover browse-cover--blank">${ICONS.podcast}</span>`;
-      li.innerHTML = `${art}<span class="browse-meta">
+      li.innerHTML = `${coverHtml(s.has_image && M.epShowCoverBase + s.id, ICONS.podcast)}<span class="browse-meta">
         <span class="browse-name"></span><span class="browse-sub"></span></span>
         <span class="shelf-count">${s.unplayed ? s.unplayed + " new" : s.count}</span>`;
       li.querySelector(".browse-name").textContent = s.title;
@@ -2064,6 +2066,7 @@
     if (opening) { slot.classList.add("opening"); requestAnimationFrame(() => requestAnimationFrame(() => slot.classList.remove("opening"))); }
     slotMessage("");
     slot.hidden = !m;
+    if (m !== "search") showHits(false);
     $("libSearchBtn").setAttribute("aria-expanded", String(m === "search"));
     $("dlToggle").setAttribute("aria-expanded", String(!!m && m !== "search"));
     const f = SLOT_FIELDS[m];
@@ -2584,6 +2587,7 @@
   // in the list just left may have changed its names and counts.
   $("backBtn").addEventListener("click", async () => {
     if (trackParent !== "albums" && trackParent !== "artists") { showView("shelf"); return; }
+    if (currentBrowse !== trackParent) setBrowse(trackParent);
     showView("browse");
     try { browseRows = await jget(currentBrowse === "albums" ? "api/albums" : "api/artists"); applyBrowseSearch(); } catch (_) { /* keep the old list */ }
   });
@@ -2619,20 +2623,77 @@
     metaPolling = true;
     pollMetaProgress();
   });
-  // Library-wide search from the shelf: typing jumps into All Tracks with the
-  // query, keeping the cursor in the search field.
-  // Keys typed while All Tracks loads stay in this field, then move across.
-  let libJumping = false;
-  $("libSearch").addEventListener("input", async () => {
-    if (libJumping || slot.dataset.mode !== "search" || !$("libSearch").value.trim()) return;
-    libJumping = true;
-    try { await openTape("all", "All Tracks", "smart"); } finally { libJumping = false; }
-    const q = $("libSearch").value;
-    closeSlot();
-    openSearch($("search"));
-    $("search").value = q;
-    applySearch();
-  });
+  // ---------- the library search: the server's best few of each kind, in place of the shelf ----------
+  const HIT_KINDS = [["artists", "Artists", ICONS.artist], ["albums", "Albums", ICONS.disc], ["songs", "Songs", ICONS.note],
+                     ["shows", "Shows", ICONS.podcast], ["episodes", "Episodes", ICONS.podcast]];
+  let hitToken = 0;
+  function showHits(on) {
+    if (!on) hitToken++;
+    sidebar.classList.toggle("searching", on);
+    $("hitList").hidden = !on;
+  }
+  async function runSearch(kind = null, offset = 0) {
+    const q = slotInput.value.trim();
+    if (!q) { showHits(false); return; }
+    const tok = ++hitToken;
+    let found;
+    try { found = await jget(`api/search?q=${encodeURIComponent(q)}` + (kind ? `&kind=${kind}&offset=${offset}` : "")); }
+    catch (e) { console.error(e); return; }
+    if (tok !== hitToken || slot.dataset.mode !== "search") return;
+    renderHits(found, q, kind, offset);
+    showHits(true);
+  }
+  function hitRow(kind, icon, items, i) {
+    const r = items[i];
+    const li = document.createElement("li");
+    li.tabIndex = 0;
+    li.className = "hit-row";
+    const cover = kind === "albums" ? r.cover_id && coverUrl(r.cover_id)
+      : kind === "shows" ? r.has_image && M.epShowCoverBase + r.id : kind !== "artists" && artUrl(r);
+    li.innerHTML = `${coverHtml(cover, icon)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
+    li.querySelector("img")?.addEventListener("error", (e) => { e.target.outerHTML = coverHtml(null, icon); });
+    li.querySelector(".browse-name").textContent = r.name || r.title;
+    li.querySelector(".browse-sub").textContent = kind === "artists" ? `${plural(r.albums, "album")} · ${plural(r.count, "song")}`
+      : kind === "albums" ? [r.artist, r.year, r.genre].filter(Boolean).join(" · ")
+      : kind === "shows" ? (r.source_type === "youtube" ? "YouTube" : "RSS") : subLine(r);
+    li.addEventListener("click", () => {
+      if (kind === "songs") { playFromList(items, i); return; }
+      if (kind === "episodes") { playEpisode(items, i); return; }
+      closeSlot();
+      if (kind === "shows") { setMode("podcasts"); openShow(r); return; }
+      if (kind === "albums") openAlbumTracks(r.name); else openArtistTracks(r.name);
+    });
+    return li;
+  }
+  function renderHits(found, q, kind, offset) {
+    const el = $("hitList");
+    if (offset) el.querySelector(".hit-more")?.remove();
+    else el.innerHTML = "";
+    HIT_KINDS.filter(([k]) => found[k]?.total).forEach(([k, label, icon]) => {
+      const { items, total } = found[k];
+      if (!offset) {
+        const head = document.createElement("li");
+        head.className = "hit-head";
+        head.innerHTML = `<span></span><span>${total}</span>`;
+        head.firstChild.textContent = label;
+        el.appendChild(head);
+      }
+      items.forEach((_, i) => el.appendChild(hitRow(k, icon, items, i)));
+      const shown = offset + items.length;
+      if (shown >= total) return;
+      const more = document.createElement("li");
+      more.className = "hit-more";
+      more.tabIndex = 0;
+      more.textContent = kind ? "More" : `All ${total} ${label.toLowerCase()} ›`;
+      more.addEventListener("click", () => runSearch(k, kind ? shown : 0));
+      el.appendChild(more);
+    });
+    if (!el.children.length) {
+      el.innerHTML = `<div class="empty-note"></div>`;
+      el.firstChild.textContent = `Nothing matches “${q}”.`;
+    }
+  }
+  $("libSearch").addEventListener("input", debounce(() => { if (slot.dataset.mode === "search") runSearch(); }, 250));
   $("modeMusic").addEventListener("click", () => setMode("music"));
   $("modePods").addEventListener("click", () => setMode("podcasts"));
   $("edCancel").addEventListener("click", closeEdit);

@@ -119,6 +119,10 @@ class Track(db.Model):
         }
 
 
+# The library's own order: by artist (none last), album, track number, title.
+LIBRARY_ORDER = (Track.artist.is_(None), Track.artist, Track.album, Track.track_no, Track.title)
+
+
 @event.listens_for(Session, "do_orm_execute")
 def _hide_trashed(state):
     """Trashed tracks and tapes are invisible to every ORM query — shelves,
@@ -211,6 +215,11 @@ class Episode(db.Model):
     'new'); the audio is fetched on demand the first time it's played
     (download-on-play). Per-user, so resume position / played live right here."""
     __tablename__ = "episodes"
+
+    @classmethod
+    def visible(cls, user_id):
+        """The user's episodes, less those hidden from their shows."""
+        return cls.query.filter_by(user_id=user_id).filter(cls.hidden_at.is_(None))
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
