@@ -25,7 +25,8 @@ The aim is that nothing waits on the network that doesn't have to.
 - **Downloads resume**: a dropped connection asks again for the rest (`resume.js`), for the gapless player and the device cache alike.
 - **Ahead of time**: the next three songs in the queue come down to the device (`offline.js`), so a patch with no signal plays on. The 40 queued most recently are kept, besides what you keep on purpose; none come with data saver on.
 - **Gapless**: songs play as one MediaSource stream, trimmed by their encoder delay and padding, each at one loudness (`deck-audio.js`).
+- **Jumps**: a jump past what has loaded asks where that moment's frame starts (`/api/tracks/<id>/seek`, `mp3::frame_at`, which reads only frame headers) and streams on from there, still gapless; a stretch skipped over is fetched when playing reaches it.
 
 ## Checks
 
-`cargo test` and `cargo clippy` in `rust/`; CI runs them, checks the page's scripts parse, then builds the image for the Pi.
+`cargo test` (the stylesheets' type sizes among them) and `cargo clippy` in `rust/`; CI runs them, checks the page's scripts parse, then builds the image for the Pi.
