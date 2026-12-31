@@ -22,6 +22,8 @@ What the model does:
 Two entry points share one request shape:
   correct_track(meta)     -> one call (per rip, and per retry)
   correct_tracks(items)   -> correct_track for each, stopping if the model stops answering (flask retag --llm)
+and one asks about a whole album:
+  album_facts(artist, album) -> its year and genre, for the library pass (metadata_ops)
 
 Structured output is via a forced tool call, so the model must return a typed
 object — no free-text parsing.
@@ -239,3 +241,45 @@ def correct_tracks(items, *, on_item=None) -> dict:
         if on_item:
             on_item(n, len(item_list))
     return results
+
+
+_ALBUM_TOOL = {
+    "name": "album_facts",
+    "description": "Return the release year and primary genre of one album.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "year": {
+                "type": ["integer", "null"],
+                "description": "The year the album was first released; null unless certain.",
+            },
+            "genre": {
+                "type": ["string", "null"],
+                "description": (
+                    "Its primary genre in one or two words ('pop', 'hip hop', 'indie rock'); null unless certain."
+                ),
+            },
+        },
+        "required": ["year", "genre"],
+        "additionalProperties": False,
+    },
+}
+
+
+def album_facts(artist: str, album: str) -> dict:
+    """The album's year and genre, each None unless the model is certain. Raises
+    llm_caller.Unreachable when it gave no answer."""
+    try:
+        message = llm_caller.complete(
+            max_tokens=128, temperature=0, tools=[_ALBUM_TOOL], tool_choice={"type": "tool", "name": "album_facts"},
+            system="You know music releases. Give only what you are certain of; prefer null over a guess.",
+            messages=[{"role": "user", "content": f"Album: {album}\nArtist: {artist}"}], timeout=TIMEOUT)
+    except llm_caller.Unreachable:
+        raise
+    except llm_caller.LLMError as e:
+        log.warning("the model refused an album question (%s)", e)
+        return {"year": None, "genre": None}
+    raw = llm_caller.tool_input(message, "album_facts") or {}
+    year, genre = raw.get("year"), raw.get("genre")
+    return {"year": year if isinstance(year, int) and 1900 < year < 2100 else None,
+            "genre": (genre.strip()[:40] or None) if isinstance(genre, str) else None}

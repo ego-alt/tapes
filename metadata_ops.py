@@ -7,9 +7,14 @@ import pathlib
 import threading
 
 import llm_caller
+from mutagen.easyid3 import EasyID3
 
+from albums import reconcile_album
+from art import _search_releases
+from cleaning import _norm_artist
+from llm_cleaning import album_facts, correct_track
 from models import Track, db
-from scan import _write_cover, partial_hash
+from scan import _read_tags, _write_cover, partial_hash
 
 log = logging.getLogger("tapes.metadata")
 
@@ -20,7 +25,6 @@ def _path(app, track) -> pathlib.Path:
 
 def refresh_from_tags(app, track):
     """Copy title/artist/album from the file's tags back onto the row."""
-    from mutagen.easyid3 import EasyID3
     try:
         tags = EasyID3(str(_path(app, track)))
     except Exception:  # noqa: BLE001 — leave the row as it was
@@ -101,19 +105,21 @@ def retry_loop(app):
 
 # ---------- the library pass: year, genre, album and disc for what's missing ----------
 
-_enrich_state = {"running": False, "done": 0, "total": 0}
+_pass = threading.Lock()
+_progress = {"done": 0, "total": 0, "unsure": 0}
 
 
 def enrich_state() -> dict:
-    """How the library metadata pass is doing, for the app to show."""
-    return dict(_enrich_state)
+    """How the library metadata pass is doing, for the app to show: tracks done of
+    those it took on, and how many are still missing a year or genre after it."""
+    return {"running": _pass.locked(), **_progress}
 
 
 def start_enrich(app) -> bool:
-    """Start the library pass in the background when it isn't already running."""
-    if _enrich_state["running"]:
+    """Start the library pass in the background unless it's already running."""
+    if not _pass.acquire(blocking=False):
         return False
-    _enrich_state.update(running=True, done=0, total=0)
+    _progress.update(done=0, total=0, unsure=0)
     threading.Thread(target=_enrich_run, args=(app,), daemon=True).start()
     return True
 
@@ -123,44 +129,30 @@ def _enrich_run(app):
         with app.app_context():
             _reconcile_artists(app)
             _fill_missing(app)
-    except Exception as e:  # noqa: BLE001 — a bad pass must not take the app down
+    except Exception as e:  # noqa: BLE001
         log.warning("the library metadata pass failed: %s", e)
         db.session.rollback()
     finally:
-        _enrich_state["running"] = False
+        _pass.release()
 
 
 def _reconcile_artists(app) -> int:
     """Snap artist spellings onto the library's first-seen one when they normalise
-    identically — casing and punctuation variants only, never fuzzy — in the rows
-    and the files' tags, so the same act stops splitting into two shelves."""
-    from mutagen.easyid3 import EasyID3
-
-    from cleaning import _norm_artist
-
-    pairs = db.session.query(Track.id, Track.artist).order_by(Track.id).all()
-    seen = []
-    for _, artist in pairs:
-        if artist and artist not in seen:
-            seen.append(artist)
+    identically (casing and punctuation, never fuzzy), in the rows and the files'
+    tags, so one act stops splitting into two shelves."""
+    rows = db.session.query(Track.id, Track.artist).filter(Track.deleted_at.is_(None), Track.artist.isnot(None)) \
+        .order_by(Track.id).all()
     canonical = {}
-    for artist in seen:
+    for _, artist in rows:
         canonical.setdefault(_norm_artist(artist), artist)
     changed = 0
-    for tid, artist in pairs:
-        target = canonical.get(_norm_artist(artist)) if artist else None
-        if not artist or not target or target == artist:
+    for tid, artist in rows:
+        target = canonical[_norm_artist(artist)]
+        if target == artist:
             continue
         t = db.session.get(Track, tid)
-        if t is None or t.deleted_at:
-            continue
         t.artist = target
-        try:
-            audio = EasyID3(str(_path(app, t)))
-            audio["artist"] = target
-            audio.save()
-        except Exception:  # noqa: BLE001 — the row stays authoritative
-            pass
+        _write_tags(app, t, {"artist": target}, replace=True)
         changed += 1
     db.session.commit()
     if changed:
@@ -169,103 +161,95 @@ def _reconcile_artists(app) -> int:
 
 
 def _fill_missing(app):
-    """Year, genre, album and disc for every track missing them: the file's own
-    tags first, then MusicBrainz for the year, then the model. Nothing already
-    filled is ever overwritten."""
-    candidates = Track.query.filter(
-        db.or_(Track.year.is_(None), Track.genre.is_(None),
-               Track.album.is_(None), Track.album == "")
-    ).order_by(Track.id).all()
-    _enrich_state["total"] = len(candidates)
-    for n, t in enumerate(candidates, 1):
-        try:
-            _fill_one(app, t)
-        except llm_caller.Unreachable:
-            log.info("the model stopped answering the library pass after %d track(s)", n - 1)
-            _enrich_state["done"] = n - 1
-            break
-        except Exception:  # noqa: BLE001 — one bad track never stops the pass
-            log.warning("enriching %s failed", t.file_path)
-            db.session.rollback()
-        db.session.commit()
-        _enrich_state["done"] = n
+    """Year, genre, album and disc for every track missing one, never overwriting
+    what's filled: each file's own tags, then for each album what its other tracks
+    have, MusicBrainz's year and one question to the model; a track without an album
+    gets its own question. The model's answers count only where it was certain."""
+    tracks = Track.query.filter(Track.deleted_at.is_(None), db.or_(
+        Track.year.is_(None), Track.disc_no.is_(None), Track.genre.is_(None), Track.genre == "",
+        Track.album.is_(None), Track.album == "")).order_by(Track.id).all()
+    _progress["total"] = len(tracks)
+    for t in tracks:
+        tags = _read_tags(str(_path(app, t)))
+        t.year = t.year or tags["year"]
+        t.disc_no = t.disc_no or tags["disc_no"]
+        t.genre = t.genre or tags["genre"]
+    db.session.commit()
+    albums, loose = {}, []
+    for t in tracks:
+        (albums.setdefault((t.artist or "", t.album), []) if t.album else loose).append(t)
+    model = llm_caller.available()
+    for (artist, album), group in albums.items():
+        year = next((t.year for t in group if t.year), None)
+        genre = next((t.genre for t in group if t.genre), None)
+        if year is None and artist and app.config.get("ART_LOOKUP", True):
+            year = _mb_year(artist, album)
+        if model and artist and (year is None or not genre):
+            try:
+                facts = album_facts(artist, album)
+                year, genre = year or facts["year"], genre or facts["genre"]
+            except llm_caller.Unreachable:
+                model = False
+        for t in group:
+            t.year, t.genre = t.year or year, t.genre or genre
+        _settle(app, group)
+    for t in loose:
+        if model:
+            try:
+                _ask_model_for(t)
+            except llm_caller.Unreachable:
+                model = False
+        _settle(app, [t])
+    _progress["unsure"] = sum(1 for t in tracks if t.year is None or not t.genre)
 
 
-def _fill_one(app, t):
-    from scan import _read_tags
-
-    tags = _read_tags(str(_path(app, t)))
-    if t.year is None and tags["year"]:
-        t.year = tags["year"]
-    if t.disc_no is None and tags["disc_no"]:
-        t.disc_no = tags["disc_no"]
-    if not t.genre and tags["genre"]:
-        t.genre = tags["genre"]
-    if app.config.get("ART_LOOKUP", True) and t.year is None and t.artist and t.album:
-        t.year = _mb_year(t.artist, t.album) or t.year
-    if (t.year is None or not t.genre or not t.album) and llm_caller.available():
-        _ask_model_for(t)
-    _sync_tags(app, t)
+def _settle(app, tracks):
+    """Save what the pass found for these tracks, in their rows and their files' tags."""
+    for t in tracks:
+        _write_tags(app, t, {"date": t.year and str(t.year), "genre": t.genre,
+                             "discnumber": t.disc_no and str(t.disc_no), "album": t.album})
+    db.session.commit()
+    _progress["done"] += len(tracks)
 
 
 def _mb_year(artist, album) -> int | None:
     """The year MusicBrainz gives for a release by this artist and album."""
     try:
-        from art import _search_releases
-        for rel in _search_releases(artist, album):
-            date = rel.get("date") or ""
-            if date[:4].isdigit():
-                return int(date[:4])
-    except Exception:  # noqa: BLE001 — offline or rate-limited: no year, not an error
-        pass
-    return None
+        dates = ((r.get("date") or "")[:4] for r in _search_releases(artist, album))
+        return next((int(d) for d in dates if d.isdigit()), None)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _ask_model_for(t):
-    """The model's answer for what's still missing; only the fields it flags in
-    `enriched` are applied, and only where the row is empty."""
-    from albums import reconcile_album
-    from llm_cleaning import correct_track
-
+    """The model's album, year, genre and disc for a track without an album; only
+    those it was certain of, and only where the row is empty."""
     result = correct_track({"filename": pathlib.Path(t.file_path).stem, "title": t.title,
-                            "artist": t.artist, "album": t.album or None, "year": t.year})
+                            "artist": t.artist, "album": None, "year": t.year})
     if not result:
         return
-    if not t.album and result.get("album"):
+    if result.get("album"):
         existing = [r[0] for r in db.session.query(Track.album).filter(Track.artist == t.artist).distinct()]
         t.album = reconcile_album(result["album"], existing)
-    if t.year is None and result.get("year"):
-        t.year = result["year"]
-    if not t.genre and result.get("genre"):
-        t.genre = result["genre"]
-    if t.disc_no is None and result.get("disc_no"):
-        t.disc_no = result["disc_no"]
+    t.year = t.year or result.get("year")
+    t.genre = t.genre or result.get("genre")
+    t.disc_no = t.disc_no or result.get("disc_no")
 
 
-def _sync_tags(app, t):
-    """The row's year, genre, disc and album also live in the file's tags, so a
-    rescan never loses them and other tools see them. Existing tags win."""
-    from mutagen.easyid3 import EasyID3
-
+def _write_tags(app, t, values: dict, replace: bool = False):
+    """These ID3 tags in the track's file, where they're empty (or all, with `replace`);
+    the row stays the record when the file can't take them."""
     try:
         audio = EasyID3(str(_path(app, t)))
-    except Exception:  # noqa: BLE001 — not an ID3 file; the row keeps its values
-        return
-    wanted = {"date": str(t.year) if t.year else None,
-              "genre": t.genre or None,
-              "discnumber": str(t.disc_no) if t.disc_no else None,
-              "album": t.album or None}
-    changed = False
-    for key, value in wanted.items():
-        if value and not (audio.get(key) or [None])[0]:
-            audio[key] = value
-            changed = True
-    if changed:
-        audio.save()
+        wanted = {k: v for k, v in values.items() if v and (replace or not (audio.get(k) or [None])[0])}
+        if wanted:
+            audio.update(wanted)
+            audio.save()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def edit_album(app, album: str, *, name: str | None, artist: str | None) -> list:
-    from mutagen.easyid3 import EasyID3
     tracks = Track.query.filter(Track.album == album).all()
     for t in tracks:
         if name:

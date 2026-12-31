@@ -2597,7 +2597,9 @@
     try { state = await jget("api/metadata/enrich"); } catch (_) { return; }
     $("metaStatus").textContent = state.running
       ? (state.total ? `Filling metadata… ${state.done}/${state.total}` : "Filling metadata…")
-      : state.total ? `Filled ${state.total} track${state.total === 1 ? "" : "s"}.` : "Nothing to fill.";
+      : !state.total ? "Nothing to fill."
+      : state.unsure ? `Done. ${state.unsure} of ${state.total} still need a year or genre: nothing was sure of them.`
+      : `Filled ${state.total} track${state.total === 1 ? "" : "s"}.`;
     if (state.running) { metaTimer = setTimeout(pollMetaProgress, 2000); return; }
     metaPolling = false;
     $("metaEnrichBtn").disabled = false;
