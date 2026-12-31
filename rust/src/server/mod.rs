@@ -2,9 +2,11 @@
 //! and here what every route shares: the app's state, who is asking, and errors the way
 //! Flask writes them (JSON under /api/, Werkzeug's page elsewhere).
 
+mod edits;
 mod files;
 mod library;
 mod pages;
+mod plays;
 mod stream;
 
 use std::sync::Arc;
@@ -15,7 +17,7 @@ use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::get;
+use axum::routing::{delete, get, patch, post, put};
 use minijinja::Environment;
 use rusqlite::{Connection, OptionalExtension};
 
@@ -56,20 +58,45 @@ fn router(app: Shared) -> Router {
         .route("/sw.js", get(pages::service_worker))
         .route("/favicon.ico", get(pages::favicon))
         .route("/static/{*path}", get(files::static_file))
-        .route("/api/playlists", get(library::shelf))
-        .route("/api/playlists/{key}/tracks", get(library::list_tracks))
-        .route("/api/albums", get(library::albums))
+        .route("/api/playlists", get(library::shelf).post(edits::create_tape))
+        .route(
+            "/api/playlists/{key}/tracks",
+            get(library::list_tracks).post(edits::add_to_tape),
+        )
+        .route(
+            "/api/playlists/{key}",
+            patch(edits::rename_tape).delete(edits::delete_tape),
+        )
+        .route("/api/playlists/{key}/restore", post(edits::restore_tape))
+        .route("/api/playlists/{key}/tracks/{track}", delete(edits::remove_from_tape))
+        .route("/api/playlists/{key}/order", put(edits::reorder_tape))
+        .route("/api/albums", get(library::albums).patch(edits::edit_album))
+        .route("/api/albums/cover", post(edits::album_cover))
         .route("/api/albums/tracks", get(library::album_tracks))
-        .route("/api/artists", get(library::artists))
+        .route("/api/artists", get(library::artists).patch(edits::rename_artist))
         .route("/api/artists/tracks", get(library::artist_tracks))
         .route("/api/artists/rename-preview", get(library::rename_preview))
         .route("/api/tracks", get(library::search_tracks))
+        .route("/api/tracks/artist", patch(edits::set_tracks_artist))
+        .route(
+            "/api/tracks/{id}",
+            patch(edits::update_track).delete(edits::delete_track),
+        )
+        .route("/api/tracks/{id}/restore", post(edits::restore_track))
+        .route("/api/plays", post(plays::record_play))
+        .route(
+            "/api/playstate",
+            get(plays::get_playstate)
+                .put(plays::save_playstate)
+                .post(plays::save_playstate),
+        )
+        .route("/api/keep-playing", post(plays::keep_playing))
         .route("/api/search", get(library::search_library))
         .route("/api/plays/summary", get(library::plays_summary))
         .route("/api/because", get(library::because))
         .route("/stream/{id}", get(stream::stream))
         .route("/cover/{id}", get(stream::cover))
-        .route("/cassette/{id}/{key}", get(stream::cassette))
+        .route("/cassette/{id}/{key}", get(stream::cassette).put(stream::save_cassette))
         .fallback(|| async { Abort::new(StatusCode::NOT_FOUND) })
         .layer(middleware::from_fn(errors))
         .with_state(app)
@@ -170,6 +197,10 @@ fn werkzeug(code: StatusCode) -> (&'static str, &'static str) {
             "Request Entity Too Large",
             "The data value transmitted exceeds the capacity limit.",
         ),
+        415 => (
+            "Unsupported Media Type",
+            "The server does not support the media type transmitted in the request.",
+        ),
         416 => (
             "Range Not Satisfiable",
             "The server cannot provide the requested range.",
@@ -245,6 +276,16 @@ async fn errors(req: Request, next: Next) -> Response {
 /// JSON as Flask's `jsonify` sends it.
 pub fn reply_json(code: StatusCode, value: &serde_json::Value) -> Response {
     (code, [(header::CONTENT_TYPE, "application/json")], json::bytes(value)).into_response()
+}
+
+/// Flask's `return "", 204`.
+pub fn no_content() -> Response {
+    (
+        StatusCode::NO_CONTENT,
+        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
+        "",
+    )
+        .into_response()
 }
 
 pub fn ok_json(value: &serde_json::Value) -> Response {
@@ -325,4 +366,65 @@ pub fn signed_in(app: &App, headers: &HeaderMap, conn: &Connection) -> Result<Us
 /// A connection to the database, for one request.
 pub fn conn(app: &App) -> Result<Connection, Abort> {
     Ok(db::open(&app.config.db_path())?)
+}
+
+/// The body as Flask's `request.json` reads it: JSON when the request says so (else 415),
+/// a 400 when it doesn't parse, and an object's fields (anything else reads as none).
+pub fn json_body(headers: &HeaderMap, body: &[u8]) -> Result<serde_json::Map<String, serde_json::Value>, Abort> {
+    let kind = headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let kind = kind.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    if kind != "application/json" && !(kind.starts_with("application/") && kind.ends_with("+json")) {
+        return Err(Abort::says(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "Did not attempt to load JSON data because the request Content-Type was not 'application/json'.",
+        ));
+    }
+    let value: serde_json::Value = serde_json::from_slice(body)
+        .map_err(|e| Abort::says(StatusCode::BAD_REQUEST, format!("Failed to decode JSON object: {e}")))?;
+    Ok(object(value))
+}
+
+/// The body as `get_json(force=True, silent=True) or {}` reads it.
+pub fn loose_json(body: &[u8]) -> serde_json::Map<String, serde_json::Value> {
+    serde_json::from_slice(body).map(object).unwrap_or_default()
+}
+
+fn object(value: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+    match value {
+        serde_json::Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    }
+}
+
+/// Library-wide changes are for TAPES_ADMINS, when it is set.
+pub fn require_admin(app: &App, user: &User, message: &str) -> Result<(), Abort> {
+    match &app.config.admins {
+        Some(admins) if !admins.contains(&user.username) => Err(Abort::says(StatusCode::FORBIDDEN, message)),
+        _ => Ok(()),
+    }
+}
+
+/// A value as Python's `int()` takes it, or None where `int()` would raise.
+pub fn py_int(v: &serde_json::Value) -> Option<i64> {
+    match v {
+        serde_json::Value::Bool(b) => Some(i64::from(*b)),
+        serde_json::Value::Number(n) => n
+            .as_i64()
+            .or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64)),
+        serde_json::Value::String(s) => s
+            .trim()
+            .replace('_', "")
+            .parse()
+            .ok()
+            .filter(|_| !s.trim().starts_with('_')),
+        _ => None,
+    }
+}
+
+/// A string field, trimmed, or None when it isn't a string.
+pub fn text_field(data: &serde_json::Map<String, serde_json::Value>, key: &str) -> Option<String> {
+    data.get(key).and_then(|v| v.as_str()).map(|s| s.trim().to_string())
 }

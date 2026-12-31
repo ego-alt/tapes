@@ -7,7 +7,7 @@ use rusqlite::OptionalExtension;
 
 use super::files::send_file;
 use super::library::id;
-use super::{Abort, App, Shared, conn, signed_in, with_header};
+use super::{Abort, App, Shared, conn, no_content, signed_in, with_header};
 use crate::library::LIVE;
 
 /// The characters Python's `urllib.parse.quote` leaves as they are (with "/").
@@ -102,4 +102,44 @@ pub async fn cassette(
         return Err(Abort::new(StatusCode::NOT_FOUND));
     }
     Ok(cached_jpeg(&path, &headers))
+}
+
+const CASSETTE_SIZE: u32 = 512;
+
+/// Keep the page's drawing of the cassette, re-encoded as a square JPEG (anything that
+/// isn't a picture is refused); an old label's picture for this song goes.
+pub async fn save_cassette(
+    State(app): State<Shared>,
+    Path((raw, key)): Path<(String, String)>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Result<Response, Abort> {
+    let conn = conn(&app)?;
+    signed_in(&app, &headers, &conn)?;
+    let track_id = id(&raw)?;
+    let live: Option<i64> = conn
+        .query_row(
+            &format!("SELECT t.id FROM tracks t WHERE {LIVE} AND t.id = ?1"),
+            [track_id],
+            |r| r.get(0),
+        )
+        .optional()?;
+    live.ok_or(Abort::new(StatusCode::NOT_FOUND))?;
+    let path = cassette_path(&app, track_id, &key)?;
+    let jpeg = crate::images::square(&body[..body.len().min(4 * 1024 * 1024)], CASSETTE_SIZE)
+        .ok_or_else(|| Abort::says(StatusCode::BAD_REQUEST, "That isn't an image."))?;
+    let dir = path.parent().expect("the cassettes folder");
+    std::fs::create_dir_all(dir).map_err(anyhow::Error::from)?;
+    let mine = format!("{track_id}-");
+    for old in std::fs::read_dir(dir).map_err(anyhow::Error::from)?.flatten() {
+        let name = old.file_name().to_string_lossy().into_owned();
+        if name.starts_with(&mine) && name.ends_with(".jpg") {
+            let _ = std::fs::remove_file(old.path());
+        }
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, jpeg)
+        .and_then(|()| std::fs::rename(&tmp, &path))
+        .map_err(anyhow::Error::from)?;
+    Ok(no_content())
 }

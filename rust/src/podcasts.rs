@@ -52,3 +52,26 @@ pub fn visible_episodes(conn: &Connection, uid: i64) -> rusqlite::Result<Vec<Val
     })?
     .collect()
 }
+
+/// Your episodes with these ids, in this order, each with its show's title; gone ones dropped.
+pub fn by_ids(conn: &Connection, uid: i64, ids: &[i64]) -> rusqlite::Result<Vec<Value>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
+    let mut stmt = conn.prepare(&format!(
+        "SELECT {EPISODE_COLS}, s.title FROM episodes e LEFT OUTER JOIN shows s ON s.id = e.show_id AND s.user_id = ?1 \
+         WHERE e.id IN ({list}) AND e.user_id = ?1"
+    ))?;
+    let found: Vec<Value> = stmt
+        .query_map([uid], |r| {
+            let mut e = episode(r)?;
+            e["show"] = json!(r.get::<_, Option<String>>(10)?.unwrap_or_default());
+            Ok(e)
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(ids
+        .iter()
+        .filter_map(|i| found.iter().find(|e| e["id"].as_i64() == Some(*i)).cloned())
+        .collect())
+}

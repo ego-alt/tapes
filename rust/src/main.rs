@@ -6,13 +6,16 @@
 mod clock;
 mod config;
 mod db;
+mod images;
 mod json;
 mod library;
 mod podcasts;
 mod radio;
 mod search;
 mod server;
+mod tags;
 mod text;
+mod trash;
 
 use anyhow::{Result, bail};
 

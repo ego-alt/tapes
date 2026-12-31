@@ -74,6 +74,39 @@ impl Formatter for Ascii {
     }
 }
 
+/// `value` as Python's `json.dumps` writes it by default: ", " and ": " between, ASCII only.
+pub fn dumps(value: &Value) -> String {
+    let mut out = Vec::new();
+    value
+        .serialize(&mut Serializer::with_formatter(&mut out, Spaced))
+        .expect("JSON values always serialize");
+    String::from_utf8(out).expect("ASCII")
+}
+
+/// Ascii, with Python's default separators.
+struct Spaced;
+
+impl Formatter for Spaced {
+    fn write_f64<W: ?Sized + Write>(&mut self, out: &mut W, value: f64) -> io::Result<()> {
+        Ascii.write_f64(out, value)
+    }
+    fn write_string_fragment<W: ?Sized + Write>(&mut self, out: &mut W, fragment: &str) -> io::Result<()> {
+        Ascii.write_string_fragment(out, fragment)
+    }
+    fn write_char_escape<W: ?Sized + Write>(&mut self, out: &mut W, escape: CharEscape) -> io::Result<()> {
+        Ascii.write_char_escape(out, escape)
+    }
+    fn begin_array_value<W: ?Sized + Write>(&mut self, out: &mut W, first: bool) -> io::Result<()> {
+        if first { Ok(()) } else { out.write_all(b", ") }
+    }
+    fn begin_object_key<W: ?Sized + Write>(&mut self, out: &mut W, first: bool) -> io::Result<()> {
+        if first { Ok(()) } else { out.write_all(b", ") }
+    }
+    fn begin_object_value<W: ?Sized + Write>(&mut self, out: &mut W) -> io::Result<()> {
+        out.write_all(b": ")
+    }
+}
+
 /// `value` as Flask's `jsonify` writes it.
 pub fn bytes(value: &Value) -> Vec<u8> {
     let mut out = Vec::new();
@@ -103,6 +136,14 @@ mod tests {
         ] {
             assert_eq!(python_float(v), s);
         }
+    }
+
+    #[test]
+    fn dumps_spaces_as_python() {
+        assert_eq!(
+            dumps(&serde_json::json!([3, 5.5, {"a": "é"}])),
+            "[3, 5.5, {\"a\": \"\\u00e9\"}]"
+        );
     }
 
     #[test]
