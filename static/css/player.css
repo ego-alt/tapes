@@ -138,17 +138,53 @@
     color: var(--color-text-muted);
     margin-top: -6px;
 }
-/* The transport: one bank of deck keys across the controls. */
-.transport { align-self: stretch; margin-top: var(--space-2); }
-.transport > button { height: 48px; }
-.transport .speed { font: 600 var(--text-sm) var(--font-mono); }
+.transport { display: flex; align-items: center; gap: var(--space-5); }
+.tbtn {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--color-border);
+    background: var(--color-bg-elevated);
+    color: var(--color-text-primary);
+    font-size: var(--text-base);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, transform 0.05s ease;
+}
+.tbtn:hover { background: var(--color-bg-inset); }
+.tbtn:active { transform: translateY(1px); }
+.tbtn.play {
+    width: 60px; height: 60px;
+    font-size: var(--text-xl);
+    background: var(--color-accent);
+    border-color: var(--color-accent);
+    color: var(--color-on-accent);
+}
+.tbtn.play:hover { background: var(--color-accent-hover); }
 
 /* Podcast-only controls (skip ±, speed) appear while an episode is loaded. */
 .deck:not(.is-episode) .ep-only { display: none; }
+.speed-btn {
+    font: 600 var(--text-sm) var(--font-mono);
+    color: var(--color-text-secondary);
+    background: var(--color-bg-elevated);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-pill);
+    min-width: 56px;
+    min-height: 32px;
+    cursor: pointer;
+}
+.speed-btn:hover { background: var(--color-bg-inset); }
+@media (max-width: 640px) {
+    .deck.is-episode .transport { gap: var(--space-3); }
+    .speed-btn { min-height: 44px; min-width: 64px; }
+}
 
 /* inline-svg icons — sized per container, centred by the button's flex */
 .icn { display: block; }
-.transport .icn { width: 20px; height: 20px; }
+.tbtn .icn { width: 22px; height: 22px; }
+.tbtn.play .icn { width: 28px; height: 28px; }
 
 /* ---- Up Next: a flat bar at the deck's foot; the queue slides up out of the
    seam along its top edge, a well a step darker than the deck ---- */
@@ -239,8 +275,12 @@
     .upnext-bar { justify-content: center; min-height: 48px; }
     .queue-list { max-height: 60dvh; }
     .q-drag, .q-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-    /* Keys tall enough to hit without looking. */
-    .transport > button { height: 56px; }
+    /* Just previous, play and next: big enough to hit without looking. */
+    .tbtn { width: 58px; height: 58px; }
+    .tbtn.play { width: 76px; height: 76px; }
+    .tbtn .icn { width: 26px; height: 26px; }
+    .tbtn.play .icn { width: 32px; height: 32px; }
+    .deck.is-episode .tbtn { width: 50px; height: 50px; }
 }
 
 /* Short viewports (a phone on its side, on a stand or in the car): the tape

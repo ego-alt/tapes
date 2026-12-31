@@ -1349,7 +1349,6 @@
     }
     const playing = !audio.paused;
     $("miniPlay").innerHTML = playing ? ICONS.pause : ICONS.play;
-    $("miniPlay").classList.toggle("down", playing);
     $("miniPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
   }
 
@@ -3002,7 +3001,7 @@
   }
 
   audio.addEventListener("play", () => {
-    cassette.classList.add("playing"); playBtn.innerHTML = ICONS.pause; playBtn.classList.add("down"); updateMini(); reels.start(); DeckFX.meter.wake();
+    cassette.classList.add("playing"); playBtn.innerHTML = ICONS.pause; updateMini(); reels.start(); DeckFX.meter.wake();
     const t = currentTrack();
     // Play counts are a music-catalog thing (no Play row for episodes).
     if (t && t.kind !== "episode" && t.id !== lastPlayed) {
@@ -3010,7 +3009,7 @@
     }
   });
   audio.addEventListener("pause", () => {
-    cassette.classList.remove("playing"); playBtn.innerHTML = ICONS.play; playBtn.classList.remove("down"); updateMini(); savePlaystate(); reels.stop();
+    cassette.classList.remove("playing"); playBtn.innerHTML = ICONS.play; updateMini(); savePlaystate(); reels.stop();
   });
   audio.addEventListener("ended", () => {
     const t = currentTrack();
