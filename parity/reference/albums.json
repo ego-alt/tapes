@@ -1,0 +1,5537 @@
+[
+ {
+  "playlist": {
+   "id": "PL8W7wLaHW9iaUdMsCajvCvP_YDyzUG4m7",
+   "title": "Don't Forget About Me, Demos",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "Don't Forget About Me, Demos",
+  "parsed": [
+   "Don't Forget About Me, Demos",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLLlrDdkZtNLF0bz17KzLrbaP5rCM8S1rp",
+   "title": "dominic fike - don’t forget about me, demos",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "don’t forget about me, demos",
+  "parsed": [
+   "don’t forget about me, demos",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsk6pHFwOws8jbMKJClcLbg5W7994T3u3",
+   "title": "Don’t Forget About Me, Demos - Dominic Fike (Full Album) (Lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Don’t Forget About Me, Demos",
+  "parsed": [
+   "Don’t Forget About Me, Demos",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLEQs13PKjcQ2T8LvWu0cYPmLJI_8Tz3Ju",
+   "title": "Dominic Fike - Don't Forget About Me, Demos (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Don't Forget About Me, Demos",
+  "parsed": [
+   "Don't Forget About Me, Demos",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL-YMUXzPXsLDnKKKEAqj3wD5lvYC-XixD",
+   "title": "Don't Forget About Me, Demos - Dominic Fike (Topic) 🅴",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Don't Forget About Me, Demos",
+  "parsed": [
+   "Don't Forget About Me, Demos",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYny7lAfv_9e16IMGGny8f6ZPSbXI2p9k",
+   "title": "Don’t Forget About Me, Demos - Dominic Fike ( slowed + reverb )",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLrnsM6C7FEwJJREysDJOVs-q2-ZBjNe3z",
+   "title": "Nice Guys Favourites",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL7yAtY9gWlNZlkkr5LEOSRFHqydljq2Ol",
+   "title": "Indie",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   "Indie",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLQhlIsdifyLTuLr61dHDgU_N6VIDvDFhK",
+   "title": "Mood",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWjJBu-QYuKT7jbit-8rWkgj",
+   "title": "Dominic Fike - What Could Possibly Go Wrong (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "What Could Possibly Go Wrong",
+  "parsed": [
+   "What Could Possibly Go Wrong",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLml-kFwCc6NHr90klShVegrDl7Ay6h7JE",
+   "title": "Dominic Fike 'What Could Possibly Go Wrong?' Album",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "What Could Possibly Go Wrong?",
+  "parsed": [
+   "What Could Possibly Go Wrong?",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLBCYJDQ1g88AQaqZq8NUP1hSr-Zdq6IwC",
+   "title": "What Could Possibly Go Wrong -Dominic Fike",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "What Could Possibly Go Wrong",
+  "parsed": [
+   "What Could Possibly Go Wrong",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLEKzG4X6BUaPZRvMTKgMFTfolJg3qbQjp",
+   "title": "Dominic Fike – WHAT COULD POSSIBLY GO WRONG (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "WHAT COULD POSSIBLY GO WRONG",
+  "parsed": [
+   "WHAT COULD POSSIBLY GO WRONG",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL9tY0BWXOZFvgtxIpvT9ZmQ-OGvggO39l",
+   "title": "Dominic Fike 'What Could Possibly Go Wrong' Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "What Could Possibly Go Wrong",
+  "parsed": [
+   "What Could Possibly Go Wrong",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL-YMUXzPXsLCZTlMZRHmrv0NpqkDO7QIC",
+   "title": "What Could Possibly Go Wrong - Dominic Fike (Topic) 🅴",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "What Could Possibly Go Wrong",
+  "parsed": [
+   "What Could Possibly Go Wrong",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLLlrDdkZtNLF8plPDIk44SyXhvf4L8kyC",
+   "title": "dominic fike - what could possibly go wrong",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "what could possibly go wrong",
+  "parsed": [
+   "what could possibly go wrong",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLml-kFwCc6NG_yiDf5AzwC_e-gQOpfiHe",
+   "title": "Dominic Fike 'Sunburn' Album",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWh9sWBuPx_CdtnXGfSR8k_O",
+   "title": "Dominic Fike - Sunburn (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL_jgT2Rh3-kCWRXmks47jx9YWPYtr9bAf",
+   "title": "Dominic Fike, Sunburn",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL8W7wLaHW9iYZpDo75t_Wvo4ZcwFOZ7Oe",
+   "title": "Sunburn",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL67cMGyeB5sExBfZ5JezzsSj4F90NFjfo",
+   "title": "Dominic Fike - Sunburn (Full Album)/ New Album 2023",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLSBWvYm8t6uYEAFFvdM3D7XBW-cuhmzBB",
+   "title": "Dominic Fike - Sunburn (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLDCdjwiC90TGiL_tRVbJLerxjNqFz7of2",
+   "title": "Blonde (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Blonde",
+  "parsed": [
+   "Blonde",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLm6PTR904OPEIt8viA1uGVTE3UqmFCHXI",
+   "title": "Frank Ocean – Blonde [Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Blonde",
+  "parsed": [
+   "Blonde",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLllLY6siBUruNFeGtc-YZVo7BMIkecdhe",
+   "title": "Frank Ocean - BLONDE (FULL ALBUM - 2016)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "BLONDE",
+  "parsed": [
+   "BLONDE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLql5iS_v4446gqOv0R3xeBFbmWAxXNa_t",
+   "title": "Frank Ocean - Blonde (full album stream)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Blonde",
+  "parsed": [
+   "Blonde",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLW_zXzqppGv95kBMOaIcPOVCuJOZZpeUD",
+   "title": "Blonde - Frank Ocean - Clean",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Blonde",
+  "parsed": [
+   "Blonde",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLbzXhI4PpX-8soREH9EUwaFLMmrlLqyDe",
+   "title": "Frank Ocean - Blond (Instrumentals)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLlD201QABlTPGBFRDBLeJ45An-nhEsKk7",
+   "title": "Frank Ocean - Blonde",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Blonde",
+  "parsed": [
+   "Blonde",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLX68ZEYlh74vDJY4XR775HHifYT7IeXsj",
+   "title": "Frank Ocean - Channel Orange (Full Album) HQ",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Channel Orange",
+  "parsed": [
+   "Channel Orange",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1Tx_5tVnHqA-2ZhpISvuow8RpDS7eLSy",
+   "title": "channel Orange (Frank Ocean) (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel Orange",
+  "parsed": [
+   "channel Orange",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL3r1ldjYHlYOT98CPaEScanKP0_N9iG8E",
+   "title": "Frank Ocean • channel ORANGE (Full Album) •  (2012)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel ORANGE",
+  "parsed": [
+   "channel ORANGE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLB3CjnGZevDeUHgUn-jYFYpHap3IolbVK",
+   "title": "Frank Ocean - channel ORANGE (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel ORANGE",
+  "parsed": [
+   "channel ORANGE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnfVQS9coChm5RH3Vn_P5kAkSmGLf9q3r",
+   "title": "\"channel ORANGE\" Full Album (Audio) - Frank Ocean",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel ORANGE",
+  "parsed": [
+   "channel ORANGE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLTD1Gm-_25196HSlRoEZQIJQaYPQNJksY",
+   "title": "Channel Orange -  Frank Ocean (FULL ALBUM tradução/legendado)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "Channel Orange",
+  "parsed": [
+   "Channel Orange",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLDUEjoBVMbh-PM9wwEGqQ0YX9UDhC9xDb",
+   "title": "Frank Ocean - channel ORANGE (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel ORANGE",
+  "parsed": [
+   "channel ORANGE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLOnRlo49Vu4A",
+   "title": "Frank Ocean - channel ORANGE (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel ORANGE",
+  "parsed": [
+   "channel ORANGE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLmvr6aZy6w-tkvRRb6dWmdJ3Ff0CZ567B",
+   "title": "Frank Ocean - channel ORANGE (Türkçe Altyazılı) (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Frank Ocean",
+  "album": "channel ORANGE",
+  "parsed": [
+   "channel ORANGE",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLf7ytxKzTZxvXeAH2MPmZO54Ej47Ol0Nc",
+   "title": "SZA - SOS (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWhgXktHabkjoh4p8kGS9Wai",
+   "title": "SZA - SOS (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLHpYyx1eYvl3sRzgCgg_l123KSJkfn_zh",
+   "title": "SZA - SOS - Full Album Lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLe5j-eE--Kjgf511JwyWvWVrk6yBg9Jbx",
+   "title": "SZA SOS (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLuGjKOQnNGgRSU4EJ1QQ09D1V-KULq39d",
+   "title": "SZA - SOS (Clean Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL67cMGyeB5sGaMp_z1U0NGcranjDf5zBH",
+   "title": "SZA - SOS (Full Album)/ New Album 2022",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLkBf4YcIXVWKJxkhE6X8Eh0V4xaYSjbXG",
+   "title": "SZA - SOS (CLEAN)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "SOS",
+  "parsed": [
+   "SOS",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL0Wptgmudwt859khcEOdJQyxNZHiG9D0L",
+   "title": "CTRL - SZA (FULL ALBUM) with Lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "CTRL",
+  "parsed": [
+   "CTRL",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLqtjbXv0TsIQ8Am6rFsoffwiFWwv5JZDD",
+   "title": "SZA Ctrl Album",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "Ctrl",
+  "parsed": [
+   "Ctrl",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLCcYmfVIJ6veizCwLM2QZD0bEqA5g4iF8",
+   "title": "SZA - Ctrl (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "Ctrl",
+  "parsed": [
+   "Ctrl",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLvNfE88lgSyju1Elqcwd_m4wj5wDwqfMG",
+   "title": "SZA-ctrl delux lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "ctrl delux",
+  "parsed": [
+   "ctrl delux",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLdRQO8-aJCv06jKbyRQnI_y0tssELfPWL",
+   "title": "SZA ALL SONGS CLEAN",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL44yCb_Me60X92zGGROn_ICsCQMSFdda0",
+   "title": "CTRL(full album) in 8d",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL9DC0P3Za5_UHCut5ON7J18Ly-1ibMa4A",
+   "title": "SZA - Ctrl Album (Lyrics Español/Ingles)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "Ctrl Album (Lyrics Español/Ingles)",
+  "parsed": [
+   "Ctrl Album (Lyrics Español/Ingles)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLJ6zrdpbbRkuu3PcObFuo14Y7D-YJrvZj",
+   "title": "CTRL- SZA (TRADUÇÃO)",
+   "owner": "Some Listener"
+  },
+  "artist": "SZA",
+  "album": "CTRL",
+  "parsed": [
+   "CTRL",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWg1cUnPwPEkr3Bru-Od5Plm",
+   "title": "Steve Lacy - Gemini Rights (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLvXUSeeIjR5wYPXPXmbHU_jExjRm2ZMO4",
+   "title": "Steve Lacy 'Gemini Rights' Album",
+   "owner": "Steve Lacy"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLZG5y-JqevMRHwCD8SqgL1sTGaCnEzMfA",
+   "title": "Steve Lacy - Gemini Rights (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1N3VPLz0M6lQ8Rz2gYJpv5JGdgTeUTLg",
+   "title": "Gemini Rights (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1NWk9jipC9-_70oAmuytC0hpOMyOpZ0i",
+   "title": "Steve Lacy - Gemini Rights (clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLyJihFoIZ6EgT_InZipomxhWlTeno5Pv0",
+   "title": "Steve Lacy - Gemini Rights (Full Album) / New Album 2022",
+   "owner": "Some Listener"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLZIjTV5bS_-UPnAtCJy6TJIXjFlocPYxv",
+   "title": "Steve Lacy - Gemini Rights (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Steve Lacy",
+  "album": "Gemini Rights",
+  "parsed": [
+   "Gemini Rights",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLcSxundcwECqb7nA_6wTUwUGHhkFb7XRs",
+   "title": "Tyler, The Creator - Flower Boy (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpLKa19DKUocvA8RQi1_UBLuc0_LSw4Tk",
+   "title": "Tyler, The Creator - Flower Boy",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYAU2a4YDhEGJoQNE0njm0NO5czgDCyOi",
+   "title": "Flower Boy (Tyler, The Creator) (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnM-y2S1lqIcqBbOxjXRrojvBHJ-le-Mz",
+   "title": "Tyler, The Creator - Flower Boy (Full Album - Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLG1mwZ8df9QGvXR_0aecE7ofgP7KtyD9f",
+   "title": "TYLER THE CREATOR - FLOWER BOY | FULL ALBUM IN 3D SPATIAL AUDIO SOUND EXPERIENCE🎧 [REQUESTED]",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL4z-yxwcqApBYouxuUQNbkIYRrZC6z-sK",
+   "title": "Flower Boy - Tyler, The Creator [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLTD1Gm-_25187dIZ0EhDyCMlQnDvIJxQw",
+   "title": "Flower Boy - Tyler, The Creator (FULL ALBUM tradução/legendado)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL88BoK0yBq1CzY0iTTGRA6LembHYQbS15",
+   "title": "Tyler the Creator - Flower Boy (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLV-eBy6mjJLPzyNVfjJdxJIbuRVw4Y5qU",
+   "title": "Tyler the Creator - Flower Boy Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1Tx_5tVnHqAScpPJIosSrcQW2YwMIT4E",
+   "title": "Flower Boy (Tyler, The Creator) (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Flower Boy",
+  "parsed": [
+   "Flower Boy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLRDspAlvy_N-TyGPLFi5VoF4QiXrA1OVz",
+   "title": "IGOR(Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "IGOR",
+  "parsed": [
+   "IGOR",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLOa4H1RJDPbJ18FnWbxQgZ8c0ww1-T5lt",
+   "title": "Tyler, The Creator's IGOR - Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "IGOR",
+  "parsed": [
+   "IGOR",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLATQ8iWXs4GwXS2_einn497hNCzMCpBvy",
+   "title": "Tyler, The Creator - IGOR (Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "IGOR",
+  "parsed": [
+   "IGOR",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLE-t2PhUfahdsfGTJ6Q-LdcY-NltlrMTn",
+   "title": "I G O R - Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "I G O R",
+  "parsed": [
+   "I G O R",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYAU2a4YDhEHgorPL-gToN4qRn64tpMAR",
+   "title": "IGOR (Tyler, The Creator) (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "IGOR",
+  "parsed": [
+   "IGOR",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLqCbQCN5B9YzL-mpLKeu56tvdn5yuJJ7F",
+   "title": "Igor Full Album ( CLEAN )",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Igor",
+  "parsed": [
+   "Igor",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLRwfuN7siOr7p044Iw_7jfEhGPgfVdST-",
+   "title": "Igor - Tyler The Creator",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "Igor",
+  "parsed": [
+   "Igor",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5U2X7QxzSPuzAmh3PlQmDTnMFO9Bm_QS",
+   "title": "Tyler, The Creator - IGOR [Instrumentals]",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL1Tx_5tVnHqBpao1Wqlezlp0anL-1-Y1d",
+   "title": "IGOR (Tyler, The Creator) (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "IGOR",
+  "parsed": [
+   "IGOR",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLCqS4xDDygMg2ZAjSziS9dxz_KhCM_DhS",
+   "title": "Good Kid M.A.A.D City Full Album (Deluxe Edition)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "Good Kid M.A.A.D City Full Album (Deluxe Edition)",
+  "parsed": [
+   "Good Kid M.A.A.D City Full Album (Deluxe Edition)",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLo63J_ezJTlpsM_iIzt5YMLASugR_OxAf",
+   "title": "Kendrick Lamar - Good Kid, M.A.A.D. City (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "Good Kid, M.A.A.D. City",
+  "parsed": [
+   "Good Kid, M.A.A.D. City",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL4iddgIQErDUufHZ21sjEZ7cPSewOYNs1",
+   "title": "Kendrick Lamar - good kid, m.A.A.d city [Deluxe Edition] Full Album + All Bonus Tracks (©Top Dawg/Aftermath)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "good kid, m.A.A.d city [Deluxe Edition] Full Album + All Bonus Tracks (©Top Dawg/Aftermath)",
+  "parsed": [
+   "good kid, m.A.A.d city [Deluxe Edition] Full Album + All Bonus Tracks (©Top Dawg/Aftermath)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL8YH4mOwWryXsjz4tBvTrCdkZyubGSMyu",
+   "title": "Kendrick Lamar - Good Kid, M.A.A.D. City",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "Good Kid, M.A.A.D. City",
+  "parsed": [
+   "Good Kid, M.A.A.D. City",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1Tx_5tVnHqB1qm8BfHIg_E0NBYOrwXu2",
+   "title": "good kid, m.A.A.d city (Kendrick Lamar) (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "good kid, m.A.A.d city",
+  "parsed": [
+   "good kid, m.A.A.d city",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLNPGM2D7aODf2fT65YRdLVFBliGjx0AbP",
+   "title": "Kendrick Lamar - good kid, m.A.A.d city (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "good kid, m.A.A.d city",
+  "parsed": [
+   "good kid, m.A.A.d city",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLiWNBunTZ8_N_woxRmGuVBQg4_xXZky_o",
+   "title": "kendrick lamar good kid maad city full album lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "good kid maad city",
+  "parsed": [
+   "good kid maad city",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLeK0AZMlbrKfRDjIIFcJsqnQjxB9mQrY9",
+   "title": "Kendrick Lamar - good kid, m.A.A.d city (with bonus tracks and more!)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "good kid, m.A.A.d city (with bonus tracks and more!)",
+  "parsed": [
+   "good kid, m.A.A.d city (with bonus tracks and more!)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL8YH4mOwWryUO4kxV36tPqkiaAr4_oJe5",
+   "title": "Kendrick Lamar - To Pimp a Butterfly",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp a Butterfly",
+  "parsed": [
+   "To Pimp a Butterfly",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYAU2a4YDhEGVJ3QsNn2e2iwlOd8jXvxl",
+   "title": "To Pimp A Butterfly (Kendrick Lamar) (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp A Butterfly",
+  "parsed": [
+   "To Pimp A Butterfly",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLqLpfBlMIN-7qjJiK1Mui-wVTgmR95ttg",
+   "title": "To Pimp a Butterfly full album",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp a Butterfly",
+  "parsed": [
+   "To Pimp a Butterfly",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1Tx_5tVnHqBJE_Bzd2ktfEStb28ot7GR",
+   "title": "To Pimp a Butterfly (Kendrick Lamar) (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp a Butterfly",
+  "parsed": [
+   "To Pimp a Butterfly",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLAUxsgLNM2BtX0ugWIvG0AxSNIQ78yFTG",
+   "title": "Kendrick Lamar - To Pimp A Butterfly (2015)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp A Butterfly",
+  "parsed": [
+   "To Pimp A Butterfly",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLiWNBunTZ8_MV2MhIcuPHMuA2kylAiGVP",
+   "title": "Kendrick Lamar • To pimp a Butterfly full album lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To pimp a Butterfly",
+  "parsed": [
+   "To pimp a Butterfly",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5E--pBSjQQlGbzBQu3iOB6efE6iLfnlu",
+   "title": "Kendrick Lamar - To Pimp A Butterfly (Full Album - Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp A Butterfly",
+  "parsed": [
+   "To Pimp A Butterfly",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKht2xVgOngSubU4H9x8akd0DwibbjhId",
+   "title": "Kendrick Lamar - To Pimp A Butterfly (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "To Pimp A Butterfly",
+  "parsed": [
+   "To Pimp A Butterfly",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLoXL8KeHXDAtKg44-Nm0zem9AeoBshbqY",
+   "title": "Mac Miller - Circles (Deluxe)",
+   "owner": "Mac Miller"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles (Deluxe)",
+  "parsed": [
+   "Circles (Deluxe)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLz7su9G54thDh0PHWH6fgzHPeyCqJ9mx_",
+   "title": "Mac Miller - Circles (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles",
+  "parsed": [
+   "Circles",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKIqJ44QpT4zpNF4YRGfgjngNcLAgRci3",
+   "title": "Mac Miller · Circles · Full Album (2020)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles",
+  "parsed": [
+   "Circles",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLPRWtKgY2MOvjYBIg-3QP0-gbXydoGlrO",
+   "title": "Mac Miller - Circles (ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles",
+  "parsed": [
+   "Circles",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpGn0Qh8CFYCPfsyXSUbLZWVatib5aiW6",
+   "title": "Mac Miller - Circles (lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles",
+  "parsed": [
+   "Circles",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLzu19_hLeADxrecDWOQGTf5Z7LMMacf6d",
+   "title": "Mac Miller - Circles (Deluxe) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles (Deluxe)",
+  "parsed": [
+   "Circles (Deluxe)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLRg8WHuzJYCjXWZCFdyOQ26KwF_pksWtk",
+   "title": "Mac Miller - Circles album",
+   "owner": "Some Listener"
+  },
+  "artist": "Mac Miller",
+  "album": "Circles",
+  "parsed": [
+   "Circles",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpuAQIiG6Znp_SRcaF-mJ8q1ef-7yeHtO",
+   "title": "Radiohead - In Rainbows [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "In Rainbows",
+  "parsed": [
+   "In Rainbows",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLI6kLIhBBwmR_RSD-H1O6fi_tTeJc4RQO",
+   "title": "Radiohead - In Rainbows (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "In Rainbows",
+  "parsed": [
+   "In Rainbows",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLIHRjo8goJpzxPllG7qackcN9iXA3KiE8",
+   "title": "Radiohead - In Rainbows (Full Album HQ)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "In Rainbows",
+  "parsed": [
+   "In Rainbows",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLCohasr9AGbUPINoA4GqmiwMdkOY0k8pw",
+   "title": "In Rainbows (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "In Rainbows",
+  "parsed": [
+   "In Rainbows",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnif9Rfb5Adkaz_fexLgvE9_rovGw5zmA",
+   "title": "Radiohead - In Rainbows (Full Album HQ) Disk 1 & 2",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "In Rainbows Disk 1 & 2",
+  "parsed": [
+   "In Rainbows Disk 1 & 2",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYT4qyWDZ1r_LsoHmvgt4HD0ev-Y92s9S",
+   "title": "Radiohead In Rainbows Disc 1 and 2",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "In Rainbows",
+  "parsed": [
+   "In Rainbows",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxzSZG7g8c8x6GYz_FcNr-3zPQ7npP6WF",
+   "title": "Radiohead - OK Computer (Full Album HQ)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "OK Computer",
+  "parsed": [
+   "OK Computer",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLD3LS5Z2bqoFChIzb5H0CY-XwmUB02buA",
+   "title": "Ok Computer (Full Album In Order)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "Ok Computer",
+  "parsed": [
+   "Ok Computer",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpuAQIiG6ZnqxROBAyO_nsZrPV4VM8pNS",
+   "title": "Radiohead - OK Computer [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "OK Computer",
+  "parsed": [
+   "OK Computer",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLI6kLIhBBwmRBsMtXG4wfZ6q4pa9IsWFG",
+   "title": "Radiohead - OK Computer (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "OK Computer",
+  "parsed": [
+   "OK Computer",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLWlUUT3f92cumrJBGtGh6SVSHW9Ae3mnX",
+   "title": "OK Computer FULL ALBUM HQ [Radiohead-1997]",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "OK Computer FULL ALBUM HQ [Radiohead-1997]",
+  "parsed": [
+   "OK Computer FULL ALBUM HQ [Radiohead-1997]",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLEiJZ0fXsTF6u6yDGfQdfUc8IqbBACzf3",
+   "title": "Radiohead - OK Computer (Full Album w/Music Video)",
+   "owner": "Some Listener"
+  },
+  "artist": "Radiohead",
+  "album": "OK Computer",
+  "parsed": [
+   "OK Computer",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLOkPWZS9Q7ECOreiaeGJZ_dA8KlCtsvHN",
+   "title": "AM - Arctic Monkeys [full album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM",
+  "parsed": [
+   "AM",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLo6QvHZ4RyGm1je0S02loLS6xV1cQ41yy",
+   "title": "AM - Arctic Monkeys [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM",
+  "parsed": [
+   "AM",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLFAcddgaFN8xXPhV-0UNIM4sLBENPwmeQ",
+   "title": "Arctic Monkeys - AM (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM",
+  "parsed": [
+   "AM",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKZWLu6q09LO-k5lorTkKz4DhvYfQagYG",
+   "title": "AM (Arctic Monkeys) (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM",
+  "parsed": [
+   "AM",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsk6pHFwOws-UJqsP3PjtFTDKnfp_fDa1",
+   "title": "AM - Arctic Monkeys (Full Album) (Lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM",
+  "parsed": [
+   "AM",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLp8oXTv1PUtH9bj--cxBiqaa6jwCEv-Bu",
+   "title": "Arctic Monkeys - AM (2013)",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM",
+  "parsed": [
+   "AM",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLWVo2tank-zwHTm3eY4d69N4D26RLlm3H",
+   "title": "Arctic Monkeys · AM (Deluxe Edition) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Arctic Monkeys",
+  "album": "AM (Deluxe Edition)",
+  "parsed": [
+   "AM (Deluxe Edition)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLk1QOKlSZ2iW06--hSpFTjirjMLtGELyD",
+   "title": "The Strokes - Is This It (Vinyl Rip)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Strokes",
+  "album": "Is This It",
+  "parsed": [
+   "Is This It",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLa-bThI1YgSooZOA8T7PT2gakpon74Mj3",
+   "title": "The Strokes - \"Is This It\" FULL ALBUM (With Lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Strokes",
+  "album": "Is This It",
+  "parsed": [
+   "Is This It",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLql5iS_v4444QUGg6oDkG5W88S5LTjb_1",
+   "title": "The Strokes - Is This It [full album stream]",
+   "owner": "Some Listener"
+  },
+  "artist": "The Strokes",
+  "album": "Is This It",
+  "parsed": [
+   "Is This It",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLR16efbkSUQ-31jWGUHXby65zni0VYUnJ",
+   "title": "Is This It (full album) - The Strokes - (sub)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Strokes",
+  "album": "Is This It",
+  "parsed": [
+   "Is This It",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxWm5l0_DIrNrUbMLZwVffjB5OAZVusZb",
+   "title": "The Strokes Full Discography (in order)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Strokes",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWiexv5v4GZVasiGwtNoVzD1",
+   "title": "Phoebe Bridgers - Punisher (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Phoebe Bridgers",
+  "album": "Punisher",
+  "parsed": [
+   "Punisher",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLH4fXu4NB6qFh5yS_turK35gis5zfDqKQ",
+   "title": "phoebe bridgers punisher (Full album) with lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Phoebe Bridgers",
+  "album": "punisher",
+  "parsed": [
+   "punisher",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKIqJ44QpT4xTy8iY-HiHGALH7bNaiZr1",
+   "title": "Phoebe Bridgers - Punisher - Full Album (2020)",
+   "owner": "Some Listener"
+  },
+  "artist": "Phoebe Bridgers",
+  "album": "Punisher",
+  "parsed": [
+   "Punisher",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKC-47wH1uDrozdD7fp4mWUn9ZVktdz_D",
+   "title": "Phoebe Bridgers - Punisher Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Phoebe Bridgers",
+  "album": "Punisher",
+  "parsed": [
+   "Punisher",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL6-B652C0OuLSu4J7hpiurWCXqS4vc2rn",
+   "title": "Phoebe Bridgers - \"Punisher\" Full Album (2020) [Audio Only]",
+   "owner": "Some Listener"
+  },
+  "artist": "Phoebe Bridgers",
+  "album": "Punisher",
+  "parsed": [
+   "Punisher",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLFmucNG7mUOksvNTrCrEpRfWzfJiEzFT_",
+   "title": "Phoebe Bridgers",
+   "owner": "Some Listener"
+  },
+  "artist": "Phoebe Bridgers",
+  "album": null,
+  "parsed": [
+   "Phoebe Bridgers",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLMNMmvIC2uGZybP6mEQc3DRDaFXDnArVH",
+   "title": "Mitski - Be the Cowboy (Full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the Cowboy",
+  "parsed": [
+   "Be the Cowboy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLB0BgxYHor0ufTdpq1Yr13pt4QIn5NmJk",
+   "title": "Be the Cowboy",
+   "owner": "Mitski"
+  },
+  "artist": "Mitski",
+  "album": "Be the Cowboy",
+  "parsed": [
+   "Be the Cowboy",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLNPGM2D7aODf4D-PdWrcHqnjM4qiGJyaG",
+   "title": "Mitski - Be the Cowboy (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the Cowboy",
+  "parsed": [
+   "Be the Cowboy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLLH4IHNZVFNdl89t3HWrJYlJstrdImbov",
+   "title": "Mitski - Be the cowboy [Álbum completo] (Lyrics/Sub español)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the cowboy",
+  "parsed": [
+   "Be the cowboy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLQeqB2zX9Ynd53PW2Ohd6v9LHKNqRhvuo",
+   "title": "Be the cowboy Mitski full album lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the cowboy Mitski",
+  "parsed": [
+   "Be the cowboy Mitski",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLS4BzlHrcHXuHXpqW0kuySmZjCFTQiElz",
+   "title": "Mitski “Be The Cowboy” Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be The Cowboy",
+  "parsed": [
+   "Be The Cowboy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfNZy9n0GhZMDr18Il8G28gsz7h-AeJ34",
+   "title": "Mitski-Be the Cowboy album Traducida.",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the Cowboy album Traducida.",
+  "parsed": [
+   "Be the Cowboy album Traducida.",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKIqJ44QpT4xJz_5AkG91q44pbEM1jW1h",
+   "title": "Mitski · Be the Cowboy · Full Album (2018)",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the Cowboy",
+  "parsed": [
+   "Be the Cowboy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnzd0K7_fn5_dBS-Lj6KGgi3RRsyQIUH4",
+   "title": "Mitski - Be the Cowboy",
+   "owner": "Some Listener"
+  },
+  "artist": "Mitski",
+  "album": "Be the Cowboy",
+  "parsed": [
+   "Be the Cowboy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLwh2xbAEpR-fzGXSUtJuuJ2eeRQ7VMR1e",
+   "title": "🍃 Charm - Clairo (sped up, reverb)",
+   "owner": "Some Listener"
+  },
+  "artist": "Clairo",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLHyWY7A0SG631TmUFg6sYl4zeZPSYrbqY",
+   "title": "clairo's song for chill guy",
+   "owner": "Some Listener"
+  },
+  "artist": "Clairo",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLo9VSNUd099r9K_fJGCP_yDotKrj-fO8T",
+   "title": "clairo slowed reverb!!",
+   "owner": "Some Listener"
+  },
+  "artist": "Clairo",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLiP0dmbR4sGs5VUO4jny5XmkrCKNQ9ZYx",
+   "title": "Charm - Clairo (Full Album Sub español)",
+   "owner": "Some Listener"
+  },
+  "artist": "Clairo",
+  "album": "Charm",
+  "parsed": [
+   "Charm",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLo5aQ4N5zrUnKLZ4LpSf9fAnS8piQdPKh",
+   "title": "Charm Album reversed",
+   "owner": "Some Listener"
+  },
+  "artist": "Clairo",
+  "album": "Charm Album reversed",
+  "parsed": [
+   "Charm Album reversed",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfGibfZATlGoY1Y0uYcs_nlTLLDXW30Pn",
+   "title": "Fleetwood Mac - Rumours - Full Album  (2004 Remaster)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "Rumours",
+  "parsed": [
+   "Rumours",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpg0EOoO2vdUxDyiIfZGjwfI8fh6JRvg6",
+   "title": "Fleetwood Mac - Rumours (Official Album Playlist)",
+   "owner": "Fleetwood Mac"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "Rumours (Official Album Playlist)",
+  "parsed": [
+   "Rumours (Official Album Playlist)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpg0EOoO2vdWYWxDsH_Ug2ufUX0ZDWIJW",
+   "title": "Fleetwood Mac - Rumours (Live) [Official Playlist]",
+   "owner": "Fleetwood Mac"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "Rumours (Live) [Official Playlist]",
+  "parsed": [
+   "Rumours (Live) [Official Playlist]",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLrnz4iRZQNldY19bUKpNuZeQWiVmXodoZ",
+   "title": "Fleetwood Mac - Rumours (full album)💿",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "Rumours",
+  "parsed": [
+   "Rumours",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnif9Rfb5AdnjUe-gy1b3dleZcwBpDpiN",
+   "title": "Fleetwood Mac - Rumours (Full Album HQ)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "Rumours",
+  "parsed": [
+   "Rumours",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLjb5kMzP2zolf_2wBs9-GK0-l2tz7sCu4",
+   "title": "FULL ALBUM - RUMOURS (Fleetwood Mac) (1977)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "RUMOURS",
+  "parsed": [
+   "RUMOURS",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLVMgMdYqIEkZvaA80qPRpyt_Gx0JFU-Ue",
+   "title": "Fleetwood Mac \"Greatest Hits\" (1988 Album (US Version))",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLcbt2J842lwWo5fsoWARivD9NpfWxxtPa",
+   "title": "fleetwood mac - rumours (full album with lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "rumours",
+  "parsed": [
+   "rumours",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL906MDXgIG99qOBZ3xCa5jGtpFMSaySrM",
+   "title": "Fleetwood Mac: Rumours (Super Deluxe)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fleetwood Mac",
+  "album": "Rumours (Super Deluxe)",
+  "parsed": [
+   "Rumours (Super Deluxe)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLycVTiaj8OI-kwvNjgvvopMJt__x-y5mD",
+   "title": "12-The Beatles - Abbey road (full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey road",
+  "parsed": [
+   "Abbey road",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLFAcddgaFN8yWW7akMNXmxt7xtRTpS8kA",
+   "title": "The Beatles - Abbey Road (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road",
+  "parsed": [
+   "Abbey Road",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL0jp-uZ7a4g-_PwkKZviEPJLCLnaGPQcH",
+   "title": "The Beatles - Abbey Road (Official Album Playlist)",
+   "owner": "The Beatles"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road (Official Album Playlist)",
+  "parsed": [
+   "Abbey Road (Official Album Playlist)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLA9-lU434qdv2hIsE31b6AlK36ahf3beg",
+   "title": "The Beatles - Abbey Road (Full Album) - 1969",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road",
+  "parsed": [
+   "Abbey Road",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLZj8wwMhaZKs",
+   "title": "The Beatles - Abbey Road (Full Album) \"1969\"",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road",
+  "parsed": [
+   "Abbey Road",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLeV1mJs_wDvpMWeVZqT624Z1_2Sg-pp0w",
+   "title": "The Beatles - Abbey Road (Super Deluxe) (Remastered 2019 Mix) (Full Album Topic)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road (Super Deluxe) (Remastered 2019 Mix)",
+  "parsed": [
+   "Abbey Road (Super Deluxe) (Remastered 2019 Mix)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLI6kLIhBBwmRDHKqaPOJUnFXX2QE75jC5",
+   "title": "The Beatles - Abbey Road (Super Deluxe Edition) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road (Super Deluxe Edition)",
+  "parsed": [
+   "Abbey Road (Super Deluxe Edition)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLRW2dHoNnSsr-nX8mKR33OzQTr3Cr4mDv",
+   "title": "Abbey Road (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road",
+  "parsed": [
+   "Abbey Road",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLGtGtAPDDyOc",
+   "title": "Abbey Road [Full Album / Earth-385]",
+   "owner": "Some Listener"
+  },
+  "artist": "The Beatles",
+  "album": "Abbey Road",
+  "parsed": [
+   "Abbey Road",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfIDINzT3xf0PCHAwYIAu2JJDxYcVt42Z",
+   "title": "David Bowie - Hunky Dory Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKIqJ44QpT4y0gFoKpLxGdaIdjWwm4AKw",
+   "title": "David Bowie - Hunky Dory - Full Album (1971)",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnif9Rfb5AdlubgYmggBi4ZwflrMXsOEz",
+   "title": "David Bowie - Hunky Dory (Full Album HQ)",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLA9-lU434qdsKfRBS0riIZC2izCf4m9Oq",
+   "title": "David Bowie - Hunky Dory (Full Album) - 1971",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL4mbw3LEmSEmq6qXWAbYUm5E-4-rZiz1c",
+   "title": "David Bowie - Hunky Dory - 1971 - Full Album - 2015 Remaster - HQ",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL7otn_vfueuoZIKZ2M-AWphKdFZ3CymC5",
+   "title": "Hunky Dory (Full Album) by David Bowie",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLr7g_GTqa0l7_ztJpFuZG6EaNhSGvh7Po",
+   "title": "David Bowie - Hunky Dory (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLWVo2tank-zzNFI68FXuAksC7v6vAD_mI",
+   "title": "David Bowie · Hunky Dory (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLWwSl0eJwcWKzluIXY6BevJYVlhgcVllm",
+   "title": "David Bowie: \"Hunky Dory\" (1971) {2015 Remaster} 🎶💿Full Album💿🎶",
+   "owner": "Some Listener"
+  },
+  "artist": "David Bowie",
+  "album": "Hunky Dory",
+  "parsed": [
+   "Hunky Dory",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfimnwaZdumi5_CxCzqG3Mpv1PqHvr2VW",
+   "title": "Talking Heads 👺 Remain in Light (Full Album Remastered) + Vidéos",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain in Light + Vidéos",
+  "parsed": [
+   "Remain in Light + Vidéos",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLI6kLIhBBwmQl8Ic3r9NvgNdozM5jfi5R",
+   "title": "Talking Heads - Remain in Light (Deluxe Version) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain in Light (Deluxe Version)",
+  "parsed": [
+   "Remain in Light (Deluxe Version)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLijPiy4xM0hco0S8NYzwRvc0nk_UuX244",
+   "title": "Talking Heads - Remain In Light - 1980 - (2005 Remastered Version)",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain In Light - 1980 - (2005 Remastered Version)",
+  "parsed": [
+   "Remain In Light - 1980 - (2005 Remastered Version)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLNPGM2D7aODdQsX5ER0tehjDinVJnd9tQ",
+   "title": "Talking Heads - Remain in Light (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain in Light",
+  "parsed": [
+   "Remain in Light",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLAgMEnoepqJE",
+   "title": "Talking Heads: \"Remain In Light\" (1980) {2011 Remaster} 🎶💿Full Album💿🎶",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain In Light",
+  "parsed": [
+   "Remain In Light",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLMB2Yvz5x0rsCgoF-3cqyOi6aNZLgngHW",
+   "title": "Talking Heads: Remain In Light (1980)",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain In Light",
+  "parsed": [
+   "Remain In Light",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxOdPtLRV6i1eLOYwpQtwTFgbRBd97z79",
+   "title": "Talking Heads-Remain in Light",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain in Light",
+  "parsed": [
+   "Remain in Light",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKZWLu6q09LOsmv2cnmLSQY_lsT7H65cS",
+   "title": "Remain In Light (Talking Heads) (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Talking Heads",
+  "album": "Remain In Light",
+  "parsed": [
+   "Remain In Light",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLSdoVPM5WnndSQEXRz704yQkKwx76GvPV",
+   "title": "Daft Punk - Discovery (Full Album)",
+   "owner": "Daft Punk"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLSdoVPM5WnndLX6Ngmb8wktMF61dJirKl",
+   "title": "Daft Punk - Discovery (Official Videos)",
+   "owner": "Daft Punk"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLEPP5ddwMnT3pZR63WyemBtwFlvbRorqS",
+   "title": "Daft Punk-Discovery, Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL8YH4mOwWryXAubK5dqZCoxv6H-vLYq3Z",
+   "title": "Daft Punk - Discovery",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLZ60rAdTLVNsCoGM0sSBjZfmjdovM1b5A",
+   "title": "Daft Punk - Discovery (Full Album) Deluxe Edition",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery Deluxe Edition",
+  "parsed": [
+   "Discovery Deluxe Edition",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLZMW1U_JKehXeAMl7kVw5PCzDdd5XUCNs",
+   "title": "Daft Punk - Discovery [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLAPQVq-DPr4w",
+   "title": "Daft Punk - Discovery (2001) Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLBixWv7bbH_nZhI5tkdiBCUDRlUjuhniZ",
+   "title": "Daft Punk Discovery Album Music Videos in Order",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": "Discovery",
+  "parsed": [
+   "Discovery",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLTT7zbo_Fv8olwazusz7kbZyDf5Oj6FNz",
+   "title": "Interstella 5555 - Full Movie (in order)",
+   "owner": "Some Listener"
+  },
+  "artist": "Daft Punk",
+  "album": null,
+  "parsed": [
+   "Interstella 5555 - Full Movie",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLmGuMvhZ3-aPMfmoKpQ6WE3bSTkBFuaSl",
+   "title": "Aphex Twin - Selected Ambient Works 85-92 (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Aphex Twin",
+  "album": "Selected Ambient Works 85-92",
+  "parsed": [
+   "Selected Ambient Works 85-92",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLHcPTPk2B4owNqRrBdqoZANxMrwKqXZl0",
+   "title": "Aphex Twin - Selected Ambient Works 85-92 (Full Vinyl Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Aphex Twin",
+  "album": "Selected Ambient Works 85-92 (Full Vinyl Album)",
+  "parsed": [
+   "Selected Ambient Works 85-92 (Full Vinyl Album)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLNDXDJtQAOandAYtAinymywDp9HURBSwD",
+   "title": "Aphex Twin - Selected Ambient Works 85-92 (1992 - Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Aphex Twin",
+  "album": "Selected Ambient Works 85-92",
+  "parsed": [
+   "Selected Ambient Works 85-92",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfGibfZATlGr5c_eKUQ6EuDyB7yw3OrYb",
+   "title": "Massive Attack - Mezzanine - Full Album + Silent Spring  (Remastered) HQ Audio",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine - Full Album + Silent Spring",
+  "parsed": [
+   "Mezzanine - Full Album + Silent Spring",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLMxy067kbpQg3_PDAOc21yBMYVgwB36-g",
+   "title": "Massive Attack - Mezzanine (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine",
+  "parsed": [
+   "Mezzanine",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLH1JGOJgZ2u3ql4SJbF1iUIt3mSGfDsad",
+   "title": "Massive Attack - (2003) Mezzanine [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine",
+  "parsed": [
+   "Mezzanine",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLI6kLIhBBwmRsc5KNrOy_AORWaCCaviLC",
+   "title": "Massive Attack - Mezzanine (Deluxe) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine (Deluxe)",
+  "parsed": [
+   "Mezzanine (Deluxe)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLo4LeeLtaeItjDoXQvo0HWW2FPPJYH9LG",
+   "title": "Massive Attack - Mezzanine (full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine",
+  "parsed": [
+   "Mezzanine",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5GvFoMoPqHmPY-JXXIhbbUl-jJHlC907",
+   "title": "Mezzanine",
+   "owner": "Massive Attack"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine",
+  "parsed": [
+   "Mezzanine",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKVIpGfwXhp2nhRClyw4iy_-or5wiez1V",
+   "title": "Massive Attack - Mezzanine Pluss",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine Pluss",
+  "parsed": [
+   "Mezzanine Pluss",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLMynaxX_I0z8sJ_XDLZXX3KsWGU8KKCQW",
+   "title": "Massive Attack - Mezzanine",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine",
+  "parsed": [
+   "Mezzanine",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLMNMmvIC2uGZPb4_ilqollR6q-QV0xrw9",
+   "title": "Massive Attack - Mezzanine (Full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Massive Attack",
+  "album": "Mezzanine",
+  "parsed": [
+   "Mezzanine",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLH1JGOJgZ2u2J7bRnfjl-7kDj_vQKTPa6",
+   "title": "Portishead - (1994) Dummy [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": "Dummy",
+  "parsed": [
+   "Dummy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLI6kLIhBBwmTd0LTuq3bDtWiEwHI9anQl",
+   "title": "Portishead - Dummy (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": "Dummy",
+  "parsed": [
+   "Dummy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5enFP-g86aUu8DlLXAVn7D8bsgoR4RGJ",
+   "title": "PORTISHEAD - DUMMY (1994) | Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": "DUMMY",
+  "parsed": [
+   "DUMMY",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLyTQyjymV4gxDJHIbMP97nkM9hZUbz5yV",
+   "title": "Portishead - [1994.08.22] Dummy (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": "Dummy",
+  "parsed": [
+   "Dummy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLo63J_ezJTlp6TkIj_q4DuDFLVscU_rH5",
+   "title": "Portishead - Dummy (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": "Dummy",
+  "parsed": [
+   "Dummy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLnvzK1msKYfnpYvZw3pYid1gfUh09dUXr",
+   "title": "Portishead - Dummy [full album slowed & reverbed]",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLH1JGOJgZ2u2LYHZQFIS44PYJ_Imp_Vi0",
+   "title": "Portishead - (1997) Portishead [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Portishead",
+  "album": null,
+  "parsed": [
+   "- Portishead",
+   true,
+   true
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLmU8B4gZ41icKdheg4d2KZBgDR1wSWfbH",
+   "title": "Taylor Swift 'folklore (deluxe version)’ Album",
+   "owner": "Taylor Swift"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore (deluxe version)",
+  "parsed": [
+   "folklore (deluxe version)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfiMjLyNWxeZl828zfvlnymKB2c9o3cKp",
+   "title": "Taylor Swift - Folklore (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "Folklore",
+  "parsed": [
+   "Folklore",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL05B0onvMYzHObQqWPT2NaTFOqMgXDTQt",
+   "title": "Taylor Swift “folklore: the long pond studio sessions”",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore: the long pond studio sessions",
+  "parsed": [
+   "folklore: the long pond studio sessions",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLINj2JJM1jxNNBnGb3WvHmcyCyfl0VlJX",
+   "title": "folklore",
+   "owner": "Taylor Swift"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore",
+  "parsed": [
+   "folklore",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLXmaWI4hITKsFZ9QnKIatkCBUtJ3q7deG",
+   "title": "Taylor Swift • folklore (the long pond studio sessions)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore (the long pond studio sessions)",
+  "parsed": [
+   "folklore (the long pond studio sessions)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLrCXbcrn4Vq1KIDqBrXkq6hrLag3YN8rO",
+   "title": "Taylor Swift - folklore (Deluxe) (Full Album) (Lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore (Deluxe)",
+  "parsed": [
+   "folklore (Deluxe)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLlq7Qg7QtlOH0zr2PENVyEvaLw5BUXMlC",
+   "title": "Taylor Swift - Folklore (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "Folklore",
+  "parsed": [
+   "Folklore",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL-pAV0IwP7xwrMJUDdKi3WdlQc3LJ2ThW",
+   "title": "Taylor Swift / Folklore 🍃 (Deluxe Edition)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "Folklore (Deluxe Edition)",
+  "parsed": [
+   "Folklore (Deluxe Edition)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLqSyjrsqwEZ63JL96u2Bq4gMSvfzi1kUe",
+   "title": "Taylor Swift - folklore (full deluxe album - lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore (full deluxe album - lyrics)",
+  "parsed": [
+   "folklore (full deluxe album - lyrics)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLwy40FA_NaDJP8avVkjCDLpauiRd4YZw-",
+   "title": "Taylor Swift - folklore (deluxe version) Album + EPs (Topic)",
+   "owner": "Some Listener"
+  },
+  "artist": "Taylor Swift",
+  "album": "folklore (deluxe version) Album + EPs",
+  "parsed": [
+   "folklore (deluxe version) Album + EPs",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLOZmoW6MDGftGZbVFcidvvrYmsR4E2dxa",
+   "title": "Billie Eilish Hit Me Hard and Soft Lyric Videos in order",
+   "owner": "Some Listener"
+  },
+  "artist": "Billie Eilish",
+  "album": "Hit Me Hard and Soft",
+  "parsed": [
+   "Hit Me Hard and Soft",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWgw46Pk2QwQguq5gCTzMTw_",
+   "title": "Billie Eilish - HIT ME HARD AND SOFT (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT",
+  "parsed": [
+   "HIT ME HARD AND SOFT",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL0EgyyX8wk73gcGnqwyIvLHx-x4psI-RJ",
+   "title": "Billie Eilish - HIT ME HARD AND SOFT (2024) (Full Album Topic)",
+   "owner": "Some Listener"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT",
+  "parsed": [
+   "HIT ME HARD AND SOFT",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsCPTY_MPoPYKdrO_v930g19ElQI1XCgY",
+   "title": "HIT ME HARD AND SOFT",
+   "owner": "Billie Eilish"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT",
+  "parsed": [
+   "HIT ME HARD AND SOFT",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLHO0cVB3HGmFjYwAPNunWgItohZITnJke",
+   "title": "Billie Eilish 'HIT ME HARD AND SOFT (BILLIE BY FINNEAS)' Album",
+   "owner": "Billie Eilish"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT (BILLIE BY FINNEAS)",
+  "parsed": [
+   "HIT ME HARD AND SOFT (BILLIE BY FINNEAS)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLHO0cVB3HGmG0eDB7DuKndDqof0LYThtl",
+   "title": "Billie Eilish 'HIT ME HARD AND SOFT' Album",
+   "owner": "Billie Eilish"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT",
+  "parsed": [
+   "HIT ME HARD AND SOFT",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLgn0cvSenXYtzlEzxyHje9xuC8eRRAi3a",
+   "title": "BILLIE EILISH - HIT ME HARD AND SOFT (ALL VIDEO LYRICS)",
+   "owner": "Some Listener"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT (ALL VIDEO LYRICS)",
+  "parsed": [
+   "HIT ME HARD AND SOFT (ALL VIDEO LYRICS)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsCPTY_MPoPbEMmr8uZ7msRYcYtDz0g9g",
+   "title": "HIT ME HARD AND SOFT (BILLIE BY FINNEAS)",
+   "owner": "Billie Eilish"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT (BILLIE BY FINNEAS)",
+  "parsed": [
+   "HIT ME HARD AND SOFT (BILLIE BY FINNEAS)",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKUcDyFltysYTj_YwLjX07dnc_3h0nHP2",
+   "title": "Billie Eilish - HIT ME HARD AND SOFT (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Billie Eilish",
+  "album": "HIT ME HARD AND SOFT",
+  "parsed": [
+   "HIT ME HARD AND SOFT",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLvm6B0LWgqu9pWrYmmC-6ETs7yDcfHyl9",
+   "title": "Lorde - Melodrama",
+   "owner": "Lorde"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLNPGM2D7aODeN-k7Dfk_mb0yIAiEWhZ-K",
+   "title": "Lorde - Melodrama (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLj9CtvSHiKj8BH2pLZETtj3S8WAIGa6M6",
+   "title": "Lorde - Melodrama Album Topic",
+   "owner": "Some Listener"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLhuBEhVCoJlkRKSGGxBU4wy-JJWfMd-8a",
+   "title": "Melodrama - Lorde (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLe5j-eE--Kjjm1IsDzE_8iSkOQD3vl8MB",
+   "title": "Lorde Melodrama (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLe30UiAEzig7K_3CDh5QQbSvmBMCOsB2N",
+   "title": "LORDE - Melodrama \"Full Album\" HD Playlist",
+   "owner": "Some Listener"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLQbsRlcXq8TsYYXqiJcKEZA8k1Yl0l40v",
+   "title": "Lorde - Melodrama (Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLDNzdexmL76cgmNSKKvSrlBZg_F4fKm6G",
+   "title": "Melodrama",
+   "owner": "Lorde"
+  },
+  "artist": "Lorde",
+  "album": "Melodrama",
+  "parsed": [
+   "Melodrama",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsiiNfmWVgnmemtL64pU3eXP3It4jNplw",
+   "title": "BRAT (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Charli xcx",
+  "album": "BRAT",
+  "parsed": [
+   "BRAT",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsakYqC9oBU5yc1-fooh_MPvdHphWeX3I",
+   "title": "Brat and it's completely different but still also brat (full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Charli xcx",
+  "album": "Brat and it's completely different but still also brat",
+  "parsed": [
+   "Brat and it's completely different but still also brat",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLwoVBB4ikH0qIAcqTwzK4dNHWZkot9mAU",
+   "title": "Brat Instrumentals",
+   "owner": "Some Listener"
+  },
+  "artist": "Charli xcx",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLZ2bP9o7rALu5uQruJXVj3H5Usbl6YhqZ",
+   "title": "Brat remix album audios",
+   "owner": "Some Listener"
+  },
+  "artist": "Charli xcx",
+  "album": "Brat remix album audios",
+  "parsed": [
+   "Brat remix album audios",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLZs4h7hqw8SjsOGzpED-wUYq170ygVBkM",
+   "title": "brat album",
+   "owner": "Some Listener"
+  },
+  "artist": "Charli xcx",
+  "album": "brat",
+  "parsed": [
+   "brat",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLVkGL6BDGTl4x2tsnxzGchw3NsHV-CQ_Y",
+   "title": "Chappell Roan - The Rise and Fall of a Midwest Princess (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Chappell Roan",
+  "album": "The Rise and Fall of a Midwest Princess",
+  "parsed": [
+   "The Rise and Fall of a Midwest Princess",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL_Fd5QQ53xOBF0GXGmcljEJLBhF3PahJG",
+   "title": "Chappell Roan - The Rise and Fall of a Midwest Princess (Full Lyric Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Chappell Roan",
+  "album": "The Rise and Fall of a Midwest Princess (Full Lyric Album)",
+  "parsed": [
+   "The Rise and Fall of a Midwest Princess (Full Lyric Album)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL6-B652C0OuKFW1m7Ef2eXV2_ZmTNBjsP",
+   "title": "Chappell Roan - \"The Rise And Fall Of A Midwest Princess\" Full Album (2023) [Audio Only] 🅴",
+   "owner": "Some Listener"
+  },
+  "artist": "Chappell Roan",
+  "album": "The Rise And Fall Of A Midwest Princess",
+  "parsed": [
+   "The Rise And Fall Of A Midwest Princess",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLQZaEOzstZajtk0gRI1wHnKixtVdMMY5p",
+   "title": "Chappell Roan — The Rise and Fall of a Midwest Princess (Album Traducido)",
+   "owner": "Some Listener"
+  },
+  "artist": "Chappell Roan",
+  "album": "The Rise and Fall of a Midwest Princess (Album Traducido)",
+  "parsed": [
+   "The Rise and Fall of a Midwest Princess (Album Traducido)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsLsNv9FgZIZQ0p2BB7KT_0ZRYVDmXk_3",
+   "title": "Chappell Roan - The Rise And Fall Of A Midwest Princess (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Chappell Roan",
+  "album": "The Rise And Fall Of A Midwest Princess",
+  "parsed": [
+   "The Rise And Fall Of A Midwest Princess",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWhfoXY3jn9zjMklNtWXcdMA",
+   "title": "Bad Bunny - Un Verano Sin Ti (Album Completo)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfiMjLyNWxeabq4TEuVRiB125TbgShi55",
+   "title": "Bad Bunny - Un Verano Sin Ti (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLWcQbEJIRSsMhBRS8TruTY0f_jV2CQezT",
+   "title": "Un Verano Sin Ti | BAD BUNNY || ALBUM",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLss_j2Oz6yqNcUb6o9q8tsA2U5FcOlRgS",
+   "title": "BAD BUNNY - UN VERANO SIN TI (Album Completo)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "UN VERANO SIN TI",
+  "parsed": [
+   "UN VERANO SIN TI",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLcdKf-ZOJUtp5KZ8ER5GLcOWYqbJ0seBM",
+   "title": "Bad Bunny - Un Verano Sin Ti (Full Album) with Lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWgId_28nlq1Z_kx_LCLEuez",
+   "title": "Bad Bunny - Un Verano Sin Ti (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLBzGxZ8hxbQIAVBndxMlY1B7748pPVslU",
+   "title": "Bad Bunny - Un Verano Sin Ti (Full Album Topic)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL2H8cbeLyKn5C9YIFZ78YvP3JDoTU2Qm0",
+   "title": "Un Verano Sin Ti - Bad Bunny 🐰☀️🏝️",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti",
+  "parsed": [
+   "Un Verano Sin Ti",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLvOhEotIhfuGhrgK7-FJZh0NZeL5cq6tB",
+   "title": "Un Verano Sin Ti ll Álbum completo (1-23)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bad Bunny",
+  "album": "Un Verano Sin Ti ll Álbum completo (1-23)",
+  "parsed": [
+   "Un Verano Sin Ti ll Álbum completo (1-23)",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLGjGekvaf1p5uMorE0lV7qiZDCs5ik5LW",
+   "title": "Motomami full album with lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Rosalía",
+  "album": "Motomami",
+  "parsed": [
+   "Motomami",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLN3HOJ-INNEKW5CbU9NjhIloc_y4pPLs3",
+   "title": "ROSALÍA - MOTOMAMI",
+   "owner": "ROSALÍA"
+  },
+  "artist": "Rosalía",
+  "album": "MOTOMAMI",
+  "parsed": [
+   "MOTOMAMI",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLBY0RkxbIMSY0cjWGseoeF8wyFlp_NHbI",
+   "title": "ROSALÍA 'MOTOMAMI+' Álbum",
+   "owner": "ROSALÍA"
+  },
+  "artist": "Rosalía",
+  "album": "MOTOMAMI+",
+  "parsed": [
+   "MOTOMAMI+",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxBvjqhmqX-1IIaFJFtiVAM1iE1RkuSeI",
+   "title": "ROSALÍA all songs – topic",
+   "owner": "Some Listener"
+  },
+  "artist": "Rosalía",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLxA687tYuMWigUchjgZl7_D3kIlP5Z9mC",
+   "title": "NewJeans - Get Up (Full EP)",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": "Get Up (Full EP)",
+  "parsed": [
+   "Get Up (Full EP)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLs5v7gbX1rGE94Ifk-b6rak_-EfZj01fh",
+   "title": "newjeans - get up (full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": "get up",
+  "parsed": [
+   "get up",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLSyWCtnp4AuqxjlcR_M1SZkT3uSPPz93c",
+   "title": "NewJeans 2nd EP - Get Up",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": "Get Up",
+  "parsed": [
+   "Get Up",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL9tNMy84iTwN9_0NQq9vSbPWtxYklsPcP",
+   "title": "NEW JEANS PLAYLIST (All songs)",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL8NfKSMmz1K7lB6yDCtbBK0ogWhSveX2k",
+   "title": "GET UP - NEWJEANS // FULL ALBUM",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": "GET UP",
+  "parsed": [
+   "GET UP",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLkM4YJWzn5K_EKzt8MuNEpezsImFtky9l",
+   "title": "NewJeans 2nd EP 'Get Up'",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": "Get Up",
+  "parsed": [
+   "Get Up",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLmi4TJjerCBhd2lpnqUfh9o3QuLFC8tid",
+   "title": "NewJeans",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": null,
+  "parsed": [
+   "NewJeans",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLIpvVE4EI9zcdvtJ6Bo-YgMjCjg-IP1qJ",
+   "title": "NewJeans all songs lyrics (in order) ⋆｡𖦹°‧🫧",
+   "owner": "Some Listener"
+  },
+  "artist": "NewJeans",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLGhOCcpfhWjehA7vhdz3eZW9oFVstpkTL",
+   "title": "아이유의 팔레트",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": null,
+  "parsed": [
+   "아이유의 팔레트",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL31a9MN4SPOISaUBMAF0Xe-OObT1AawZg",
+   "title": "IU Lyrics Color Coded Playlist",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL1wuoFqtIe3YW8yuwOnI3w40frJa5UUGS",
+   "title": "IU's Palette (아이유의 팔레트)",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": "Palette (아이유의 팔레트)",
+  "parsed": [
+   "Palette (아이유의 팔레트)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL3H-OasJLtKb54K0wTF4r0GHqbnc76NCn",
+   "title": "IU  Palette | FULL ALBUM",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": "Palette",
+  "parsed": [
+   "Palette",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLHZzy4KFSwRDZ-HLdjtkBb9y1ogjr6kKU",
+   "title": "IU : Palette : Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": "Palette",
+  "parsed": [
+   "Palette",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLTusF-fsM8TfQCLyP852jbCskuxahDLET",
+   "title": "IU - Palette (Palette) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": "Palette (Palette)",
+  "parsed": [
+   "Palette (Palette)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLdF04D9WzEDaHLkA4z4Z0S5UqZGrXfAnl",
+   "title": "IU Palette Album",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": "Palette",
+  "parsed": [
+   "Palette",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL55O5qUEayu9LkXqLeuUn6dbPvNTGAgvr",
+   "title": "IU Reactions",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLvbqkznGPe3DPavdiGVDOnLw3fofA58Fj",
+   "title": "PALETTE - IU",
+   "owner": "Some Listener"
+  },
+  "artist": "IU",
+  "album": "PALETTE",
+  "parsed": [
+   "PALETTE",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLE-jUYQRsNbWmi8xov9s5mshkNUOe6Ucr",
+   "title": "FUJII KAZE - HELP EVER HURT NEVER [Full Album Audio]",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": "HELP EVER HURT NEVER",
+  "parsed": [
+   "HELP EVER HURT NEVER",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLeaqJq9lpvIc",
+   "title": "藤井風 - 1st Album \"HELP EVER HURT NEVER\"",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": "HELP EVER HURT NEVER",
+  "parsed": [
+   "HELP EVER HURT NEVER",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLXRLZBvRZllcdPveiiXkAtS28mypiDU6P",
+   "title": "Fujii Kaze - HELP EVER HURT COVER (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLI5V4PM1D93Poqv-GNGsALrg8Tl5pDPlS",
+   "title": "Fujii Kaze - HELP EVER HURT NEVER (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": "HELP EVER HURT NEVER",
+  "parsed": [
+   "HELP EVER HURT NEVER",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLEwj-AoVHK1DoBP0Qia5et02qqk5bjS3K",
+   "title": "HELP EVER HURT NEVER　/　Fujii Kaze",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": "HELP EVER HURT NEVER",
+  "parsed": [
+   "HELP EVER HURT NEVER",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLJuRyprUskKH7R9_H8rR6RrUlrqVGLaZu",
+   "title": "Fujii Kaze - Help Ever Hurt Never",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": "Help Ever Hurt Never",
+  "parsed": [
+   "Help Ever Hurt Never",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLH3oxFwLR2K4Iv_ek2--q79NAv6yiOUhj",
+   "title": "HELP EVER HURT NEVER Album by Fujii",
+   "owner": "Some Listener"
+  },
+  "artist": "Fujii Kaze",
+  "album": "HELP EVER HURT NEVER Album by Fujii",
+  "parsed": [
+   "HELP EVER HURT NEVER Album by Fujii",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLDUEjoBVMbh-Qx5mlvN6nPo85rG4qDQ6q",
+   "title": "Kenshi Yonezu - Bootleg (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "Bootleg",
+  "parsed": [
+   "Bootleg",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1E5wO52I65dBFRZJWcJsPDpTM7sMuIjA",
+   "title": "Kenshi Yonezu - Bootleg",
+   "owner": "Some Listener"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "Bootleg",
+  "parsed": [
+   "Bootleg",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1nPg2wKmeij3osfX-MQ8Ia3KUH472Baj",
+   "title": "米津玄師4th album『BOOTLEG』",
+   "owner": "Some Listener"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "BOOTLEG",
+  "parsed": [
+   "BOOTLEG",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLb02MaZXm5_MWKW3at_9J12OXenJi1h1N",
+   "title": "米津玄師 4th Album「BOOTLEG」11.1 RELAESE",
+   "owner": "Kenshi Yonezu  米津玄師"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "BOOTLEG",
+  "parsed": [
+   "BOOTLEG",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLHwlYCY4HY9Y",
+   "title": "Kenshi Yonezu, Bootleg, 2017",
+   "owner": "Some Listener"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "Bootleg",
+  "parsed": [
+   "Bootleg",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLakxPD5zS4LD16XChTUBR3nPdVCeXg1_a",
+   "title": "Kenshi Yonezu - BOOTLEG",
+   "owner": "Some Listener"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "BOOTLEG",
+  "parsed": [
+   "BOOTLEG",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLfvxPKRY9wQqKVGcPWMNqc907Gc56D9BO",
+   "title": "Kenshi Yonezu's 4th Album 「BOOTLEG」",
+   "owner": "Some Listener"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "BOOTLEG",
+  "parsed": [
+   "BOOTLEG",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL8k1rEWbM54KF7ZNrFyzHMLlMTnHnRZa6",
+   "title": "周杰倫歷年專輯",
+   "owner": "Some Listener"
+  },
+  "artist": "Jay Chou",
+  "album": null,
+  "parsed": [
+   "周杰倫歷年專輯",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLMndQGKtbYnSgG-EELx6R4MDyuYCs0C4w",
+   "title": "周杰倫 2001《范特西》專輯",
+   "owner": "Some Listener"
+  },
+  "artist": "Jay Chou",
+  "album": null,
+  "parsed": [
+   "周杰倫 2001《范特西》專輯",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL8F32EF44C678C2F9",
+   "title": "Jay Chou 周杰倫 Vol.2 - Fantasy (2001)",
+   "owner": "Some Listener"
+  },
+  "artist": "Jay Chou",
+  "album": "Fantasy",
+  "parsed": [
+   "Fantasy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL7gp579CMkT9CyyW3VwbKx05jmDPEWfYl",
+   "title": "Miles Davis - Kind Of Blue - FULL ALBUM",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind Of Blue",
+  "parsed": [
+   "Kind Of Blue",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLx9EG-Ozgl94TAQh4yBtGIh9FqRqq7p_d",
+   "title": "Miles Davis ✧ Kind of Blue (UHQR) ✧ full album on vinyl!",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue (UHQR) full album on vinyl!",
+  "parsed": [
+   "Kind of Blue (UHQR) full album on vinyl!",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLcMQyF7K7sG6nciXbFzCnn0t092UGeQx-",
+   "title": "Kind of Blue (Legacy Edition) - Miles Davis (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue (Legacy Edition)",
+  "parsed": [
+   "Kind of Blue (Legacy Edition)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLph_bCm9v3xLycpkzV5B1fglrwAozBZS-",
+   "title": "Miles Davis - Kind of Blue - 1959",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue",
+  "parsed": [
+   "Kind of Blue",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYA7WpFR8dJE",
+   "title": "Miles Davis Kind of Blue album complet",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue album complet",
+  "parsed": [
+   "Kind of Blue album complet",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5_TpLKBFp0V7rv9U-QhpxprI9XdcICP0",
+   "title": "'Miles Davis - Kind of Blue  - Full Album' by BnF collection sonore – Jazz & Blues and others",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue",
+  "parsed": [
+   "Kind of Blue",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL060Ei2NwQe3cgm9ZWvaU2aLE9RGli1wH",
+   "title": "Miles Davis - Kind of Blue",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue",
+  "parsed": [
+   "Kind of Blue",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLr51wi8M-37RgrjTXmuWC-kPwUdFJT2wp",
+   "title": "MILES DAVIS \"Kind of Blue\" Album",
+   "owner": "Some Listener"
+  },
+  "artist": "Miles Davis",
+  "album": "Kind of Blue",
+  "parsed": [
+   "Kind of Blue",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpBKS47q7J6d7QtVOCzL6rhMFv-PfNLCl",
+   "title": "A Love Supreme: Live in Seattle (2021) - John Coltrane",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme: Live in Seattle",
+  "parsed": [
+   "A Love Supreme: Live in Seattle",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLwKKIpRYhASZVkDf-c-6lw8ZX8kSaiojE",
+   "title": "John Coltrane - A Love Supreme: The Complete Masters (Super Deluxe Edition) (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme: The Complete Masters (Super Deluxe Edition)",
+  "parsed": [
+   "A Love Supreme: The Complete Masters (Super Deluxe Edition)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLMD-WbaRkGylWlkmdhIH5MTgjqaNdgGkw",
+   "title": "John Coltrane - A Love Supreme (Live in Seattle) FULL ALBUM",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme (Live in Seattle)",
+  "parsed": [
+   "A Love Supreme (Live in Seattle)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLyqAz2idXOaXkkZM56-QqQmp2afThB-_W",
+   "title": "John Coltrane - A Love Supreme Live In France",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme Live In France",
+  "parsed": [
+   "A Love Supreme Live In France",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLGUJd_6WZDWv_YGv6b4kd1IJbaH_Z7bGP",
+   "title": "John Coltrane - A Love Supreme (Platinum Collection)",
+   "owner": "John Coltrane"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme (Platinum Collection)",
+  "parsed": [
+   "A Love Supreme (Platinum Collection)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLx_ZeGBoR95jlzH8qLBiaCOWTllSxo9cq",
+   "title": "John Coltrane A Love Supreme",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme",
+  "parsed": [
+   "A Love Supreme",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLCp_juE_l8Uc_U-bt7em8dO96zy3B42Ox",
+   "title": "★ John Coltrane ★ Full Album",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": null,
+  "parsed": [
+   "John Coltrane",
+   false,
+   true
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLVXkWPNT_2fxVX5_Wim1z_pObBEn3_Vie",
+   "title": "John Coltrane 'A Love Supreme: Live In Seattle'",
+   "owner": "John Coltrane"
+  },
+  "artist": "John Coltrane",
+  "album": "A Love Supreme: Live In Seattle",
+  "parsed": [
+   "A Love Supreme: Live In Seattle",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL321069F89FB20D8C",
+   "title": "JOHN COLTRANE • a love supreme",
+   "owner": "Some Listener"
+  },
+  "artist": "John Coltrane",
+  "album": "a love supreme",
+  "parsed": [
+   "a love supreme",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLbXs0eMAyRFuZ4DrqzdMfLsJZk-K7ZySC",
+   "title": "Bon Iver- For Emma, Forever Ago [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Bon Iver",
+  "album": "For Emma, Forever Ago",
+  "parsed": [
+   "For Emma, Forever Ago",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLX68ZEYlh74u3zQrMJYlGj6BM0A_iiReA",
+   "title": "Bon Iver - For Emma, Forever Ago (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bon Iver",
+  "album": "For Emma, Forever Ago",
+  "parsed": [
+   "For Emma, Forever Ago",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLOJWuc3CN302YIS8kYhrK1iKgEjUG7yqI",
+   "title": "Bon Iver - For Emma, Forever Ago (full album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bon Iver",
+  "album": "For Emma, Forever Ago",
+  "parsed": [
+   "For Emma, Forever Ago",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL6-B652C0OuJeyMf5A-n9LHTP0-jfygbG",
+   "title": "Bon Iver - \"For Emma, Forever Ago\" Full Album (2007) [Audio Only]",
+   "owner": "Some Listener"
+  },
+  "artist": "Bon Iver",
+  "album": "For Emma, Forever Ago",
+  "parsed": [
+   "For Emma, Forever Ago",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLel4KmnUy3TstEpXj1UADNxu5hXFDK-QQ",
+   "title": "Bon Iver - “For Emma, Forever Ago” (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Bon Iver",
+  "album": "For Emma, Forever Ago",
+  "parsed": [
+   "For Emma, Forever Ago",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL81_CtYCym28qkVe3nVMRG7hMR5_Ky3Hf",
+   "title": "Currents Full Album - Tame Impala [Audio]",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLFAcddgaFN8yl_adM6QYf25k0rZ_q2otj",
+   "title": "Tame Impala - Currents (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLr9Yx3twkzdJC8oZYWD1daYq0NiQXsMuU",
+   "title": "Currents",
+   "owner": "Tame Impala"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLntXg07Q4D0DasUGYjRjszTmvocDnVeB3",
+   "title": "Tame Impala- Currents",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1lSbuGkl8mcryXRbWIP5vUTyJL_gj0B5",
+   "title": "Tame Impala - Currents(Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLEYXSkKGhnl_NwGNjrhsdcrTqYiJsZAJo",
+   "title": "Tame Impala - Currents (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL48yAAQz9kC0E8rWC5vQ3cQneF37nvQpX",
+   "title": "Tame Impala - Currents (2015) | Full Album [Music Visualizer]",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents | Full Album [Music Visualizer]",
+  "parsed": [
+   "Currents | Full Album [Music Visualizer]",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL-cgFgJVRrm0kErVwOVq7n2J-OO1oU1DV",
+   "title": "Tame Impala - Currents (Lyrics)",
+   "owner": "Some Listener"
+  },
+  "artist": "Tame Impala",
+  "album": "Currents",
+  "parsed": [
+   "Currents",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLzMq4yH_FvVa5kPgtKmgdzPssfmBUtO2C",
+   "title": "Kanye West - My Beautiful Dark Twisted Fantasy (Full Album) (Explicit) MBDTF",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy MBDTF",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy MBDTF",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLpt2xfwEjfwj94WBT6WixpoAz7wa75ulg",
+   "title": "Kanye West - My Beautiful Dark Twisted Fantasy (UNMASTERED)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy (UNMASTERED)",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy (UNMASTERED)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL8YH4mOwWryUMna911yJM2B52iIIzigKy",
+   "title": "Kanye West - My Beautiful Dark Twisted Fantasy",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1Tx_5tVnHqAKA3-9Xo14o0_JbA3FWHaa",
+   "title": "My Beautiful Dark Twisted Fantasy (Kanye West) (Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5E--pBSjQQn2zoioCrl9M8Z_t9ecHwc2",
+   "title": "Kanye West - My Beautiful Dark Twisted Fantasy (Full Album - Clean)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLYAU2a4YDhEEUHSru8HNU94XTMbmthXmf",
+   "title": "My Beautiful Dark Twisted Fantasy (Kanye West) (Full Album) (Explicit)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL6f7KGYcsCUm-1nonjhp6xMEltVUBxj9O",
+   "title": "My Beautiful Dark Twisted Fantasy - Kanye West",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLRGYsTqWCH6fG7LcbGQArl6wW9rZOcRD9",
+   "title": "My Beautiful Dark Twisted Fantasy (963hz) -Kanye West",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy (963hz)",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy (963hz)",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLgolsdPsgIbSQcZHj4JP-JPiozKWCK0Z9",
+   "title": "[Full Album] My Beautiful Dark Twisted Fantasy (Kanye West)",
+   "owner": "Some Listener"
+  },
+  "artist": "Kanye West",
+  "album": "My Beautiful Dark Twisted Fantasy",
+  "parsed": [
+   "My Beautiful Dark Twisted Fantasy",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL6JmlJxKrR96GPKUQS8Yt0ZCo6iNxnXFO",
+   "title": "Amy Winehouse - Back To Black (2006) [Vinyl Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back To Black [Vinyl Album]",
+  "parsed": [
+   "Back To Black [Vinyl Album]",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLsDK1UCK7BQ1Na290KpBc4TFSDKEsmEln",
+   "title": "Amy Winehouse - Back To Black Deluxe Edition FULL ALBUM",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back To Black Deluxe Edition",
+  "parsed": [
+   "Back To Black Deluxe Edition",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL9YMezIbsXklilBbiVnGfzWDsLdF0NJag",
+   "title": "Back to Black full album by Amy Winehouse lyrics",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back to Black full album",
+  "parsed": [
+   "Back to Black full album",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL9g74HOIHB9VI2h6lW_HYDVIWXS02AnO1",
+   "title": "Amy Winehouse (Back To Black Album Slowed)",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLXdagnqDe0_qmBXcEk78GGgUSdBAaqpsO",
+   "title": "Amy Winehouse 'Back to Black' Album 20th Anniversary",
+   "owner": "Amy Winehouse"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back to Black",
+  "parsed": [
+   "Back to Black",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL0H-wjUsjggFvUT1OSoa1CLHp8RoM2HGp",
+   "title": "Amy Winehouse: Back To Black Deluxe",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back To Black Deluxe",
+  "parsed": [
+   "Back To Black Deluxe",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLjb5RfkbUuprkPdUV3P7XmmL4QAwORrb-",
+   "title": "Back To Black (Instrumentals)",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PLsJEHojv1EO5uscOWPZi3fEt8Jr_tAVwN",
+   "title": "Amy Winehouse Back To Black 432Hz",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back To Black",
+  "parsed": [
+   "Back To Black",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLxOdPtLRV6i1pVB4x3uI4iw8_nUWxgi13",
+   "title": "Amy Winehouse-Back to Black",
+   "owner": "Some Listener"
+  },
+  "artist": "Amy Winehouse",
+  "album": "Back to Black",
+  "parsed": [
+   "Back to Black",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL7V-LJGDr4W8z5XbbROMq19AWCyyh-lF4",
+   "title": "Lana Del Rey: Born To Die - The Paradise Edition (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born To Die - The Paradise Edition",
+  "parsed": [
+   "Born To Die - The Paradise Edition",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLFAcddgaFN8zbOtM8heHITUg5d1zK2atJ",
+   "title": "Lana Del Rey - Born To Die (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born To Die",
+  "parsed": [
+   "Born To Die",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLUbWhnfHu1fX5ogJW_NOJso85h7d6NsVe",
+   "title": "Lana Del Rey - “Born To Die: The Paradise Edition” (Full Album)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born To Die: The Paradise Edition",
+  "parsed": [
+   "Born To Die: The Paradise Edition",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLuhCNy84LL2fL039xUJxuPv2Sxr9LxlWH",
+   "title": "Lana Del Rey - Born To Die: The Paradise Edition (FULL ALBUM)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born To Die: The Paradise Edition",
+  "parsed": [
+   "Born To Die: The Paradise Edition",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLvIcNJmwjdZkv33NT1bMcTaQgKkMjlsey",
+   "title": "Lana Del Rey - Born to Die: The Paradise Edition",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born to Die: The Paradise Edition",
+  "parsed": [
+   "Born to Die: The Paradise Edition",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLKZcizyBqbXPh2fLnoMxkVeY5ggdFWYOO",
+   "title": "Lana Del Rey | BORN TO DIE - The Paradise Edition [Full Album]",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "BORN TO DIE - The Paradise Edition",
+  "parsed": [
+   "BORN TO DIE - The Paradise Edition",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLrKqYl7FgK1SYT46S4UxrmnBcd9cLhixu",
+   "title": "Born To Die (Album)",
+   "owner": "Team Lana Del Rey"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born To Die",
+  "parsed": [
+   "Born To Die",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLVgwHoFAcF59YwcpBqX96qp3ajgOxpW3e",
+   "title": "Lana Del Rey - Born To Die (Deluxe Edition)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": "Born To Die (Deluxe Edition)",
+  "parsed": [
+   "Born To Die (Deluxe Edition)",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PLcvkDJTWNckrJMJzCPcNSZbmQhMdZw1Fx",
+   "title": "Lana Del Rey - Born to Die - The Paradise Edition (Official Album Instrumentals)",
+   "owner": "Some Listener"
+  },
+  "artist": "Lana Del Rey",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL8W7wLaHW9iaUdMsCajvCvP_YDyzUG4m7",
+   "title": "Don't Forget About Me, Demos",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "Don't Forget About Me, Demos",
+  "parsed": [
+   "Don't Forget About Me, Demos",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL1",
+   "title": "dominic fike - don’t forget about me, demos",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": "don’t forget about me, demos",
+  "parsed": [
+   "don’t forget about me, demos",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL2",
+   "title": "Don’t Forget About Me, Demos - Dominic Fike (Full Album) (Lyrics)",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": "Don’t Forget About Me, Demos",
+  "parsed": [
+   "Don’t Forget About Me, Demos",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL3",
+   "title": "Don’t Forget About Me, Demos - Dominic Fike ( slowed + reverb )",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL4",
+   "title": "Dominic Fike 'What Could Possibly Go Wrong?' Album",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "What Could Possibly Go Wrong?",
+  "parsed": [
+   "What Could Possibly Go Wrong?",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL5",
+   "title": "Dominic Fike, Sunburn",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   true,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL6",
+   "title": "Sunburn",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   false,
+   false
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL7",
+   "title": "Sunburn",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   "Sunburn",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "OLAK5uy_abc",
+   "title": "Album - Sunburn",
+   "owner": "Dominic Fike - Topic"
+  },
+  "artist": "Dominic Fike",
+  "album": "Sunburn",
+  "parsed": [
+   "Sunburn",
+   false,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "UU1",
+   "title": "Uploads from Dominic Fike",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   "Uploads from Dominic Fike",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "RDnb8CnIo_-_A",
+   "title": "Dominic Fike - Babydoll",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   "Babydoll",
+   true,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL8",
+   "title": "Music Videos",
+   "owner": "Dominic Fike"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "RD1",
+   "title": "Dominic Fike Mix",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   "Mix",
+   true,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL9",
+   "title": "chill vibes",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   null,
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL10",
+   "title": "Dominic Fike",
+   "owner": "a fan"
+  },
+  "artist": "Dominic Fike",
+  "album": null,
+  "parsed": [
+   "Dominic Fike",
+   false,
+   false
+  ],
+  "in_order": false
+ },
+ {
+  "playlist": {
+   "id": "PL11",
+   "title": "Kendrick Lamar - good kid, m.A.A.d city (Full Album)",
+   "owner": "a fan"
+  },
+  "artist": "Kendrick Lamar",
+  "album": "good kid, m.A.A.d city",
+  "parsed": [
+   "good kid, m.A.A.d city",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL12",
+   "title": "Tyler, The Creator's IGOR - Full Album",
+   "owner": "a fan"
+  },
+  "artist": "Tyler, The Creator",
+  "album": "IGOR",
+  "parsed": [
+   "IGOR",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL13",
+   "title": "米津玄師 4th Album「BOOTLEG」",
+   "owner": "a fan"
+  },
+  "artist": "Kenshi Yonezu",
+  "album": "BOOTLEG",
+  "parsed": [
+   "BOOTLEG",
+   true,
+   true
+  ],
+  "in_order": true
+ },
+ {
+  "playlist": {
+   "id": "PL14",
+   "title": "ROSALÍA - MOTOMAMI (Album Completo)",
+   "owner": "a fan"
+  },
+  "artist": "Rosalía",
+  "album": "MOTOMAMI",
+  "parsed": [
+   "MOTOMAMI",
+   true,
+   true
+  ],
+  "in_order": true
+ }
+]

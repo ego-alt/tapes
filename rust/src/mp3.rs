@@ -1,0 +1,158 @@
+//! What an MP3's first frame says about the whole file: its length and bitrate (worked out
+//! as mutagen does, for the library scan) and its gapless figures (the encoder's delay and
+//! padding from the LAME/Info tag, so the player can join songs without a gap).
+
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gapless {
+    pub sample_rate: i64,
+    pub delay: i64,
+    pub padding: i64,
+    pub samples: i64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Info {
+    pub length: f64,
+    pub bitrate: i64,
+    pub gapless: Option<Gapless>,
+}
+
+struct Frame {
+    offset: usize,
+    sample_rate: i64,
+    bitrate: i64,
+    samples: i64,
+    length: usize,
+    xing_at: usize,
+}
+
+const BITRATES_V1: [i64; 16] = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0];
+const BITRATES_V2: [i64; 16] = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0];
+
+/// A Layer III frame header at `at`, if there is one.
+fn frame(head: &[u8], at: usize) -> Option<Frame> {
+    let h = head.get(at..at + 4)?;
+    if h[0] != 0xFF || h[1] & 0xE0 != 0xE0 || (h[1] >> 1) & 0x03 != 1 {
+        return None;
+    }
+    let version = (h[1] >> 3) & 0x03;
+    let (bitrate_idx, rate_idx) = ((h[2] >> 4) as usize, ((h[2] >> 2) & 0x03) as usize);
+    let rates: [i64; 3] = match version {
+        3 => [44100, 48000, 32000],
+        2 => [22050, 24000, 16000],
+        0 => [11025, 12000, 8000],
+        _ => return None,
+    };
+    if rate_idx == 3 {
+        return None;
+    }
+    let bitrate = if version == 3 { BITRATES_V1 } else { BITRATES_V2 }[bitrate_idx] * 1000;
+    if bitrate == 0 {
+        return None;
+    }
+    let sample_rate = rates[rate_idx];
+    let samples = if version == 3 { 1152 } else { 576 };
+    let mono = h[3] >> 6 == 3;
+    let side = match (version == 3, mono) {
+        (true, false) => 32,
+        (true, true) | (false, false) => 17,
+        (false, true) => 9,
+    };
+    let length = (samples / 8 * bitrate / sample_rate + i64::from((h[2] >> 1) & 1)) as usize;
+    Some(Frame { offset: at, sample_rate, bitrate, samples, length, xing_at: at + 4 + side })
+}
+
+fn be32(b: &[u8], at: usize) -> Option<i64> {
+    Some(i64::from(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?)))
+}
+
+/// Length, bitrate and gapless figures of the MP3 at `path`, or None when it has no frame.
+pub fn read(path: &Path) -> Option<Info> {
+    let mut file = std::fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len() as usize;
+    let mut start = 0usize;
+    let mut id3 = [0u8; 10];
+    while file.read_exact(&mut id3).is_ok() && &id3[..3] == b"ID3" {
+        let tag = id3[6..10].iter().fold(0usize, |n, b| (n << 7) | usize::from(b & 0x7F));
+        if tag == 0 {
+            break;
+        }
+        start += 10 + tag;
+        file.seek(SeekFrom::Start(start as u64)).ok()?;
+    }
+    file.seek(SeekFrom::Start(start as u64)).ok()?;
+    let mut head = Vec::with_capacity(1 << 20);
+    file.take(1 << 20).read_to_end(&mut head).ok()?;
+    let first = (0..head.len()).find_map(|at| {
+        let f = frame(&head, at)?;
+        let xing = head.get(f.xing_at..f.xing_at + 4).is_some_and(|t| t == b"Xing" || t == b"Info");
+        (xing || frame(&head, at + f.length).is_some()).then_some(f)
+    })?;
+    let x = first.xing_at;
+    let xing = head.get(x..x + 4).is_some_and(|t| t == b"Xing" || t == b"Info");
+    let audio = (size - start - first.offset) as f64;
+    let estimate = Info { length: 8.0 * audio / first.bitrate as f64, bitrate: first.bitrate, gapless: None };
+    if !xing {
+        return Some(estimate);
+    }
+    let flags = be32(&head, x + 4)?;
+    let mut p = x + 8;
+    let mut take = |bit: i64, width: usize| {
+        let v = (flags & bit != 0).then(|| be32(&head, p)).flatten();
+        if flags & bit != 0 {
+            p += width;
+        }
+        v
+    };
+    let (frames, bytes) = (take(1, 4), take(2, 4));
+    take(4, 100);
+    take(8, 4);
+    let Some(frames) = frames else { return Some(estimate) };
+    let lame = head.get(p..p + 36).filter(|l| l[..4].iter().all(u8::is_ascii_alphabetic));
+    let (delay, padding) = lame.map_or((0, 0), |l| {
+        (i64::from(l[21]) << 4 | i64::from(l[22]) >> 4, (i64::from(l[22]) & 0x0F) << 8 | i64::from(l[23]))
+    });
+    let all = first.samples * frames;
+    let bitrate = match bytes {
+        Some(b) if all > 0 => {
+            (((b - first.length as i64).max(0) * 8 * first.sample_rate) as f64 / all as f64).round_ties_even() as i64
+        }
+        _ => first.bitrate,
+    };
+    let samples = all - delay - padding;
+    let named_lame = lame.is_some_and(|l| l.starts_with(b"LAME") || l.starts_with(b"L3.99"));
+    let counted = if named_lame { samples } else { all };
+    Some(Info {
+        length: counted.max(0) as f64 / first.sample_rate as f64,
+        bitrate,
+        gapless: (lame.is_some() && samples > 0).then_some(Gapless {
+            sample_rate: first.sample_rate,
+            delay,
+            padding,
+            samples,
+        }),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fixture(name: &str) -> Info {
+        read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures").join(name)).unwrap()
+    }
+
+    #[test]
+    fn reads_what_mutagen_and_the_gapless_reader_do() {
+        let tone = fixture("tone-1s.mp3");
+        assert!((tone.length - 1.0448979591836736).abs() < 1e-9);
+        assert_eq!(tone.bitrate, 37852);
+        assert_eq!(tone.gapless, Some(Gapless { sample_rate: 44100, delay: 576, padding: 1404, samples: 44100 }));
+        let plain = fixture("tone-1s-noxing.mp3");
+        assert!((plain.length - 1.044875).abs() < 1e-9);
+        assert_eq!((plain.bitrate, plain.gapless), (64000, None));
+    }
+}
