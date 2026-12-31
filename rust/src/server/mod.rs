@@ -161,6 +161,7 @@ fn router(app: Shared) -> Router {
         .fallback(|| async { Abort::new(StatusCode::NOT_FOUND) })
         .layer(axum::extract::DefaultBodyLimit::max(UPLOAD_LIMIT))
         .layer(middleware::from_fn(errors))
+        .layer(middleware::from_fn(gzip))
         .with_state(app)
 }
 
@@ -318,6 +319,49 @@ fn wants_json(headers: &HeaderMap) -> bool {
         }
     }
     best.is_some_and(|(_, kind)| kind == "application/json")
+}
+
+/// Compress text replies of 1 KiB or more (the song lists above all) for clients that take
+/// gzip, as the Python app does: never files, event streams or anything but a 200.
+async fn gzip(req: Request, next: Next) -> Response {
+    let accepts = req
+        .headers()
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("gzip"));
+    let resp = next.run(req).await;
+    let ctype = resp
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let text = !ctype.contains("event-stream")
+        && (ctype.contains("application/json") || ctype.starts_with("text/") || ctype.contains("javascript"));
+    if !accepts || !text || resp.status() != StatusCode::OK || resp.extensions().get::<files::Passthrough>().is_some() {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    let Ok(data) = axum::body::to_bytes(body, UPLOAD_LIMIT).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let Some(packed) = (data.len() >= 1024).then(|| compressed(&data)).flatten() else {
+        return Response::from_parts(parts, axum::body::Body::from(data));
+    };
+    parts.headers.remove(header::CONTENT_LENGTH);
+    parts
+        .headers
+        .insert(header::CONTENT_ENCODING, header::HeaderValue::from_static("gzip"));
+    parts
+        .headers
+        .insert(header::VARY, header::HeaderValue::from_static("Accept-Encoding"));
+    Response::from_parts(parts, axum::body::Body::from(packed))
+}
+
+fn compressed(data: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Write;
+    let mut packed = flate2::write::GzEncoder::new(Vec::with_capacity(data.len() / 4), flate2::Compression::new(6));
+    packed.write_all(data).ok()?;
+    packed.finish().ok()
 }
 
 async fn errors(req: Request, next: Next) -> Response {

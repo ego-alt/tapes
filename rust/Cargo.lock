@@ -1798,6 +1798,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "fancy-regex",
+ "flate2",
  "hex",
  "id3",
  "image",

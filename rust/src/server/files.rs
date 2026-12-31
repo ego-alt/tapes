@@ -122,8 +122,13 @@ pub fn send_file(path: &Path, mimetype: &str, cache_control: Option<&str>, heade
     if let Some(rule) = cache_control {
         resp = with_header(resp, header::CACHE_CONTROL, rule);
     }
+    resp.extensions_mut().insert(Passthrough);
     resp
 }
+
+/// Marks a file sent as it is on disk, which is never compressed (Flask's direct_passthrough).
+#[derive(Clone, Copy)]
+pub struct Passthrough;
 
 /// One `bytes=` range of a file `total` long: Some(Ok(first, last)) to send, Some(Err) when
 /// it's past the end, None when there's no single range to honour.
