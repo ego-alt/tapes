@@ -19,9 +19,10 @@
   const canStreamRemote = (t) => t.kind === "episode" && t.status !== "ready"
     && t.source_type === "rss" && /^https?:/.test(t.source_url || "");
   // A song or episode kept on this device plays from there (offline.js), online or not.
+  // Otherwise from its own link, which never changes, straight from the server's disk.
   const srcUrl = (t) => Offline.src(t) || (t.kind === "episode"
-    ? (canStreamRemote(t) ? t.source_url : M.epStreamBase + t.id)
-    : streamUrl(t.id));
+    ? (canStreamRemote(t) ? t.source_url : t.src || M.epStreamBase + t.id)
+    : t.src || streamUrl(t.id));
   // Whether it can play right now: anything online, only what's on the device offline.
   const playableNow = (t) => navigator.onLine || !!Offline.src(t);
   // A row's cover, or the kind's icon in its place.
@@ -31,9 +32,11 @@
   const coverFallback = (el, icon) =>
     el.querySelector("img")?.addEventListener("error", (e) => { e.target.outerHTML = coverHtml(null, icon); });
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const artUrl = (t) => t.kind === "episode"
+  // A cover by its own link (kept for good; small for list rows), else by the song's id.
+  const coverOf = (r, id, small) => r.cover ? r.cover + (small ? "/small" : "") : id && coverUrl(id);
+  const artUrl = (t, small) => t.kind === "episode"
     ? (t.show_id ? M.epEpisodeCoverBase + t.id : null)
-    : (t.has_cover ? coverUrl(t.id) : null);
+    : (t.has_cover ? coverOf(t, t.id, small) : null);
   // The line under a song's title: the show for an episode, else artist · album.
   const subLine = (t) => t.kind === "episode" ? (t.show || "Podcast")
     : [t.artist || "Unknown artist", t.album].filter(Boolean).join(" · ");
@@ -806,7 +809,7 @@
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
       li.className = "browse-row";
       if (currentBrowse === "albums") {
-        li.innerHTML = `${coverHtml(r.cover_id && coverUrl(r.cover_id), ICONS.disc)}<span class="browse-meta">
+        li.innerHTML = `${coverHtml(coverOf(r, r.cover_id, true), ICONS.disc)}<span class="browse-meta">
           <span class="browse-name"></span><span class="browse-sub"></span></span>
           <span class="shelf-count">${r.count}</span>`;
         li.querySelector(".browse-sub").textContent = [r.artist, r.year, r.genre].filter(Boolean).join(" · ");
@@ -840,7 +843,7 @@
     const art = data.find((t) => t.has_cover);
     const by = [...new Set(data.map((t) => t.artist).filter(Boolean))];
     openTrackList(album, "albums", "Albums", { name: album, by: by.length > 2 ? "Various artists" : by.join(" & "),
-                                               detail: parts.join(" · "), cover: art && coverUrl(art.id) });
+                                               detail: parts.join(" · "), cover: art && coverOf(art, art.id) });
   }
   async function openArtistTracks(artist) {
     const tok = ++navToken;
@@ -1550,6 +1553,7 @@
   function prefetchNext() {
     const i = upcomingIndex(), next = i >= 0 ? queue[i] : null;
     audio.setNext(next, next ? srcUrl(next) : null, { album: next ? inAlbumRun(i) : false });
+    if (i >= 0) Offline.ahead(queue.slice(i).concat(repeatMode === "all" ? queue.slice(0, i) : []));
   }
   // An album playing in order gets album gain (its quiet and loud songs keep
   // their balance): true when a neighbour in the queue is from the same album.
@@ -2797,8 +2801,8 @@
     const li = document.createElement("li");
     li.tabIndex = 0;
     li.className = "hit-row";
-    const cover = kind === "albums" ? r.cover_id && coverUrl(r.cover_id)
-      : kind === "shows" ? r.has_image && M.epShowCoverBase + r.id : kind !== "artists" && artUrl(r);
+    const cover = kind === "albums" ? coverOf(r, r.cover_id, true)
+      : kind === "shows" ? r.has_image && M.epShowCoverBase + r.id : kind !== "artists" && artUrl(r, true);
     li.innerHTML = `${coverHtml(cover, icon)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
     coverFallback(li, icon);
     li.querySelector(".browse-name").textContent = r.name || r.title;
@@ -2945,6 +2949,8 @@
   window.addEventListener("online", () => { markOffline(); if (held) resumeAfterReconnect(); });
   window.addEventListener("offline", markOffline);
   Offline.onChange(markOffline);
+  // The next song come down while this one plays: join it from the device instead.
+  Offline.onChange(() => { const i = upcomingIndex(); if (i >= 0 && Offline.src(queue[i])) prefetchNext(); });
   // (A song on the device needs no connection: a moment's wait there is just the start.)
   audio.addEventListener("waiting", () => {
     const t = currentTrack();

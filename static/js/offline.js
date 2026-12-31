@@ -13,14 +13,19 @@
 // go (unless kept some other way) whenever it's opened online, and when the app
 // starts. Everything's checked against the cache when the app starts, so a cache the
 // browser cleared shows as not on the device, and comes down again.
+//
+// Ahead of what's playing, the next few songs in the queue come down too, so a patch
+// with no signal plays on from the device. Those are let go once they're among the
+// least recently queued, past AHEAD_KEEP, unless kept; with data saver on, none come.
 window.Offline = (() => {
   const KEY = "tapes-offline-v1", CACHE = "tapes-audio-v1";
+  const AHEAD = 3, AHEAD_KEEP = 40;
   const M = window.MUSIC;
   const at = (p) => new URL(p, document.baseURI).href;
   const songUrl = (id) => at(`offline/${id}`), epUrl = (id) => at(`offline/ep/${id}`);
   const supported = "caches" in window && "serviceWorker" in navigator;
 
-  const blank = () => ({ songs: {}, singles: [], tapes: {}, episodes: {} });
+  const blank = () => ({ songs: {}, singles: [], tapes: {}, episodes: {}, ahead: [] });
   let state = blank();
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
@@ -37,6 +42,16 @@ window.Offline = (() => {
     Object.values(state.tapes).forEach((t) => t.ids.forEach((id) => ids.add(id)));
     return ids;
   }
+  // What the cache should hold: what's kept, and the songs queued lately.
+  const held = () => new Set([...wanted(), ...state.ahead]);
+  const saving = () => !!navigator.connection?.saveData;
+
+  // The whole file, through a connection that may drop on the way (resume.js).
+  async function download(url) {
+    const parts = [], info = {};
+    for await (const chunk of Resume.chunks(url, { cache: "no-store", info })) parts.push(chunk);
+    return new Blob(parts, { type: info.type || "audio/mpeg" });
+  }
 
   // ---------- filling the cache ----------
   let running = null, again = false;
@@ -49,31 +64,31 @@ window.Offline = (() => {
       do {
         again = false;
         const cache = await caches.open(CACHE);
-        const want = wanted();
+        const want = held();
         for (const id of [...here]) if (!want.has(id)) { await cache.delete(songUrl(id)); here.delete(id); }
         for (const id of [...hereEp]) if (!state.episodes[id]) { await cache.delete(epUrl(id)); hereEp.delete(id); }
         Object.keys(state.songs).map(Number).forEach((id) => { if (!want.has(id)) delete state.songs[id]; });
         save();
         changed();
-        const todo = [...[...want].filter((id) => !here.has(id)).map((id) => ["song", id]),
-                      ...Object.keys(state.episodes).map(Number).filter((id) => !hereEp.has(id)).map((id) => ["ep", id])];
-        total += todo.length;
+        const first = saving() ? [] : state.ahead.slice(0, AHEAD);
+        const todo = [...new Set([...first, ...wanted()])].filter((id) => !here.has(id)).map((id) => ["song", id]).concat([
+                      ...Object.keys(state.episodes).map(Number).filter((id) => !hereEp.has(id)).map((id) => ["ep", id])]);
+        const counts = ([kind, id]) => kind === "ep" || wanted().has(id);      // ahead isn't what was asked for
+        total += todo.filter(counts).length;
         for (const [kind, id] of todo) {
           if (!navigator.onLine || full) break;
           const ep = kind === "ep";
-          if (ep ? !state.episodes[id] : !wanted().has(id)) continue;     // let go while waiting
+          if (ep ? !state.episodes[id] : !held().has(id)) continue;     // let go while waiting
           try {
-            const res = await fetch(ep ? M.epStreamBase + id : M.streamBase + id, { cache: "no-store" });
-            if (!res.ok) throw new Error(`stream ${res.status}`);
-            const blob = await res.blob();          // all of it, so a dropped connection keeps no half-song
+            const blob = await download(ep ? M.epStreamBase + id : state.songs[id]?.src || M.streamBase + id);
             await cache.put(ep ? epUrl(id) : songUrl(id), new Response(blob, { headers: {
-              "Content-Type": res.headers.get("Content-Type") || "audio/mpeg", "Content-Length": String(blob.size) } }));
+              "Content-Type": blob.type, "Content-Length": String(blob.size) } }));
             (ep ? hereEp : here).add(id);
-            got++;
+            if (counts([kind, id])) got++;
             changed();
           } catch (e) {
             if (e && e.name === "QuotaExceededError") full = true;
-            failed++;
+            if (counts([kind, id])) failed++;
           }
         }
       } while (again && !full && navigator.onLine);
@@ -163,6 +178,15 @@ window.Offline = (() => {
       const before = state.tapes[key].ids.join();
       follow(key, state.tapes[key].name, tracks);
       if (state.tapes[key].ids.join() !== before) { save(); fill(); }
+    },
+    // The songs coming up in the queue, next first: brought down ahead of time.
+    ahead(tracks) {
+      const ids = tracks.filter((t) => t && t.kind !== "episode").slice(0, AHEAD).map((t) => t.id);
+      if (!supported || !ids.length || ids.every((id, i) => state.ahead[i] === id)) return;
+      remember(tracks.slice(0, AHEAD));
+      state.ahead = [...new Set([...ids, ...state.ahead])].slice(0, AHEAD_KEEP);
+      save();
+      fill();
     },
     keepEpisode(ep) { persist(); state.episodes[ep.id] = { id: ep.id, title: ep.title }; save(); return fill(); },
     forgetEpisode(id) { delete state.episodes[id]; save(); return fill(); },

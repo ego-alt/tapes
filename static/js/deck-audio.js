@@ -35,6 +35,7 @@
   const mseSupported = () => !!(window.MediaSource && MediaSource.isTypeSupported(MSE_TYPE));
   const gaplessOk = (t) => !!(t && t.kind !== "episode" && t.gapless
     && t.gapless.samples / t.gapless.rate <= MAX_GAPLESS_S);
+  const sameTrack = (seg, t) => !!(seg && t && seg.track.id === t.id && seg.track.kind === t.kind);
   const once = (el, ev) => new Promise((r) => el.addEventListener(ev, r, { once: true }));
   const isQuotaError = (e) => e && (e.name === "QuotaExceededError" || e.code === 22);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -110,16 +111,18 @@
     /** Load a track. opts.album: an album is playing in order (album gain). */
     open(track, url, opts = {}) {
       if (track.kind === "episode") { this._openEpisode(track, url); return; }
-      // The song already streaming in after this one: carry on, no reload.
-      if (this.mode === "mse" && this.next && this.next.url === url) { this._adopt(opts); return; }
+      // The song already streaming in after this one (from whichever link): carry on, no reload.
+      if (this.mode === "mse" && sameTrack(this.next, track)) { this._adopt(opts); return; }
       this._open(track, url, opts, {});
     }
 
     /** The song that follows (or null). Appended to the stream for a gapless join. */
     setNext(track, url, opts = {}) {
       const usable = gaplessOk(track) && this.mode === "mse";
-      if (this.next && (!usable || this.next.url !== url)) this._dropNext();
-      if (!usable || (this.next && this.next.url === url)) return;
+      // One already coming in stays (a copy on the device for it changes nothing).
+      if (usable && sameTrack(this.next, track) && (this.next.started || this.next.url === url)) return;
+      if (this.next) this._dropNext();
+      if (!usable) return;
       const t0 = this.seg.t1;
       this.next = this._segment(track, url, opts, t0);
       this._appendWhenReady(this.next, this.gen);
@@ -142,7 +145,7 @@
       const g = track.gapless;
       const len = g.samples / g.rate;
       return { track, url, opts, t0, t1: t0 + len, delay: g.delay / g.rate, abort: new AbortController(),
-               appended: false, memoryFull: false };
+               started: false, appended: false, memoryFull: false };
     }
 
     _open(track, url, opts, { startAt = 0, autoplay = false, fresh = false } = {}) {
@@ -217,13 +220,8 @@
           sb.appendWindowStart = seg.t0;
           sb.appendWindowEnd = seg.t1;
         }, gen);
-        const res = await fetch(seg.url, { signal: seg.abort.signal });
-        if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
-        const reader = res.body.getReader();
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          await this._appendChunk(value, seg, gen);
+        for await (const chunk of Resume.chunks(seg.url, { signal: seg.abort.signal })) {
+          await this._appendChunk(chunk, seg, gen);
         }
         seg.appended = true;
         if (gen === this.gen && this.ms && this.ms.readyState === "open" && !this.next) this._endStream(gen);
@@ -267,6 +265,7 @@
     async _appendWhenReady(next, gen) {
       while (gen === this.gen && this.seg && !this.seg.appended) await sleep(250);
       if (gen !== this.gen || this.next !== next) return;
+      next.started = true;
       this._append(next, gen);
       this._scheduleBoundary();
     }
@@ -277,7 +276,7 @@
       if (!next) return;
       next.abort.abort();
       const gen = this.gen;
-      if (this.sb) {
+      if (this.sb && next.started) {
         this._sbDo((sb) => { sb.abort(); sb.remove(next.t0, Infinity); }, gen)
           .then(() => this._endStream(gen)).catch(() => {});
       }
