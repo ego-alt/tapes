@@ -43,11 +43,11 @@
     --color-bg-inset: rgba(255, 255, 255, 0.05);
     --color-bg-overlay: rgba(10, 10, 10, 0.88);
     --color-border: #262626;
-    --color-text-primary: #ffffff;
-    --color-text-secondary: #e6e6e6;
-    --color-text-muted: #808080;
-    --color-accent: #ff5f00;
-    --color-accent-hover: #d94f00;
+    --color-text-primary: #e8e6e3;     /* off-white: crisp on black without glare */
+    --color-text-secondary: #cbc8c4;
+    --color-text-muted: #85827e;
+    --color-accent: #f2661f;
+    --color-accent-hover: #d2561a;
     --color-danger: #cc241d;
     --color-danger-hover: #fb4934;
     --color-highlight-soft: rgba(255, 255, 255, 0.05);
