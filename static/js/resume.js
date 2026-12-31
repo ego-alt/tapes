@@ -10,10 +10,11 @@
     signal?.addEventListener("abort", () => { clearTimeout(t); reject(new DOMException("aborted", "AbortError")); }, { once: true });
   });
 
-  /** Yields the file's bytes in order; `info.type` is its Content-Type once known. `cache`
-   *  is fetch's: "no-store" when the bytes are kept elsewhere (the device cache). */
-  async function* chunks(url, { signal, cache = "default", info = {} } = {}) {
-    let got = 0, misses = 0;
+  /** Yields the file's bytes in order, from byte `start`; `info.type` is its Content-Type
+   *  once known. `cache` is fetch's: "no-store" when the bytes are kept elsewhere (the
+   *  device cache). */
+  async function* chunks(url, { signal, cache = "default", info = {}, start = 0 } = {}) {
+    let got = start, misses = 0;
     for (;;) {
       let res;
       try {

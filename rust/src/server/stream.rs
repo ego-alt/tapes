@@ -8,10 +8,11 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
 use super::files::{FOREVER, guess_type, send_file, under};
-use super::{Abort, App, Found, Id, Session, Shared, id, no_content, with_header};
+use super::library::Args;
+use super::{Abort, App, Found, Id, Session, Shared, id, no_content, ok_json, with_header};
 use crate::db::{one, tuple};
 use crate::library::{LIVE, file};
-use crate::links;
+use crate::{links, mp3};
 
 /// An audio file under the music folder: a redirect to its signed link, which nginx sends
 /// straight from disk (links.rs), or 404 when it isn't there.
@@ -55,6 +56,19 @@ pub async fn stream(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
     let sql = format!("SELECT t.file_path, t.mtime FROM tracks t WHERE {LIVE} AND t.id = ?1");
     let (rel, mtime): (String, Option<f64>) = one(&s.db, &sql, [track_id], tuple)?.or_404()?;
     audio(&s.app, &rel, &links::version(mtime))
+}
+
+/// Where a song's file is read from to play from `t` seconds: `byte`, the frame to start
+/// at, and `at`, when that frame starts, for the player to jump without waiting on
+/// everything before it.
+pub async fn seek(Id(track_id): Id, s: Session, Query(args): Args) -> Result<Response, Abort> {
+    let t: f64 = args.get("t").and_then(|t| t.parse().ok()).filter(|t: &f64| t.is_finite()).or_404()?;
+    let sql = format!("SELECT t.file_path FROM tracks t WHERE {LIVE} AND t.id = ?1");
+    let rel: String = one(&s.db, &sql, [track_id], |r| r.get(0))?.or_404()?;
+    let path = s.app.config.music_dir.join(rel);
+    let found = tokio::task::spawn_blocking(move || mp3::frame_at(&path, t)).await.ok().flatten();
+    let (byte, at) = found.or_404()?;
+    Ok(ok_json(&serde_json::json!({"byte": byte, "at": at})))
 }
 
 pub async fn cover(Id(track_id): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {
