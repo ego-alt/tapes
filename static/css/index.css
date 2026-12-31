@@ -408,9 +408,14 @@ body {
 .because-card .browse-name, .because-card .browse-sub { display: block; max-width: 100%; font-size: var(--text-xs); }
 .because-card:hover .browse-name { color: var(--color-accent); }
 .shelf-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-/* The main menu speaks up: big, bold and bare; the tapes under it keep their cassettes. */
+/* The main menu speaks up, printed like the brand on a cassette's shell: heavy
+   capitals leaning at the logo's angle. The tapes under it keep their cassettes. */
 .shelf-row:not([data-kind="user"]) .shelf-ico { display: none; }
-.shelf-row:not([data-kind="user"]) .shelf-name { font-size: var(--text-xl); font-weight: 700; letter-spacing: -0.02em; }
+.shelf-row:not([data-kind="user"]) .shelf-name {
+    font-size: var(--text-lg); font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em;
+    transform: skewX(-18deg); transform-origin: left bottom;
+}
+.shelf-row:not([data-kind="user"]) .shelf-count { transform: skewX(-18deg); }
 .shelf-count { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-accent); }
 /* ---- tracks view ---- */
 .tape-title {
