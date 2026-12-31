@@ -1,6 +1,6 @@
 {
  "now": "2026-12-01T12:00:00+00:00",
- "started": "2026-12-31 11:44:13",
+ "started": "2026-12-31 11:52:06",
  "steps": [
   {
    "body": {
@@ -8254,7 +8254,7 @@
        "year": 2015
       }
      ],
-     "updated_at": "<db-now>"
+     "updated_at": "<now>"
     }
    },
    "headers": {
@@ -8323,7 +8323,7 @@
        "title": "Episode 1"
       }
      ],
-     "updated_at": "<db-now>"
+     "updated_at": "<now>"
     }
    },
    "headers": {
@@ -9860,7 +9860,7 @@
      "cursor": 1,
      "position_s": 42.5,
      "queue_json": "[3, 5, 9]",
-     "updated_at": "<db-now>",
+     "updated_at": "<now>",
      "user_id": 1
     },
     {
@@ -9868,7 +9868,7 @@
      "cursor": 0,
      "position_s": 10.0,
      "queue_json": "[3, 1]",
-     "updated_at": "<db-now>",
+     "updated_at": "<now>",
      "user_id": 1
     }
    ]
@@ -9980,7 +9980,7 @@
      "user_id": 1
     },
     {
-     "created_at": "<db-now>",
+     "created_at": "<now>",
      "deleted_at": null,
      "id": 4,
      "name": "Road trip 2",
@@ -10106,13 +10106,13 @@
     },
     {
      "id": 19,
-     "played_at": "<db-now>",
+     "played_at": "<now>",
      "track_id": 6,
      "user_id": 1
     },
     {
      "id": 20,
-     "played_at": "<db-now>",
+     "played_at": "<now>",
      "track_id": 6,
      "user_id": 1
     }
@@ -10834,7 +10834,7 @@
    ],
    "rows": [
     {
-     "created_at": "<db-now>",
+     "created_at": "<now>",
      "id": 1,
      "password_hash": null,
      "username": "local"

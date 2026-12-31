@@ -25,13 +25,14 @@ import shutil
 import sqlite3
 import sys
 import tempfile
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "parity"))
 
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
+SESSION = (NOW.strftime("%Y-%m-%d %H:%M:%S"), (NOW + timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S"))
 STAMP = re.compile(r"^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})")
 KEEP_HEADERS = ("content-type", "cache-control", "content-range", "accept-ranges", "content-length", "location")
 
@@ -50,9 +51,11 @@ class FrozenDate(date):
 
 
 def freeze():
-    """Every module's view of now and today is NOW."""
+    """Every module's clock starts at NOW and runs on from there (so what was saved last is
+    still later), and today is NOW's day."""
     import models
-    frozen = lambda: NOW  # noqa: E731
+    start = datetime.now(UTC)
+    frozen = lambda: NOW + (datetime.now(UTC) - start)  # noqa: E731
     for mod in list(sys.modules.values()):
         if not str(getattr(mod, "__file__", "") or "").startswith(str(ROOT)) or ".venv" in str(mod.__file__):
             continue
@@ -66,13 +69,15 @@ def freeze():
 
 
 def masked(value, started):
-    """Timestamps from the database's own clock (later than the frozen one) as "<db-now>"."""
+    """Timestamps the session wrote, from the running clock or the database's own, as "<now>"."""
     if isinstance(value, dict):
         return {k: masked(v, started) for k, v in value.items()}
     if isinstance(value, list):
         return [masked(v, started) for v in value]
-    if isinstance(value, str) and (m := STAMP.match(value)) and f"{m[1]} {m[2]}" >= started:
-        return "<db-now>"
+    if isinstance(value, str) and (m := STAMP.match(value)):
+        at = f"{m[1]} {m[2]}"
+        if at >= started or SESSION[0] <= at < SESSION[1]:
+            return "<now>"
     return value
 
 
