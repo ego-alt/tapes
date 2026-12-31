@@ -1321,7 +1321,7 @@
       (t.title + " " + t.artist + " " + t.album).toLowerCase().includes(q)) : view);
   }
 
-  // ---------- phone layout: library first, deck slides up ----------
+  // ---------- phone layout: library first, the tape held on its side ----------
   const phoneQuery = window.matchMedia("(max-width: 640px)");
   const isMobile = () => phoneQuery.matches;
   // On a phone the deck is the tape, held on its side: its left to right runs
@@ -1334,14 +1334,6 @@
     if (app.classList.contains("deck-open")) DeckFX.hold(false);
     app.classList.remove("deck-open");
   };
-  function updateNavToggle() {
-    const b = $("navToggle");
-    b.innerHTML = isMobile() ? ICONS.chevronDown : ICONS.library;
-    const label = isMobile() ? "Back to library" : "Show or hide the library";
-    b.title = label;
-    b.setAttribute("aria-label", label);
-  }
-  phoneQuery.addEventListener("change", updateNavToggle);
 
   // The phone mini-player mirrors the deck: art, title, play/pause.
   function updateMini() {
@@ -2589,6 +2581,7 @@
   // Tap the tape: full screen, just the cassette (its gestures are below).
   const immersive = () => app.classList.contains("immersive");
   const fullTape = () => immersive() || holding();
+  const NOT_TAPE = ".controls, .upnext, .nav-toggle, .menu";   // what a tap or swipe there is for, not the tape's
   let swiped = false;   // a swipe on the tape isn't also a tap
   cassette.addEventListener("click", (e) => {
     if (swiped) { swiped = false; return; }
@@ -2605,7 +2598,7 @@
   let touch = null;
   main.addEventListener("touchstart", (e) => {
     swiped = false;   // a new gesture: whatever the last swipe was, it's over
-    if (e.touches.length !== 1 || e.target.closest(".controls, .upnext, .nav-toggle, .menu")) { touch = null; return; }
+    if (e.touches.length !== 1 || e.target.closest(NOT_TAPE)) { touch = null; return; }
     const p = e.touches[0];
     touch = { x: p.clientX, y: p.clientY, t: performance.now(), axis: null, onTape: !!e.target.closest("#cassette") };
   }, { passive: true });
@@ -2668,7 +2661,7 @@
   };
   let hold = null, winding = false;
   main.addEventListener("pointerdown", (e) => {
-    if (!fullTape() || e.target.closest(".controls, .nav-toggle, .upnext")) return;
+    if (!fullTape() || e.target.closest(NOT_TAPE)) return;
     const zone = zoneAt(e);
     if (!zone) return;
     hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {   // held: wind the tape
@@ -2685,7 +2678,7 @@
   main.addEventListener("pointercancel", () => { endHold(); winding = false; });
   main.addEventListener("contextmenu", (e) => { if (fullTape()) e.preventDefault(); });   // a long press winds, no menu
   main.addEventListener("click", (e) => {
-    if (!fullTape() || e.target.closest(".controls, .nav-toggle, .upnext")) return;
+    if (!fullTape() || e.target.closest(NOT_TAPE)) return;
     if (winding) { winding = false; return; }
     if (swiped) { swiped = false; return; }
     togglePlay();
@@ -2975,8 +2968,7 @@
       toast(`Restored “${tape.name}”`);
     } });
   }
-  $("navToggle").addEventListener("click", () =>
-    isMobile() ? closeDeck() : app.classList.toggle("nav-collapsed"));
+  $("navToggle").addEventListener("click", () => app.classList.toggle("nav-collapsed"));
   // Desktop: a click outside the library collapses it, except on the deck's
   // controls (play, skip, scrubber…), menus and dialogs, so playing a song
   // doesn't also hide the list.
@@ -3035,9 +3027,7 @@
   // Scrub: press, drag and release (mouse or finger). While dragging the fill,
   // thumb and time follow the pointer; the seek happens on release.
   let scrubbing = false;
-  const scrubFrac = (e) => {
-    return Math.min(1, Math.max(0, along(scrub.getBoundingClientRect(), e)));
-  };
+  const scrubFrac = (e) => Math.min(1, Math.max(0, along(scrub.getBoundingClientRect(), e)));
   function paintScrub(frac) {
     scrubFill.style.width = frac * 100 + "%";
     $("scrubThumb").style.left = frac * 100 + "%";
@@ -3144,7 +3134,7 @@
   $("back15Btn").innerHTML = ICONS.back15;
   $("fwd30Btn").innerHTML = ICONS.fwd30;
   renderSpeed();
-  updateNavToggle();
+  $("navToggle").innerHTML = ICONS.library;
   $("prevBtn").innerHTML = ICONS.prev;
   paintPlay();
   $("nextBtn").innerHTML = ICONS.next;

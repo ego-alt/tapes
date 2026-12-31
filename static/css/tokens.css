@@ -35,6 +35,7 @@
     --ease-spring: linear(0, 0.036, 0.121, 0.233, 0.353, 0.47, 0.578, 0.673, 0.754, 0.821, 0.874, 0.915, 0.947, 0.97, 0.986, 0.997, 1.004, 1.009, 1.011, 1.011, 1.011, 1.01, 1.009, 1.007, 1.006, 1.005, 1.004, 1.003, 1.002, 1.001, 1.001, 1.001, 1);   /* opening: clicks into place with a slight settle */
     --dur-open: 320ms;                              /* a drawer opening (the spring's settle included) */
     --dur-shut: 200ms;                              /* how long a drawer takes to close */
+    --dur-lift: 560ms;                              /* a phone picking the tape up, turning it on its side */
 
     /* Near-black, never pure black: the wells and drawers step down from it to black. */
     --color-bg-base: #0f0f0f;

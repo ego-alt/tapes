@@ -225,17 +225,15 @@
 /* Touch: row actions can't rely on hover. */
 @media (hover: none) { .q-btn { opacity: 1; } }
 
-/* Phones: size the cassette by width so it never spills past the viewport
- * (height-driven sizing overflows horizontally on narrow screens). */
 @media (max-width: 640px) {
     /* Held, the tape is as large as the screen allows, with only the time
        along its foot (an episode keeps its keys, for the speed). */
     .deck { max-width: none; gap: var(--space-2); }
-    .cassette { max-width: none; height: min(calc(100vw - 64px), calc((100dvh - 48px) * 206 / 330)); }
-    .deck.is-episode .cassette { height: min(calc(100vw - 120px), calc((100dvh - 48px) * 206 / 330)); }
+    .deck { --foot: 64px; }   /* room for the time along its foot */
+    .deck.is-episode { --foot: 120px; }   /* and an episode's keys */
+    .cassette { max-width: none; height: min(calc(100vw - var(--foot)), calc((100dvh - 48px) * 206 / 330)); }
     .controls { width: auto; align-self: stretch; gap: var(--space-1); }
     .deck:not(.is-episode) .transport { display: none; }
-    .transport > button { width: 52px; height: 40px; }
     /* Up Next comes up out of the foot with a swipe up, and only then shows. */
     .upnext:not(.expanded) { opacity: 0; pointer-events: none; }
     .queue-list { max-height: calc(100vw - 120px); }

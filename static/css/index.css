@@ -658,6 +658,9 @@ body {
 .form-card .confirm-slot { margin: 0; padding-inline: 0 var(--space-1); }   /* inside a form: a slot within the form's well */
 .toast-action { background: none; border: 0; color: var(--color-accent); font: inherit; font-weight: 600; cursor: pointer; padding: var(--space-1) var(--space-2); min-height: 32px; }
 
+/* Dragging the held tape moves only it: nothing under it restyles. */
+@property --drag { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
 /* Phone overrides come last so they win over the base rules above. */
 /* ---- Phones: library first, deck as a full-screen "now playing" ----
  * The library fills the screen with a mini-player pinned to the bottom; tapping
@@ -678,7 +681,7 @@ body {
     }
     .app.nav-collapsed .sidebar > * { transform: none; }   /* the phone's library never slides aside */
     /* The held tape: the deck is the screen turned a quarter, so its top runs
-       down the right edge. The shadow blacks out the rest of the screen. */
+       down the right edge. */
     .main {
         position: fixed;
         left: 50%;
@@ -688,19 +691,26 @@ body {
         height: 100vw;
         padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top);
         background: var(--color-depth-3);
-        box-shadow: 0 0 0 100vmax var(--color-depth-3);
         transform: translate(-50%, -50%) translateY(40dvh) rotate(0deg) scale(0.2) translateY(0);
         opacity: 0;
         visibility: hidden;
-        transition: transform 0.3s var(--ease-shut), opacity 0.3s var(--ease-shut), visibility 0s 0.3s;
+        transition: transform var(--dur-shut) var(--ease-shut), opacity var(--dur-shut) var(--ease-shut), visibility 0s var(--dur-shut);
     }
     .app.deck-open .main {
         transform: translate(-50%, -50%) translateY(0) rotate(90deg) scale(1) translateY(var(--drag, 0px));
         opacity: 1;
         visibility: visible;
-        transition: transform 0.56s var(--ease-spring), opacity 0.22s ease;
+        transition: transform var(--dur-lift) var(--ease-spring), opacity var(--dur-shut) ease;
     }
     .main.dragging { transition: none; }   /* swiping the tape down: it follows the finger */
+    /* The rest of the screen goes dark behind it, and stays still while it turns. */
+    .app::after {
+        content: ""; position: fixed; inset: 0; z-index: 34; pointer-events: none;
+        background: var(--color-depth-3);
+        opacity: 0;
+        transition: opacity var(--dur-shut) var(--ease-shut);
+    }
+    .app.deck-open::after { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { .main { transition: none; } }
     .nav-toggle { display: none; }
 
