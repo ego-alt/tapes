@@ -46,11 +46,7 @@ pub fn detect_source(url: &str) -> &'static str {
 }
 
 pub async fn parse_feed(url: &str, source_type: &str) -> Result<(Option<ShowMeta>, Vec<EpisodeMeta>), FeedError> {
-    if source_type == "youtube" {
-        parse_youtube(url).await
-    } else {
-        parse_rss(url).await.map(|(s, e)| (Some(s), e))
-    }
+    if source_type == "youtube" { parse_youtube(url).await } else { parse_rss(url).await.map(|(s, e)| (Some(s), e)) }
 }
 
 #[derive(Default)]
@@ -69,9 +65,7 @@ impl Node {
         self.kids.iter().filter(move |k| k.name == name)
     }
     fn text_of(&self, name: &str) -> Option<String> {
-        self.kid(name)
-            .map(|k| k.text.trim().to_string())
-            .filter(|s| !s.is_empty())
+        self.kid(name).map(|k| k.text.trim().to_string()).filter(|s| !s.is_empty())
     }
     fn attr(&self, name: &str) -> Option<&str> {
         self.attrs.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
@@ -158,9 +152,7 @@ pub fn parse_duration(s: &str) -> Option<f64> {
         return None;
     }
     if s.contains(':') {
-        return s
-            .split(':')
-            .try_fold(0.0, |acc, p| p.trim().parse::<f64>().ok().map(|n| acc * 60.0 + n));
+        return s.split(':').try_fold(0.0, |acc, p| p.trim().parse::<f64>().ok().map(|n| acc * 60.0 + n));
     }
     s.parse().ok()
 }
@@ -172,14 +164,7 @@ pub fn parse_date(s: &str) -> Option<DateTime<Utc>> {
         .or_else(|_| DateTime::parse_from_rfc3339(s))
         .map(|t| t.with_timezone(&Utc))
         .ok()
-        .or_else(|| {
-            Some(
-                NaiveDate::parse_from_str(s.get(..10)?, "%Y-%m-%d")
-                    .ok()?
-                    .and_hms_opt(0, 0, 0)?
-                    .and_utc(),
-            )
-        })
+        .or_else(|| Some(NaiveDate::parse_from_str(s.get(..10)?, "%Y-%m-%d").ok()?.and_hms_opt(0, 0, 0)?.and_utc()))
 }
 
 /// The show and its episodes from an RSS or Atom document.
@@ -233,10 +218,7 @@ pub fn read_rss(raw: &[u8], url: &str) -> Option<(ShowMeta, Vec<EpisodeMeta>)> {
                 .map(|(href, _)| href.to_string())
                 .filter(|h| !h.is_empty())?;
             Some(EpisodeMeta {
-                guid: e
-                    .text_of("guid")
-                    .or_else(|| e.text_of("id"))
-                    .unwrap_or_else(|| enclosure.clone()),
+                guid: e.text_of("guid").or_else(|| e.text_of("id")).unwrap_or_else(|| enclosure.clone()),
                 title: e.text_of("title").unwrap_or_else(|| "(untitled)".into()),
                 duration_s: e.text_of("itunes:duration").and_then(|d| parse_duration(&d)),
                 description: ["description", "itunes:summary", "summary", "content"]
@@ -268,11 +250,7 @@ fn youtube_episode(entry: &Value) -> Option<EpisodeMeta> {
     let id = entry["id"].as_str().filter(|s| !s.is_empty())?;
     Some(EpisodeMeta {
         guid: id.to_string(),
-        title: entry["title"]
-            .as_str()
-            .filter(|s| !s.is_empty())
-            .unwrap_or("(untitled)")
-            .to_string(),
+        title: entry["title"].as_str().filter(|s| !s.is_empty()).unwrap_or("(untitled)").to_string(),
         source_url: format!("https://www.youtube.com/watch?v={id}"),
         source_type: "youtube",
         duration_s: entry["duration"].as_f64(),
@@ -293,13 +271,7 @@ async fn parse_youtube(url: &str) -> Result<(Option<ShowMeta>, Vec<EpisodeMeta>)
     let mut eps = Vec::new();
     for entry in data["entries"].as_array().into_iter().flatten() {
         if entry["_type"] == "playlist" {
-            eps.extend(
-                entry["entries"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(youtube_episode),
-            );
+            eps.extend(entry["entries"].as_array().into_iter().flatten().filter_map(youtube_episode));
         } else {
             eps.extend(youtube_episode(entry));
         }

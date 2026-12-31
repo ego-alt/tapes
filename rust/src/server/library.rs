@@ -27,11 +27,7 @@ pub async fn shelf(s: Session) -> Result<Response, Abort> {
 }
 
 pub async fn list_tracks(s: Session, Path(key): Path<String>, Query(args): Args) -> Result<Response, Abort> {
-    let sort = args
-        .get("sort")
-        .map(String::as_str)
-        .filter(|s| SORTS.contains(s))
-        .unwrap_or("default");
+    let sort = args.get("sort").map(String::as_str).filter(|s| SORTS.contains(s)).unwrap_or("default");
     let limit = int_arg(&args, "limit").filter(|n| *n != 0).map(|n| n.max(1));
     let found = match key.as_str() {
         "all" => sorted(&s.db, "1", sort, s.user.id, limit)?,
@@ -62,41 +58,26 @@ pub async fn artists(s: Session) -> Result<Response, Abort> {
 
 pub async fn album_tracks(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let album = args.get("album").cloned().unwrap_or_default();
-    let found = tracks(
-        &s.db,
-        &format!("WHERE {LIVE} AND t.album = ?1 ORDER BY t.track_no, t.title"),
-        &[&album],
-    )?;
+    let found = tracks(&s.db, &format!("WHERE {LIVE} AND t.album = ?1 ORDER BY t.track_no, t.title"), &[&album])?;
     Ok(ok_json(&found))
 }
 
 pub async fn artist_tracks(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let artist = args.get("artist").cloned().unwrap_or_default();
-    let found = tracks(
-        &s.db,
-        &format!("WHERE {LIVE} AND t.artist = ?1 ORDER BY t.album, t.track_no, t.title"),
-        &[&artist],
-    )?;
+    let found =
+        tracks(&s.db, &format!("WHERE {LIVE} AND t.artist = ?1 ORDER BY t.album, t.track_no, t.title"), &[&artist])?;
     Ok(ok_json(&found))
 }
 
 /// The name a rename will use: snapped onto an existing spelling, the old one aside.
 pub fn resolve_artist(conn: &rusqlite::Connection, old: &str, new: &str) -> rusqlite::Result<String> {
-    let others: Vec<String> = library::distinct_artists(conn)?
-        .into_iter()
-        .filter(|a| a != old)
-        .collect();
+    let others: Vec<String> = library::distinct_artists(conn)?.into_iter().filter(|a| a != old).collect();
     Ok(text::reconcile_artist(new, &others))
 }
 
 fn count_artist(conn: &rusqlite::Connection, name: &str) -> rusqlite::Result<i64> {
-    Ok(one(
-        conn,
-        &format!("SELECT count(*) FROM tracks t WHERE {LIVE} AND t.artist = ?1"),
-        [name],
-        |r| r.get(0),
-    )?
-    .unwrap_or(0))
+    Ok(one(conn, &format!("SELECT count(*) FROM tracks t WHERE {LIVE} AND t.artist = ?1"), [name], |r| r.get(0))?
+        .unwrap_or(0))
 }
 
 /// What a rename would do, so the page can ask before merging two artists.
@@ -108,9 +89,7 @@ pub async fn rename_preview(s: Session, Query(args): Args) -> Result<Response, A
     }
     let name = resolve_artist(&s.db, old, new)?;
     let merges = if name != old { count_artist(&s.db, &name)? } else { 0 };
-    Ok(ok_json(
-        &json!({"name": name, "tracks": count_artist(&s.db, old)?, "merges_into": merges}),
-    ))
+    Ok(ok_json(&json!({"name": name, "tracks": count_artist(&s.db, old)?, "merges_into": merges})))
 }
 
 const MAX_SEARCH_RESULTS: i64 = 100;
@@ -119,21 +98,14 @@ const MAX_SEARCH_RESULTS: i64 = 100;
 /// `q` may be empty. For programmatic clients (the MCP server).
 pub async fn search_tracks(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let q = args.get("q").map(|s| s.trim()).unwrap_or_default();
-    let sort = args
-        .get("sort")
-        .map(String::as_str)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("default");
+    let sort = args.get("sort").map(String::as_str).filter(|s| !s.is_empty()).unwrap_or("default");
     if !SORTS.contains(&sort) {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Sort by added, played or most."));
     }
     if q.is_empty() && sort == "default" {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Say what to search for."));
     }
-    let limit = int_arg(&args, "limit")
-        .filter(|n| *n != 0)
-        .unwrap_or(25)
-        .clamp(1, MAX_SEARCH_RESULTS);
+    let limit = int_arg(&args, "limit").filter(|n| *n != 0).unwrap_or(25).clamp(1, MAX_SEARCH_RESULTS);
     if sort == "default" {
         let ids = search::song_ids(&s.db, q)?;
         return Ok(ok_json(&by_ids(&s.db, &ids[..ids.len().min(limit as usize)])?));
@@ -150,10 +122,7 @@ pub async fn search_tracks(s: Session, Query(args): Args) -> Result<Response, Ab
 pub async fn search_library(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let kind = args.get("kind").map(String::as_str).filter(|k| !k.is_empty());
     if kind.is_some_and(|k| !search::KINDS.contains(&k)) {
-        return Err(Abort::says(
-            StatusCode::BAD_REQUEST,
-            "Search songs, albums, artists, shows or episodes.",
-        ));
+        return Err(Abort::says(StatusCode::BAD_REQUEST, "Search songs, albums, artists, shows or episodes."));
     }
     let offset = int_arg(&args, "offset").unwrap_or(0).max(0) as usize;
     let q = args.get("q").cloned().unwrap_or_default();
@@ -162,10 +131,7 @@ pub async fn search_library(s: Session, Query(args): Args) -> Result<Response, A
 
 /// `from` and `to` (ISO dates, both inclusive, days in `tz`, else UTC) as stored moments.
 fn date_range(args: &HashMap<String, String>) -> Result<(String, String), Abort> {
-    let day = |name: &str| {
-        args.get(name)
-            .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
-    };
+    let day = |name: &str| args.get(name).and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
     let (Some(start), Some(end)) = (day("from"), day("to")) else {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Give from and to as YYYY-MM-DD."));
     };
@@ -173,18 +139,12 @@ fn date_range(args: &HashMap<String, String>) -> Result<(String, String), Abort>
         return Err(Abort::says(StatusCode::BAD_REQUEST, "The end is before the start."));
     }
     let zone: chrono_tz::Tz = match args.get("tz").filter(|z| !z.is_empty()) {
-        Some(z) => z
-            .parse()
-            .map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "Unknown time zone."))?,
+        Some(z) => z.parse().map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "Unknown time zone."))?,
         None => chrono_tz::UTC,
     };
     let at = |d: NaiveDate| -> Result<String, Abort> {
-        let local = zone
-            .from_local_datetime(&d.and_hms_opt(0, 0, 0).expect("midnight"))
-            .earliest();
-        Ok(db_stamp(
-            local.ok_or(Abort::new(StatusCode::BAD_REQUEST))?.with_timezone(&Utc),
-        ))
+        let local = zone.from_local_datetime(&d.and_hms_opt(0, 0, 0).expect("midnight")).earliest();
+        Ok(db_stamp(local.ok_or(Abort::new(StatusCode::BAD_REQUEST))?.with_timezone(&Utc)))
     };
     Ok((at(start)?, at(end + chrono::Duration::days(1))?))
 }
@@ -203,10 +163,7 @@ pub async fn plays_summary(s: Session, Query(args): Args) -> Result<Response, Ab
     )?;
     let ids: Vec<i64> = rows.iter().map(|r| r.0).collect();
     let songs = by_ids(&s.db, &ids)?;
-    let by_id: HashMap<i64, Value> = songs
-        .into_iter()
-        .map(|t| (t["id"].as_i64().unwrap_or_default(), t))
-        .collect();
+    let by_id: HashMap<i64, Value> = songs.into_iter().map(|t| (t["id"].as_i64().unwrap_or_default(), t)).collect();
     let mut rows: Vec<(i64, i64, f64)> = rows
         .into_iter()
         .filter(|r| by_id.contains_key(&r.0))

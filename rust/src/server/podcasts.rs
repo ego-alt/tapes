@@ -64,10 +64,7 @@ fn delete_file(s: &Session, ep: &Episode) {
 pub async fn add(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let url = text_field(&json_body(&headers, &body)?, "url").unwrap_or_default();
     if !url.starts_with("http://") && !url.starts_with("https://") {
-        return Err(Abort::says(
-            StatusCode::BAD_REQUEST,
-            "Paste a full link starting with https://",
-        ));
+        return Err(Abort::says(StatusCode::BAD_REQUEST, "Paste a full link starting with https://"));
     }
     let kind = feeds::detect_source(&url);
     let (meta, mut eps) = match feeds::parse_feed(&url, kind).await {
@@ -81,10 +78,7 @@ pub async fn add(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response
     let uid = s.user.id;
     let Some(meta) = meta else {
         if eps.is_empty() {
-            return Err(Abort::says(
-                StatusCode::BAD_REQUEST,
-                "There's nothing to add from that link.",
-            ));
+            return Err(Abort::says(StatusCode::BAD_REQUEST, "There's nothing to add from that link."));
         }
         for m in &mut eps {
             m.source_url = youtube::canonical_watch_url(&m.source_url);
@@ -124,10 +118,7 @@ pub async fn add(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response
         s.db.execute("UPDATE shows SET has_image = 1 WHERE id = ?1", [sid])?;
     }
     let added = podcasts::upsert_episodes(&s.db, uid, Some(sid), &eps)?;
-    s.db.execute(
-        "UPDATE shows SET last_refreshed_at = ?1 WHERE id = ?2",
-        params![db_stamp(now()), sid],
-    )?;
+    s.db.execute("UPDATE shows SET last_refreshed_at = ?1 WHERE id = ?2", params![db_stamp(now()), sid])?;
     let mut out = show(&s.db, uid, sid)?;
     out["added"] = json!(added);
     out["created"] = json!(existing.is_none());
@@ -174,9 +165,7 @@ pub async fn shows(s: Session) -> Result<Response, Abort> {
 
 pub async fn show_episodes(Id(sid): Id, s: Session) -> Result<Response, Abort> {
     let found = show(&s.db, s.user.id, sid)?;
-    Ok(ok_json(
-        &json!({"show": found, "episodes": podcasts::listed(&s.db, s.user.id, Some(sid))?}),
-    ))
+    Ok(ok_json(&json!({"show": found, "episodes": podcasts::listed(&s.db, s.user.id, Some(sid))?})))
 }
 
 pub async fn loose_episodes(s: Session) -> Result<Response, Abort> {
@@ -187,10 +176,7 @@ pub async fn refresh(Id(sid): Id, s: Session) -> Result<Response, Abort> {
     show(&s.db, s.user.id, sid)?;
     match podcasts::refresh_show(&s.app.pool, sid).await {
         Ok(added) => Ok(ok_json(&json!({"added": added}))),
-        Err(_) => Err(Abort::says(
-            StatusCode::BAD_REQUEST,
-            "Couldn't check for new episodes. Try again later.",
-        )),
+        Err(_) => Err(Abort::says(StatusCode::BAD_REQUEST, "Couldn't check for new episodes. Try again later.")),
     }
 }
 
@@ -210,10 +196,7 @@ pub async fn delete_show(Id(sid): Id, s: Session) -> Result<Response, Abort> {
         "DELETE FROM download_jobs WHERE episode_id IN (SELECT id FROM episodes WHERE user_id = ?1 AND show_id = ?2)",
         [s.user.id, sid],
     )?;
-    s.db.execute(
-        "DELETE FROM episodes WHERE user_id = ?1 AND show_id = ?2",
-        [s.user.id, sid],
-    )?;
+    s.db.execute("DELETE FROM episodes WHERE user_id = ?1 AND show_id = ?2", [s.user.id, sid])?;
     let _ = std::fs::remove_dir_all(s.app.config.podcast_dir.join(sid.to_string()));
     let _ = std::fs::remove_file(s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")));
     s.db.execute("DELETE FROM shows WHERE id = ?1", [sid])?;
@@ -227,10 +210,7 @@ fn episode_json(s: &Session, eid: i64) -> Result<Value, Abort> {
 /// Ready to play, or the download fetching it (one already under way, else a new one).
 pub async fn play(Id(eid): Id, s: Session) -> Result<Response, Abort> {
     let ep = episode(&s.db, s.user.id, eid)?;
-    let on_disk = ep
-        .file_path
-        .as_ref()
-        .is_some_and(|rel| s.app.config.music_dir.join(rel).exists());
+    let on_disk = ep.file_path.as_ref().is_some_and(|rel| s.app.config.music_dir.join(rel).exists());
     if ep.status == "ready" && on_disk {
         return Ok(ok_json(&json!({"ready": true, "episode": episode_json(&s, eid)?})));
     }
@@ -257,9 +237,7 @@ pub async fn play(Id(eid): Id, s: Session) -> Result<Response, Abort> {
             id
         }
     };
-    Ok(ok_json(
-        &json!({"ready": false, "job_id": job_id, "episode": episode_json(&s, eid)?}),
-    ))
+    Ok(ok_json(&json!({"ready": false, "job_id": job_id, "episode": episode_json(&s, eid)?})))
 }
 
 /// Where you are in an episode, and whether it's played. POST too, for the closing beacon.
@@ -267,21 +245,11 @@ pub async fn progress(Id(eid): Id, s: Session, body: Bytes) -> Result<Response, 
     episode(&s.db, s.user.id, eid)?;
     let data = loose_json(&body);
     if let Some(position) = data.get("position") {
-        let position = if truthy(position) {
-            value(position)
-        } else {
-            rusqlite::types::Value::Integer(0)
-        };
-        s.db.execute(
-            "UPDATE episodes SET position_s = ?1 WHERE id = ?2",
-            params![position, eid],
-        )?;
+        let position = if truthy(position) { value(position) } else { rusqlite::types::Value::Integer(0) };
+        s.db.execute("UPDATE episodes SET position_s = ?1 WHERE id = ?2", params![position, eid])?;
     }
     if let Some(played) = data.get("played") {
-        s.db.execute(
-            "UPDATE episodes SET played = ?1 WHERE id = ?2",
-            params![truthy(played), eid],
-        )?;
+        s.db.execute("UPDATE episodes SET played = ?1 WHERE id = ?2", params![truthy(played), eid])?;
     }
     Ok(no_content())
 }
@@ -298,25 +266,18 @@ pub async fn set_played(Id(eid): Id, s: Session, headers: HeaderMap, body: Bytes
 pub async fn assign(Id(eid): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let ep = episode(&s.db, s.user.id, eid)?;
     let data = json_body(&headers, &body)?;
-    let channel_url = ep
-        .channel_id
-        .as_ref()
-        .map(|c| format!("https://www.youtube.com/channel/{c}"));
+    let channel_url = ep.channel_id.as_ref().map(|c| format!("https://www.youtube.com/channel/{c}"));
     let sid = match data.get("show_id").filter(|v| !v.is_null()) {
-        Some(sid) => one(
-            &s.db,
-            "SELECT id FROM shows WHERE id = ?1 AND user_id = ?2",
-            params![value(sid), s.user.id],
-            |r| r.get(0),
-        )?
-        .or_404()?,
+        Some(sid) => {
+            one(&s.db, "SELECT id FROM shows WHERE id = ?1 AND user_id = ?2", params![value(sid), s.user.id], |r| {
+                r.get(0)
+            })?
+            .or_404()?
+        }
         None => {
             let name = text_field(&data, "new_show_name").unwrap_or_default();
             if name.is_empty() {
-                return Err(Abort::says(
-                    StatusCode::BAD_REQUEST,
-                    "Choose a show, or name a new one.",
-                ));
+                return Err(Abort::says(StatusCode::BAD_REQUEST, "Choose a show, or name a new one."));
             }
             s.db.execute(
                 "INSERT INTO shows (user_id, title, source_type, source_url, has_image) VALUES (?1, ?2, 'youtube', ?3, 0)",
@@ -340,10 +301,7 @@ pub async fn assign(Id(eid): Id, s: Session, headers: HeaderMap, body: Bytes) ->
 pub async fn remove_download(Id(eid): Id, s: Session) -> Result<Response, Abort> {
     let ep = episode(&s.db, s.user.id, eid)?;
     delete_file(&s, &ep);
-    s.db.execute(
-        "UPDATE episodes SET file_path = NULL, status = 'new' WHERE id = ?1",
-        [eid],
-    )?;
+    s.db.execute("UPDATE episodes SET file_path = NULL, status = 'new' WHERE id = ?1", [eid])?;
     Ok(ok_json(&json!({"status": "new"})))
 }
 
@@ -375,11 +333,7 @@ pub async fn delete_episode(Id(eid): Id, s: Session) -> Result<Response, Abort> 
 }
 
 fn audio_type(rel: &str) -> &'static str {
-    match std::path::Path::new(rel)
-        .extension()
-        .map(|e| e.to_string_lossy().to_lowercase())
-        .as_deref()
-    {
+    match std::path::Path::new(rel).extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
         Some("m4a" | "aac") => "audio/mp4",
         Some("ogg" | "opus") => "audio/ogg",
         Some("wav") => "audio/wav",
@@ -393,10 +347,7 @@ pub async fn stream(Id(eid): Id, s: Session, headers: HeaderMap) -> Result<Respo
 }
 
 fn show_cover_file(s: &Session, sid: i64, headers: &HeaderMap) -> Result<Response, Abort> {
-    cached_jpeg(
-        &s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")),
-        headers,
-    )
+    cached_jpeg(&s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")), headers)
 }
 
 pub async fn show_cover(Id(sid): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {

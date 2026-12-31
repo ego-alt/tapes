@@ -76,20 +76,12 @@ fn song(d: &Value) -> Option<Song> {
 }
 
 fn when(text: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(text)
-        .map(|t| t.with_timezone(&Utc))
-        .ok()
-        .or_else(|| {
-            [
-                "%Y-%m-%d %H:%M",
-                "%Y-%m-%d %H:%M:%S",
-                "%Y-%m-%dT%H:%M:%S",
-                "%Y-%m-%dT%H:%M",
-            ]
+    DateTime::parse_from_rfc3339(text).map(|t| t.with_timezone(&Utc)).ok().or_else(|| {
+        ["%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%dT%H:%M"]
             .iter()
             .find_map(|f| NaiveDateTime::parse_from_str(text, f).ok())
             .map(|n| n.and_utc())
-        })
+    })
 }
 
 fn played(d: &Value) -> Option<Played> {
@@ -104,9 +96,7 @@ fn played(d: &Value) -> Option<Played> {
 fn documents(upload: &[u8]) -> Result<Vec<Value>, String> {
     let unreadable = || "That file couldn't be read as a Spotify export.".to_string();
     let Ok(mut zip) = zip::ZipArchive::new(Cursor::new(upload)) else {
-        return serde_json::from_slice(upload)
-            .map(|d| vec![d])
-            .map_err(|_| unreadable());
+        return serde_json::from_slice(upload).map(|d| vec![d]).map_err(|_| unreadable());
     };
     let mut docs = Vec::new();
     for i in 0..zip.len() {
@@ -174,16 +164,9 @@ impl Library {
             |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
         )?;
         for (id, artist, title) in all {
-            by_artist
-                .entry(artist_key(&artist))
-                .or_default()
-                .entry(title_key(&title))
-                .or_insert(id);
+            by_artist.entry(artist_key(&artist)).or_default().entry(title_key(&title)).or_insert(id);
         }
-        Ok(Library {
-            by_artist,
-            found: HashMap::new(),
-        })
+        Ok(Library { by_artist, found: HashMap::new() })
     }
 
     fn find(&mut self, artist: &str, title: &str) -> Option<i64> {
@@ -196,16 +179,9 @@ impl Library {
         let base = title_key(title);
         let query: Vec<String> = base.split_whitespace().map(String::from).collect();
         let best =
-            songs
-                .iter()
-                .map(|(t, id)| (search::score(&query, &[t]), *id))
-                .fold((0.0, None::<i64>), |best, (s, id)| {
-                    if (s, Some(id)) > (best.0, best.1) {
-                        (s, Some(id))
-                    } else {
-                        best
-                    }
-                });
+            songs.iter().map(|(t, id)| (search::score(&query, &[t]), *id)).fold((0.0, None::<i64>), |best, (s, id)| {
+                if (s, Some(id)) > (best.0, best.1) { (s, Some(id)) } else { best }
+            });
         let hit = songs.get(&base).copied().or(if best.0 >= NEAR { best.1 } else { None });
         self.found.insert(key, hit);
         hit
@@ -214,19 +190,13 @@ impl Library {
 
 /// The list's tape, made when it has none: its name, with "(Spotify)" when you have a tape by that name.
 fn list_tape(conn: &Connection, list_id: i64) -> rusqlite::Result<i64> {
-    let (uid, name, pid): (i64, String, Option<i64>) = conn.query_row(
-        "SELECT user_id, name, playlist_id FROM spotify_lists WHERE id = ?1",
-        [list_id],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-    )?;
+    let (uid, name, pid): (i64, String, Option<i64>) =
+        conn.query_row("SELECT user_id, name, playlist_id FROM spotify_lists WHERE id = ?1", [list_id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?;
     if let Some(pid) = pid
-        && one(
-            conn,
-            "SELECT id FROM playlists WHERE id = ?1 AND deleted_at IS NULL",
-            [pid],
-            |r| r.get::<_, i64>(0),
-        )?
-        .is_some()
+        && one(conn, "SELECT id FROM playlists WHERE id = ?1 AND deleted_at IS NULL", [pid], |r| r.get::<_, i64>(0))?
+            .is_some()
     {
         return Ok(pid);
     }
@@ -243,10 +213,7 @@ fn list_tape(conn: &Connection, list_id: i64) -> rusqlite::Result<i64> {
         params![uid, tape_name],
         |r| r.get(0),
     )?;
-    conn.execute(
-        "UPDATE spotify_lists SET playlist_id = ?1 WHERE id = ?2",
-        params![pid, list_id],
-    )?;
+    conn.execute("UPDATE spotify_lists SET playlist_id = ?1 WHERE id = ?2", params![pid, list_id])?;
     Ok(pid)
 }
 
@@ -259,10 +226,7 @@ fn fill(conn: &Connection, list_id: i64, ids: &[i64]) -> rusqlite::Result<()> {
     let tape = list_tape(conn, list_id)?;
     let matched: HashMap<i64, i64> = rows(
         conn,
-        &format!(
-            "SELECT id, track_id FROM spotify_songs WHERE id IN ({}) AND track_id IS NOT NULL",
-            id_list(ids)
-        ),
+        &format!("SELECT id, track_id FROM spotify_songs WHERE id IN ({}) AND track_id IS NOT NULL", id_list(ids)),
         [],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )?
@@ -270,11 +234,7 @@ fn fill(conn: &Connection, list_id: i64, ids: &[i64]) -> rusqlite::Result<()> {
     .collect();
     conn.execute("DELETE FROM playlist_tracks WHERE playlist_id = ?1", [tape])?;
     let mut seen = HashSet::new();
-    let order: Vec<i64> = ids
-        .iter()
-        .filter_map(|i| matched.get(i).copied())
-        .filter(|t| seen.insert(*t))
-        .collect();
+    let order: Vec<i64> = ids.iter().filter_map(|i| matched.get(i).copied()).filter(|t| seen.insert(*t)).collect();
     let mut add =
         conn.prepare_cached("INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)")?;
     for (n, track) in order.iter().enumerate() {
@@ -292,14 +252,12 @@ pub fn import_export(conn: &Connection, uid: i64, upload: &[u8]) -> Result<(), S
     let run = || -> rusqlite::Result<()> {
         let tx = conn.unchecked_transaction()?;
         let mut library = Library::read(&tx)?;
-        let mut songs: HashMap<String, (i64, Option<i64>)> = rows(
-            &tx,
-            "SELECT key, id, track_id FROM spotify_songs WHERE user_id = ?1",
-            [uid],
-            |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?))),
-        )?
-        .into_iter()
-        .collect();
+        let mut songs: HashMap<String, (i64, Option<i64>)> =
+            rows(&tx, "SELECT key, id, track_id FROM spotify_songs WHERE user_id = ?1", [uid], |r| {
+                Ok((r.get(0)?, (r.get(1)?, r.get(2)?)))
+            })?
+            .into_iter()
+            .collect();
         for (name, items) in &lists {
             let mut mine = Vec::new();
             for item in items {
@@ -316,10 +274,7 @@ pub fn import_export(conn: &Connection, uid: i64, upload: &[u8]) -> Result<(), S
                     }
                 };
                 let track = track.or_else(|| library.find(&item.artist, &item.title));
-                tx.execute(
-                    "UPDATE spotify_songs SET track_id = ?2 WHERE id = ?1",
-                    params![id, track],
-                )?;
+                tx.execute("UPDATE spotify_songs SET track_id = ?2 WHERE id = ?1", params![id, track])?;
                 songs.insert(key, (id, track));
                 mine.push(id);
             }
@@ -333,10 +288,7 @@ pub fn import_export(conn: &Connection, uid: i64, upload: &[u8]) -> Result<(), S
                 |r| r.get::<_, i64>(0),
             )? {
                 Some(id) => {
-                    tx.execute(
-                        "UPDATE spotify_lists SET songs = ?2 WHERE id = ?1",
-                        params![id, list_json],
-                    )?;
+                    tx.execute("UPDATE spotify_lists SET songs = ?2 WHERE id = ?1", params![id, list_json])?;
                     id
                 }
                 None => tx.query_row(
@@ -377,20 +329,13 @@ pub fn import_export(conn: &Connection, uid: i64, upload: &[u8]) -> Result<(), S
 
 /// A wanted song has landed: into each of its tapes, after the songs Spotify has before it.
 fn place(conn: &Connection, uid: i64, song_id: i64, track_id: i64) -> rusqlite::Result<()> {
-    let found: HashSet<i64> = rows(
-        conn,
-        "SELECT id FROM spotify_songs WHERE user_id = ?1 AND track_id IS NOT NULL",
-        [uid],
-        |r| r.get(0),
-    )?
-    .into_iter()
-    .collect();
-    let lists = rows(
-        conn,
-        "SELECT id, songs FROM spotify_lists WHERE user_id = ?1",
-        [uid],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
-    )?;
+    let found: HashSet<i64> =
+        rows(conn, "SELECT id FROM spotify_songs WHERE user_id = ?1 AND track_id IS NOT NULL", [uid], |r| r.get(0))?
+            .into_iter()
+            .collect();
+    let lists = rows(conn, "SELECT id, songs FROM spotify_lists WHERE user_id = ?1", [uid], |r| {
+        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+    })?;
     for (list_id, text) in lists {
         let ids = list_songs(&text);
         let Some(at) = ids.iter().position(|i| *i == song_id) else {
@@ -424,10 +369,7 @@ pub async fn wanted_pass(pool: &Arc<Pool>, send: &UnboundedSender<i64>) -> anyho
         )?;
         let tx = db.unchecked_transaction()?;
         for (song, uid, track) in landed {
-            tx.execute(
-                "UPDATE spotify_songs SET track_id = ?2 WHERE id = ?1",
-                params![song, track],
-            )?;
+            tx.execute("UPDATE spotify_songs SET track_id = ?2 WHERE id = ?1", params![song, track])?;
             place(&tx, uid, song, track)?;
         }
         tx.commit()?;
@@ -447,14 +389,7 @@ pub async fn wanted_pass(pool: &Arc<Pool>, send: &UnboundedSender<i64>) -> anyho
             &db,
             "SELECT id, user_id, artist, title FROM spotify_songs WHERE track_id IS NULL AND job_id IS NULL AND missing = 0 ORDER BY id",
             [],
-            |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, i64>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, String>(3)?,
-                ))
-            },
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)),
         )?;
         (ripping, wanted)
     };
@@ -465,29 +400,16 @@ pub async fn wanted_pass(pool: &Arc<Pool>, send: &UnboundedSender<i64>) -> anyho
         let Some(hits) = youtube::search(&format!("{artist} {title}"), 5).await else {
             return Ok(());
         };
-        let best = hits
-            .iter()
-            .find(|r| r["channel"].as_str().is_some_and(|c| c.ends_with(" - Topic")))
-            .or(hits.first());
+        let best =
+            hits.iter().find(|r| r["channel"].as_str().is_some_and(|c| c.ends_with(" - Topic"))).or(hits.first());
         let db = pool.get()?;
         match best.and_then(|b| b["url"].as_str()) {
             None => {
                 db.execute("UPDATE spotify_songs SET missing = 1 WHERE id = ?1", [id])?;
             }
             Some(url) => {
-                let job = jobs::add(
-                    &db,
-                    &jobs::NewJob {
-                        user_id: uid,
-                        url,
-                        kind: "music",
-                        ..Default::default()
-                    },
-                )?;
-                db.execute(
-                    "UPDATE spotify_songs SET job_id = ?2, missing = 0 WHERE id = ?1",
-                    params![id, job],
-                )?;
+                let job = jobs::add(&db, &jobs::NewJob { user_id: uid, url, kind: "music", ..Default::default() })?;
+                db.execute("UPDATE spotify_songs SET job_id = ?2, missing = 0 WHERE id = ?1", params![id, job])?;
                 *ripping.entry(uid).or_default() += 1;
                 let _ = send.send(job);
             }
@@ -525,32 +447,17 @@ pub fn summary(conn: &Connection, uid: i64) -> rusqlite::Result<Value> {
             ))
         },
     )?;
-    let found: HashSet<i64> = songs
-        .iter()
-        .filter(|s| s.3.is_some_and(|t| t != 0))
-        .map(|s| s.0)
-        .collect();
+    let found: HashSet<i64> = songs.iter().filter(|s| s.3.is_some_and(|t| t != 0)).map(|s| s.0).collect();
     let tapes: Vec<Value> = rows(
         conn,
         "SELECT name, playlist_id, songs FROM spotify_lists WHERE user_id = ?1 ORDER BY name",
         [uid],
-        |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, Option<i64>>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        },
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?, r.get::<_, String>(2)?)),
     )?
     .into_iter()
     .map(|(name, pid, text)| {
         let ids = list_songs(&text);
-        let hits = ids
-            .iter()
-            .collect::<HashSet<_>>()
-            .iter()
-            .filter(|i| found.contains(i))
-            .count();
+        let hits = ids.iter().collect::<HashSet<_>>().iter().filter(|i| found.contains(i)).count();
         json!({"name": name, "playlist_id": pid, "total": ids.len(), "found": hits})
     })
     .collect();
@@ -569,13 +476,7 @@ pub fn summary(conn: &Connection, uid: i64) -> rusqlite::Result<Value> {
         })
         .collect();
     let matched: Vec<i64> = songs.iter().filter_map(|s| s.3).filter(|t| *t != 0).collect();
-    let matched = tracks(
-        conn,
-        &format!(
-            "WHERE {LIVE} AND t.id IN ({}) ORDER BY {LIBRARY_ORDER}",
-            id_list(&matched)
-        ),
-        &[],
-    )?;
+    let matched =
+        tracks(conn, &format!("WHERE {LIVE} AND t.id IN ({}) ORDER BY {LIBRARY_ORDER}", id_list(&matched)), &[])?;
     Ok(json!({"songs": songs.len(), "tapes": tapes, "wanted": wanted, "matched": matched}))
 }

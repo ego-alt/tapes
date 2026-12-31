@@ -20,12 +20,7 @@ pub fn static_version(folder: &Path) -> Result<String> {
         .into_iter()
         .map(|p| {
             let rel = p.strip_prefix(folder).unwrap_or(&p).to_path_buf();
-            (
-                rel.components()
-                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                    .collect(),
-                p,
-            )
+            (rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect(), p)
         })
         .collect();
     parts.sort();
@@ -51,12 +46,7 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
 
 /// The type Python's `mimetypes` gives a file's name.
 pub fn guess_type(path: &Path) -> &'static str {
-    match path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_lowercase)
-        .as_deref()
-    {
+    match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
         Some("css") => "text/css",
         Some("js") => "text/javascript",
         Some("html" | "htm") => "text/html",
@@ -84,11 +74,7 @@ pub fn with_charset(mimetype: &str) -> String {
             mimetype,
             "application/javascript" | "application/ecmascript" | "application/xml" | "application/sql"
         );
-    if texty {
-        format!("{mimetype}; charset=utf-8")
-    } else {
-        mimetype.to_string()
-    }
+    if texty { format!("{mimetype}; charset=utf-8") } else { mimetype.to_string() }
 }
 
 /// A file as `send_file` sends it: its type, ranges honoured, and the cache rule given.
@@ -98,17 +84,11 @@ pub fn send_file(path: &Path, mimetype: &str, cache_control: Option<&str>, heade
     };
     let total = data.len() as u64;
     let ctype = with_charset(mimetype);
-    let range = headers
-        .get(header::RANGE)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|r| parse_range(r, total));
+    let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok()).and_then(|r| parse_range(r, total));
     let mut resp = match range {
         Some(Ok((start, end))) => (
             StatusCode::PARTIAL_CONTENT,
-            [
-                (header::CONTENT_TYPE, ctype),
-                (header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}")),
-            ],
+            [(header::CONTENT_TYPE, ctype), (header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))],
             data[start as usize..=end as usize].to_vec(),
         )
             .into_response(),
@@ -155,9 +135,7 @@ fn parse_range(spec: &str, total: u64) -> Option<Result<(u64, u64), ()>> {
 /// A path under `base` from a URL, or None if it would leave it.
 pub fn under(base: &Path, rel: &str) -> Option<PathBuf> {
     let rel = Path::new(rel);
-    rel.components()
-        .all(|c| matches!(c, Component::Normal(_)))
-        .then(|| base.join(rel))
+    rel.components().all(|c| matches!(c, Component::Normal(_))).then(|| base.join(rel))
 }
 
 #[derive(serde::Deserialize)]

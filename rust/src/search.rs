@@ -50,9 +50,7 @@ fn distance(a: &[char], b: &[char], most: usize) -> usize {
     for (i, &ca) in a.iter().enumerate().map(|(i, c)| (i + 1, c)) {
         let mut row = vec![i];
         for (j, &cb) in b.iter().enumerate().map(|(j, c)| (j + 1, c)) {
-            let v = (prev[j] + 1)
-                .min(row[j - 1] + 1)
-                .min(prev[j - 1] + usize::from(ca != cb));
+            let v = (prev[j] + 1).min(row[j - 1] + 1).min(prev[j - 1] + usize::from(ca != cb));
             row.push(v);
             if let Some(p2) = &prev2
                 && i > 1
@@ -88,11 +86,7 @@ fn matches(q: &str, w: &str) -> f64 {
         2
     };
     let head = &wc[..qc.len().min(wc.len())];
-    if most > 0 && (distance(&qc, &wc, most) <= most || distance(&qc, head, most) <= most) {
-        0.5
-    } else {
-        0.0
-    }
+    if most > 0 && (distance(&qc, &wc, most) <= most || distance(&qc, head, most) <= most) { 0.5 } else { 0.0 }
 }
 
 /// How well every query word matches these fields, weighted to the first; 0 when one doesn't.
@@ -113,11 +107,7 @@ pub fn score(query: &[String], fields: &[&str]) -> f64 {
         }
         total += best;
     }
-    if query.is_empty() {
-        0.0
-    } else {
-        total / query.len() as f64
-    }
+    if query.is_empty() { 0.0 } else { total / query.len() as f64 }
 }
 
 /// The rows whose `fields` match every word, best first, ties in the order given.
@@ -127,15 +117,7 @@ fn rank(query: &[String], rows: Vec<Value>, fields: &[&str]) -> Vec<Value> {
     }
     let mut scored: Vec<(f64, Value)> = rows
         .into_iter()
-        .map(|r| {
-            (
-                score(
-                    query,
-                    &fields.iter().map(|f| r[*f].as_str().unwrap_or("")).collect::<Vec<_>>(),
-                ),
-                r,
-            )
-        })
+        .map(|r| (score(query, &fields.iter().map(|f| r[*f].as_str().unwrap_or("")).collect::<Vec<_>>()), r))
         .filter(|(s, _)| *s != 0.0)
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -159,10 +141,7 @@ fn song_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
 
 /// Ids of the songs matching every word, best first, ties in library order.
 pub fn song_ids(conn: &Connection, q: &str) -> rusqlite::Result<Vec<i64>> {
-    Ok(rank(&words(q), song_rows(conn)?, SONG_FIELDS)
-        .iter()
-        .filter_map(|r| r["id"].as_i64())
-        .collect())
+    Ok(rank(&words(q), song_rows(conn)?, SONG_FIELDS).iter().filter_map(|r| r["id"].as_i64()).collect())
 }
 
 /// A kind's rows, and the fields a query is matched against.

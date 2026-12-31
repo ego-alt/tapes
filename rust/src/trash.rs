@@ -14,10 +14,7 @@ use crate::db::rows;
 pub const TRASH_DAYS: i64 = 30;
 
 fn trash_path(config: &Config, id: i64, file_path: &str) -> PathBuf {
-    let suffix = Path::new(file_path)
-        .extension()
-        .map(|e| format!(".{}", e.to_string_lossy()))
-        .unwrap_or_default();
+    let suffix = Path::new(file_path).extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     config.music_dir.join(".trash").join(format!("{id}{suffix}"))
 }
 
@@ -39,10 +36,7 @@ pub fn trash_track(conn: &Connection, config: &Config, id: i64, file_path: &str)
     if src.exists() {
         move_file(&src, &dst)?;
     }
-    conn.execute(
-        "UPDATE tracks SET deleted_at = ?1 WHERE id = ?2",
-        params![db_stamp(now()), id],
-    )?;
+    conn.execute("UPDATE tracks SET deleted_at = ?1 WHERE id = ?2", params![db_stamp(now()), id])?;
     Ok(())
 }
 
@@ -69,10 +63,7 @@ pub fn purge(conn: &Connection, config: &Config, days: i64) -> anyhow::Result<us
     for (id, file_path) in &old {
         let _ = std::fs::remove_file(trash_path(config, *id, file_path));
     }
-    conn.execute(
-        &format!("DELETE FROM playlist_tracks WHERE playlist_id IN ({OLD_TAPES})"),
-        [&cutoff],
-    )?;
+    conn.execute(&format!("DELETE FROM playlist_tracks WHERE playlist_id IN ({OLD_TAPES})"), [&cutoff])?;
     forget_songs(conn, OLD_SONGS, &[&cutoff])?;
     conn.execute(&format!("DELETE FROM playlists WHERE id IN ({OLD_TAPES})"), [&cutoff])?;
     Ok(old.len())
@@ -81,11 +72,7 @@ pub fn purge(conn: &Connection, config: &Config, days: i64) -> anyhow::Result<us
 /// Remove the songs `which` selects (SQL giving their ids), with their places on tapes and
 /// their plays.
 pub fn forget_songs(conn: &Connection, which: &str, params: &[&dyn rusqlite::ToSql]) -> rusqlite::Result<()> {
-    for table in [
-        "playlist_tracks WHERE track_id",
-        "plays WHERE track_id",
-        "tracks WHERE id",
-    ] {
+    for table in ["playlist_tracks WHERE track_id", "plays WHERE track_id", "tracks WHERE id"] {
         conn.execute(&format!("DELETE FROM {table} IN ({which})"), params)?;
     }
     Ok(())

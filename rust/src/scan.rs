@@ -28,11 +28,7 @@ pub struct Scan {
 
 /// A file's modified time as Python's `st_mtime` gives it, so the two agree on "unchanged".
 pub fn mtime(meta: &std::fs::Metadata) -> f64 {
-    let at = meta
-        .modified()
-        .ok()
-        .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
-        .unwrap_or_default();
+    let at = meta.modified().ok().and_then(|m| m.duration_since(UNIX_EPOCH).ok()).unwrap_or_default();
     at.as_secs() as f64 + f64::from(at.subsec_nanos()) * 1e-9
 }
 
@@ -75,10 +71,7 @@ pub fn index_file(conn: &Connection, music_dir: &Path, cover_dir: &Path, path: &
     let info = mp3::read(path);
     let hash = file_hash(path)?.0;
     let has_cover = write_cover(tags.cover.as_deref(), path, cover_dir, &hash);
-    let stem = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let id = conn
         .prepare_cached(
             "INSERT INTO tracks (file_path, file_hash, title, artist, album, track_no, year, disc_no, genre, duration_s, \
@@ -118,14 +111,12 @@ pub fn scan_library(conn: &Connection, music_dir: &Path, cover_dir: &Path, full:
     if !music_dir.is_dir() {
         bail!("MUSIC_DIR not found: {}", music_dir.display());
     }
-    let known: HashMap<String, (i64, Option<f64>, Option<i64>, bool)> = rows(
-        conn,
-        "SELECT file_path, id, mtime, size_bytes, deleted_at IS NULL FROM tracks",
-        [],
-        |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))),
-    )?
-    .into_iter()
-    .collect();
+    let known: HashMap<String, (i64, Option<f64>, Option<i64>, bool)> =
+        rows(conn, "SELECT file_path, id, mtime, size_bytes, deleted_at IS NULL FROM tracks", [], |r| {
+            Ok((r.get(0)?, (r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+        })?
+        .into_iter()
+        .collect();
     let mut files = Vec::new();
     mp3s(music_dir, &mut files);
     let tx = conn.unchecked_transaction()?;
@@ -149,17 +140,9 @@ pub fn scan_library(conn: &Connection, music_dir: &Path, cover_dir: &Path, full:
         }
     }
     if prune {
-        let gone: Vec<i64> = known
-            .iter()
-            .filter(|(rel, k)| k.3 && !seen.contains(*rel))
-            .map(|(_, k)| k.0)
-            .collect();
+        let gone: Vec<i64> = known.iter().filter(|(rel, k)| k.3 && !seen.contains(*rel)).map(|(_, k)| k.0).collect();
         if !gone.is_empty() {
-            forget_songs(
-                &tx,
-                &format!("SELECT id FROM tracks WHERE id IN ({})", id_list(&gone)),
-                &[],
-            )?;
+            forget_songs(&tx, &format!("SELECT id FROM tracks WHERE id IN ({})", id_list(&gone)), &[])?;
         }
         scan.pruned = gone.len();
     }

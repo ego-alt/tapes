@@ -13,16 +13,10 @@ use crate::{images, net};
 const MIN_SCORE: i64 = 85;
 
 static UA: LazyLock<String> = LazyLock::new(|| {
-    std::env::var("MUSICBRAINZ_UA")
-        .ok()
-        .filter(|v| !v.is_empty())
-        .unwrap_or_else(|| {
-            let contact = std::env::var("MUSICBRAINZ_CONTACT").ok().filter(|v| !v.is_empty());
-            format!(
-                "tapes/0.1 ( {} )",
-                contact.as_deref().unwrap_or("https://github.com/ego-alt/tapes")
-            )
-        })
+    std::env::var("MUSICBRAINZ_UA").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| {
+        let contact = std::env::var("MUSICBRAINZ_CONTACT").ok().filter(|v| !v.is_empty());
+        format!("tapes/0.1 ( {} )", contact.as_deref().unwrap_or("https://github.com/ego-alt/tapes"))
+    })
 });
 
 async fn get(url: &str, accept: &str) -> anyhow::Result<Vec<u8>> {
@@ -49,16 +43,9 @@ async fn throttle() {
 
 /// Releases by this artist with this title that MusicBrainz is sure of.
 pub async fn releases(artist: &str, album: &str) -> anyhow::Result<Vec<Value>> {
-    let query = format!(
-        "artist:\"{}\" AND release:\"{}\"",
-        artist.replace('"', ""),
-        album.replace('"', "")
-    );
+    let query = format!("artist:\"{}\" AND release:\"{}\"", artist.replace('"', ""), album.replace('"', ""));
     let mut url = reqwest::Url::parse("https://musicbrainz.org/ws/2/release/")?;
-    url.query_pairs_mut()
-        .append_pair("query", &query)
-        .append_pair("fmt", "json")
-        .append_pair("limit", "5");
+    url.query_pairs_mut().append_pair("query", &query).append_pair("fmt", "json").append_pair("limit", "5");
     throttle().await;
     let data: Value = serde_json::from_slice(&get(url.as_str(), "application/json").await?)?;
     Ok(data["releases"]
@@ -71,11 +58,7 @@ pub async fn releases(artist: &str, album: &str) -> anyhow::Result<Vec<Value>> {
 }
 
 fn norm(s: &str) -> String {
-    s.to_lowercase()
-        .replace('’', "'")
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .collect()
+    s.to_lowercase().replace('’', "'").chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
 /// Albums asked about, by (artist, album), and MusicBrainz's name for each.
@@ -94,12 +77,8 @@ pub async fn confirm_album(artist: &str, album: &str) -> Option<String> {
     }
     let found = releases(artist, album).await.ok()?.iter().find_map(|r| {
         let title = r["title"].as_str().unwrap_or("");
-        let credit: Vec<&str> = r["artist-credit"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|c| c["name"].as_str())
-            .collect();
+        let credit: Vec<&str> =
+            r["artist-credit"].as_array().into_iter().flatten().filter_map(|c| c["name"].as_str()).collect();
         (norm(title) == norm(album) && norm(&credit.join(" ")).contains(&norm(artist))).then(|| title.to_string())
     });
     let mut seen = SEEN.lock().ok()?;
@@ -117,11 +96,7 @@ pub async fn fetch_cover(artist: &str, album: &str) -> Option<Vec<u8>> {
     }
     for release in releases(artist, album).await.ok()? {
         let Some(mbid) = release["id"].as_str() else { continue };
-        if let Ok(raw) = get(
-            &format!("https://coverartarchive.org/release/{mbid}/front-500"),
-            "image/*",
-        )
-        .await
+        if let Ok(raw) = get(&format!("https://coverartarchive.org/release/{mbid}/front-500"), "image/*").await
             && !raw.is_empty()
         {
             return images::to_jpeg(&raw);
@@ -134,9 +109,6 @@ pub async fn fetch_cover(artist: &str, album: &str) -> Option<Vec<u8>> {
 pub async fn year(artist: &str, album: &str) -> Option<i64> {
     releases(artist, album).await.ok()?.iter().find_map(|r| {
         let head: String = r["date"].as_str().unwrap_or("").chars().take(4).collect();
-        head.chars()
-            .all(|c| c.is_ascii_digit())
-            .then(|| head.parse().ok())
-            .flatten()
+        head.chars().all(|c| c.is_ascii_digit()).then(|| head.parse().ok()).flatten()
     })
 }

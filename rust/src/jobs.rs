@@ -50,50 +50,24 @@ fn rip_error(message: &str) -> anyhow::Error {
 }
 
 const RIP_ERRORS: &[(&[&str], &str)] = &[
-    (
-        &["inside the home network"],
-        "That link leads inside the home network, so Tapes won't fetch it.",
-    ),
+    (&["inside the home network"], "That link leads inside the home network, so Tapes won't fetch it."),
     (&["private video"], "This video is private."),
     (
-        &[
-            "sign in to confirm your age",
-            "age-restricted",
-            "inappropriate for some users",
-        ],
+        &["sign in to confirm your age", "age-restricted", "inappropriate for some users"],
         "This video is age-restricted, so it can't be ripped.",
     ),
-    (
-        &["available in your country", "geo restrict", "geo-restrict"],
-        "This video isn't available in this region.",
-    ),
+    (&["available in your country", "geo restrict", "geo-restrict"], "This video isn't available in this region."),
     (&["unsupported url"], "That site or link isn't supported."),
     (
-        &[
-            "video unavailable",
-            "video is unavailable",
-            "has been removed",
-            "no longer available",
-            "does not exist",
-        ],
+        &["video unavailable", "video is unavailable", "has been removed", "no longer available", "does not exist"],
         "This video is no longer available.",
     ),
     (
-        &[
-            "confirm you're not a bot",
-            "confirm you’re not a bot",
-            "unable to download video data",
-        ],
+        &["confirm you're not a bot", "confirm you’re not a bot", "unable to download video data"],
         "YouTube refused the download. Try again later.",
     ),
-    (
-        &["http error 404", "http error 410"],
-        "That page doesn't exist. Check the link.",
-    ),
-    (
-        &["http error 401", "http error 403"],
-        "That site wouldn't let the page be read.",
-    ),
+    (&["http error 404", "http error 410"], "That page doesn't exist. Check the link."),
+    (&["http error 401", "http error 403"], "That site wouldn't let the page be read."),
     (
         &[
             "unable to download webpage",
@@ -115,10 +89,7 @@ pub fn friendly_rip_error(text: &str) -> &'static str {
     {
         return "Ripping isn't set up on this server (yt-dlp is missing).";
     }
-    RIP_ERRORS
-        .iter()
-        .find(|(needles, _)| needles.iter().any(|n| low.contains(n)))
-        .map_or(RIP_GENERIC, |(_, m)| m)
+    RIP_ERRORS.iter().find(|(needles, _)| needles.iter().any(|n| low.contains(n))).map_or(RIP_GENERIC, |(_, m)| m)
 }
 
 /// Why queued jobs wait ("paused: the music disk has N GB free"), or None when there's room.
@@ -142,10 +113,7 @@ pub struct NewJob<'a> {
 
 /// Record a queued job; it runs once its id is sent to the worker. Its id.
 pub fn add(conn: &Connection, job: &NewJob) -> rusqlite::Result<i64> {
-    let source = job
-        .source_playlist
-        .and_then(|p| serde_json::to_value(p).ok())
-        .map(|v| crate::json::dumps(&v));
+    let source = job.source_playlist.and_then(|p| serde_json::to_value(p).ok()).map(|v| crate::json::dumps(&v));
     conn.prepare_cached(
         "INSERT INTO download_jobs (user_id, url, kind, playlist_id, episode_id, source_playlist, playlist_index, status, progress, dismissed) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'queued', 0, 0) RETURNING id",
@@ -161,16 +129,9 @@ pub fn start(
     queued: UnboundedReceiver<i64>,
 ) -> Result<()> {
     let db = pool.get()?;
-    db.execute(
-        "UPDATE download_jobs SET status = 'queued', message = '' WHERE status = 'running'",
-        [],
-    )?;
-    for id in rows(
-        &db,
-        "SELECT id FROM download_jobs WHERE status = 'queued' ORDER BY id",
-        [],
-        |r| r.get::<_, i64>(0),
-    )? {
+    db.execute("UPDATE download_jobs SET status = 'queued', message = '' WHERE status = 'running'", [])?;
+    for id in rows(&db, "SELECT id FROM download_jobs WHERE status = 'queued' ORDER BY id", [], |r| r.get::<_, i64>(0))?
+    {
         let _ = send.send(id);
     }
     tokio::spawn(work(Worker { config, pool }, queued));
@@ -275,21 +236,14 @@ fn safe_part(text: &str) -> String {
 /// Where a finished rip lives: Artist/Album/NN Title.mp3, or Artist/Title.mp3 without an album.
 fn library_path(music_dir: &Path, mp3: &Path) -> PathBuf {
     let tags = Tags::read(mp3);
-    let stem = mp3
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let stem = mp3.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let album = tags.album.filter(|a| !a.is_empty());
     let mut name = safe_part(tags.title.as_deref().filter(|t| !t.is_empty()).unwrap_or(&stem));
     if let (Some(_), Some(n)) = (&album, tags.track_no.filter(|n| *n != 0)) {
         name = format!("{n:02} {name}");
     }
-    let mut folder = music_dir.join(safe_part(
-        tags.artist
-            .as_deref()
-            .filter(|a| !a.is_empty())
-            .unwrap_or("Unknown artist"),
-    ));
+    let mut folder =
+        music_dir.join(safe_part(tags.artist.as_deref().filter(|a| !a.is_empty()).unwrap_or("Unknown artist")));
     if let Some(album) = album {
         folder = folder.join(safe_part(&album));
     }
@@ -300,16 +254,9 @@ fn library_path(music_dir: &Path, mp3: &Path) -> PathBuf {
 /// an exclusive create, so two rips finishing together never land on one file.
 fn move_into_library(src: &Path, dest: &Path) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dest.parent().unwrap_or(Path::new(".")))?;
-    let stem = dest
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    let stem = dest.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     for n in 1.. {
-        let cand = if n == 1 {
-            dest.to_path_buf()
-        } else {
-            dest.with_file_name(format!("{stem} ({n}).mp3"))
-        };
+        let cand = if n == 1 { dest.to_path_buf() } else { dest.with_file_name(format!("{stem} ({n}).mp3")) };
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&cand) {
             Ok(_) => {
                 std::fs::rename(src, &cand)?;
@@ -338,32 +285,21 @@ pub struct Source {
 
 /// The high-signal fields of the .info.json yt-dlp wrote beside the mp3 (then removed).
 fn read_source(mp3: &Path, fallback_url: &str) -> Source {
-    let mut source = Source {
-        url: fallback_url.into(),
-        ..Default::default()
-    };
+    let mut source = Source { url: fallback_url.into(), ..Default::default() };
     let beside = mp3.with_extension("info.json");
     let info = if beside.exists() {
         Some(beside)
     } else {
-        let stem = mp3
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        std::fs::read_dir(mp3.parent().unwrap_or(Path::new(".")))
-            .ok()
-            .and_then(|d| {
-                d.flatten().map(|e| e.path()).find(|p| {
-                    p.to_string_lossy().ends_with(".info.json")
-                        && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&stem))
-                })
+        let stem = mp3.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        std::fs::read_dir(mp3.parent().unwrap_or(Path::new("."))).ok().and_then(|d| {
+            d.flatten().map(|e| e.path()).find(|p| {
+                p.to_string_lossy().ends_with(".info.json")
+                    && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&stem))
             })
+        })
     };
     let Some(info) = info else { return source };
-    if let Some(data) = std::fs::read(&info)
-        .ok()
-        .and_then(|raw| serde_json::from_slice::<Value>(&raw).ok())
-    {
+    if let Some(data) = std::fs::read(&info).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok()) {
         let s = |key: &str| data[key].as_str().filter(|v| !v.is_empty()).map(String::from);
         source.url = s("webpage_url").unwrap_or(source.url);
         source.channel = s("channel").or_else(|| s("uploader"));
@@ -406,9 +342,7 @@ async fn album_tags(
             None => None,
             Some(g) => {
                 let confirmed = if verify {
-                    art::confirm_album(who, &g.album)
-                        .await
-                        .filter(|c| albums::same_album(c, &g.album))
+                    art::confirm_album(who, &g.album).await.filter(|c| albums::same_album(c, &g.album))
                 } else {
                     None
                 };
@@ -420,10 +354,7 @@ async fn album_tags(
     if let Some(album) = album {
         let existing = artist_albums(&*pool.get()?, artist)?;
         let album = albums::reconcile_album(&album, &existing);
-        let in_order = source
-            .ctx
-            .as_ref()
-            .is_some_and(|ctx| albums::is_album_order(ctx, who, Some(&album)));
+        let in_order = source.ctx.as_ref().is_some_and(|ctx| albums::is_album_order(ctx, who, Some(&album)));
         if track_no.is_none() && in_order {
             track_no = source.playlist_index;
         }
@@ -454,11 +385,8 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
     let attempt: Result<()> = async {
         let tags = Tags::read(path);
         let known = { distinct_artists(&*pool.get()?)? };
-        let (mut title, mut artist) = clean_meta(
-            tags.title.as_deref().unwrap_or(""),
-            tags.artist.as_deref().unwrap_or(""),
-            &known,
-        );
+        let (mut title, mut artist) =
+            clean_meta(tags.title.as_deref().unwrap_or(""), tags.artist.as_deref().unwrap_or(""), &known);
         let current_artist = Some(artist.clone()).filter(|a| !a.is_empty()).or(tags.artist.clone());
         let ctx = source.ctx.as_ref();
         let playlist_album = if tags.album.is_some() {
@@ -504,15 +432,7 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
             artist = reconcile_artist(&artist, &known);
         }
         let who = Some(artist.clone()).filter(|a| !a.is_empty()).or(tags.artist.clone());
-        let extra = album_tags(
-            pool,
-            tags.album.clone(),
-            who.as_deref(),
-            source,
-            model.as_ref(),
-            verify_album,
-        )
-        .await?;
+        let extra = album_tags(pool, tags.album.clone(), who.as_deref(), source, model.as_ref(), verify_album).await?;
         let mut fields = vec![(Field::Title, title), (Field::Artist, artist)];
         fields.extend(extra);
         tags::update(path, &fields, false)?;
@@ -528,10 +448,8 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
 /// Real cover art in place of the video's thumbnail, when MusicBrainz knows the album.
 pub async fn fetch_art(path: &Path) -> bool {
     let tags = Tags::read(path);
-    let (Some(artist), Some(album)) = (
-        tags.artist.filter(|a| !a.is_empty()),
-        tags.album.filter(|a| !a.is_empty()),
-    ) else {
+    let (Some(artist), Some(album)) = (tags.artist.filter(|a| !a.is_empty()), tags.album.filter(|a| !a.is_empty()))
+    else {
         return false;
     };
     match art::fetch_cover(&artist, &album).await {
@@ -542,17 +460,7 @@ pub async fn fetch_art(path: &Path) -> bool {
 
 fn ytdlp_audio(proxy: &str) -> tokio::process::Command {
     let mut cmd = tokio::process::Command::new(youtube::ytdlp());
-    cmd.args([
-        "-x",
-        "--audio-format",
-        "mp3",
-        "--audio-quality",
-        "0",
-        "--no-playlist",
-        "--newline",
-        "--proxy",
-        proxy,
-    ]);
+    cmd.args(["-x", "--audio-format", "mp3", "--audio-quality", "0", "--no-playlist", "--newline", "--proxy", proxy]);
     cmd
 }
 
@@ -632,12 +540,8 @@ impl Worker {
                     mp3 = Some(path.clone());
                 }
                 if title.is_none() {
-                    let name = clean_title(
-                        &path
-                            .file_stem()
-                            .map(|s| s.to_string_lossy().into_owned())
-                            .unwrap_or_default(),
-                    );
+                    let name =
+                        clean_title(&path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
                     progress(&self.pool, job.id, last.max(0) as f64, Some(&name));
                     title = Some(name);
                 }
@@ -648,16 +552,8 @@ impl Worker {
         match status {
             None => return Err(rip_error(RIP_STALLED)),
             Some(s) if !s.success() => {
-                let detail = if errors.is_empty() {
-                    tail.into_iter().collect::<Vec<_>>()
-                } else {
-                    errors
-                };
-                let detail = if detail.is_empty() {
-                    "no output".to_string()
-                } else {
-                    detail.join(" | ")
-                };
+                let detail = if errors.is_empty() { tail.into_iter().collect::<Vec<_>>() } else { errors };
+                let detail = if detail.is_empty() { "no output".to_string() } else { detail.join(" | ") };
                 eprintln!("yt-dlp failed for {}: {detail}", job.url);
                 return Err(rip_error(friendly_rip_error(&detail)));
             }
@@ -699,11 +595,7 @@ impl Worker {
             fetch_art(&mp3).await;
         }
         let dest = move_into_library(&mp3, &library_path(&self.config.music_dir, &mp3))?;
-        let (music_dir, cover_dir, pool) = (
-            self.config.music_dir.clone(),
-            self.config.cover_dir(),
-            self.pool.clone(),
-        );
+        let (music_dir, cover_dir, pool) = (self.config.music_dir.clone(), self.config.cover_dir(), self.pool.clone());
         let indexed = dest.clone();
         let tid =
             tokio::task::spawn_blocking(move || scan::index_file(&*pool.get()?, &music_dir, &cover_dir, &indexed))
@@ -713,10 +605,7 @@ impl Worker {
             params![tid, source.url, frames.as_deref().map(fingerprint::encode), missed],
         )?;
         if self.config.audio_analysis {
-            let rel = dest
-                .strip_prefix(&self.config.music_dir)?
-                .to_string_lossy()
-                .into_owned();
+            let rel = dest.strip_prefix(&self.config.music_dir)?.to_string_lossy().into_owned();
             if let Err(e) = audio::analyze_new(&self.pool, &self.config, tid, &rel).await {
                 eprintln!("measuring {rel} failed: {e:#}");
             }
@@ -740,13 +629,7 @@ impl Worker {
             .optional()
         };
         let Some((show, title, url, kind, status, file, hidden)) = read(&db)? else {
-            return Ok(finish(
-                &db,
-                job.id,
-                "error",
-                "That episode is no longer in your library.",
-                None,
-            )?);
+            return Ok(finish(&db, job.id, "error", "That episode is no longer in your library.", None)?);
         };
         let eid = job.episode_id.unwrap_or(0);
         let drop_hidden = |db: &Connection| -> Result<()> {
@@ -777,10 +660,7 @@ impl Worker {
             let _ = std::fs::remove_file(&done);
             return drop_hidden(&db);
         }
-        let rel = done
-            .strip_prefix(&self.config.music_dir)?
-            .to_string_lossy()
-            .into_owned();
+        let rel = done.strip_prefix(&self.config.music_dir)?.to_string_lossy().into_owned();
         let length = mp3::read(&done).map(|i| i.length).filter(|l| *l > 0.0);
         db.execute(
             "UPDATE episodes SET file_path = ?2, duration_s = coalesce(?3, duration_s), status = 'ready' WHERE id = ?1",
@@ -791,11 +671,7 @@ impl Worker {
 
     /// Stream an enclosure to disk (through a .part file), the job's progress from its length.
     async fn enclosure(&self, id: i64, url: &str, target: &Path) -> Result<PathBuf> {
-        let mut resp = net::client()
-            .get(net::check(url).await?)
-            .send()
-            .await?
-            .error_for_status()?;
+        let mut resp = net::client().get(net::check(url).await?).send().await?.error_for_status()?;
         let total = resp.content_length().unwrap_or(0);
         let part = PathBuf::from(format!("{}.part", target.display()));
         let mut file = tokio::fs::File::create(&part).await?;
@@ -820,9 +696,7 @@ impl Worker {
     async fn episode_video(&self, id: i64, url: &str, target: &Path) -> Result<PathBuf> {
         let proxy = net::proxy_url().await?;
         let mut cmd = ytdlp_audio(&proxy);
-        cmd.arg("-o")
-            .arg(format!("{}.%(ext)s", target.with_extension("").display()))
-            .arg(url);
+        cmd.arg("-o").arg(format!("{}.%(ext)s", target.with_extension("").display())).arg(url);
         let mut last = -1i64;
         let status = run::follow(&mut cmd, RIP_STALL, |line| {
             if let Some(pct) = percent(line)
@@ -841,17 +715,11 @@ impl Worker {
         if target.exists() {
             return Ok(target.to_path_buf());
         }
-        let stem = target
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
+        let stem = target.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let mut found: Vec<PathBuf> = std::fs::read_dir(target.parent().unwrap_or(Path::new(".")))?
             .flatten()
             .map(|e| e.path())
-            .filter(|p| {
-                p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with(&format!("{stem}.")))
-            })
+            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("{stem}."))))
             .collect();
         found.sort();
         found.pop().ok_or_else(|| rip_error("Couldn't download that episode."))
@@ -904,13 +772,7 @@ pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
             "SELECT t.id, t.file_path, t.source_url FROM tracks t WHERE {LIVE} AND t.needs_llm = 1 ORDER BY t.id LIMIT 20"
         ),
         [],
-        |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, Option<String>>(2)?,
-            ))
-        },
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)),
     )?;
     let mut done = 0;
     for (id, file, url) in marked {
@@ -918,37 +780,23 @@ pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
             break;
         }
         let path = config.music_dir.join(&file);
-        let source = Source {
-            url: url.unwrap_or_default(),
-            ..Default::default()
-        };
+        let source = Source { url: url.unwrap_or_default(), ..Default::default() };
         let missed = clean_tags(pool, &path, &source, false).await;
         let tags = Tags::read(&path);
         pool.get()?.execute(
             "UPDATE tracks SET title = coalesce(?2, title), artist = ?3, album = ?4, needs_llm = ?5 WHERE id = ?1",
-            params![
-                id,
-                tags.title.filter(|t| !t.is_empty()),
-                tags.artist,
-                tags.album,
-                missed
-            ],
+            params![id, tags.title.filter(|t| !t.is_empty()), tags.artist, tags.album, missed],
         )?;
         if missed {
             break;
         }
         done += 1;
         let has_cover: bool =
-            pool.get()?
-                .query_row("SELECT coalesce(has_cover, 0) FROM tracks WHERE id = ?1", [id], |r| {
-                    r.get(0)
-                })?;
+            pool.get()?.query_row("SELECT coalesce(has_cover, 0) FROM tracks WHERE id = ?1", [id], |r| r.get(0))?;
         if config.art_lookup
             && !has_cover
-            && let (Some(artist), Some(album)) = (
-                tags.artist.filter(|a| !a.is_empty()),
-                tags.album.filter(|a| !a.is_empty()),
-            )
+            && let (Some(artist), Some(album)) =
+                (tags.artist.filter(|a| !a.is_empty()), tags.album.filter(|a| !a.is_empty()))
             && let Some(jpeg) = art::fetch_cover(&artist, &album).await
         {
             crate::metadata::set_cover(&*pool.get()?, config, id, &file, &jpeg)?;

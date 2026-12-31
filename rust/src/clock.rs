@@ -9,9 +9,7 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 pub fn now() -> DateTime<Utc> {
     static START: OnceLock<(DateTime<Utc>, Option<DateTime<Utc>>)> = OnceLock::new();
     let (real, set) = START.get_or_init(|| {
-        let set = std::env::var("TAPES_NOW")
-            .ok()
-            .and_then(|s| DateTime::parse_from_rfc3339(&s).ok());
+        let set = std::env::var("TAPES_NOW").ok().and_then(|s| DateTime::parse_from_rfc3339(&s).ok());
         (Utc::now(), set.map(|t| t.with_timezone(&Utc)))
     });
     set.map_or_else(Utc::now, |t| t + (Utc::now() - *real))

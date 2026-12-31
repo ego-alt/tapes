@@ -36,11 +36,7 @@ struct Settings {
 
 fn settings() -> Option<Settings> {
     let set = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
-    Some(Settings {
-        url: set("LLM_BASE_URL")?,
-        key: set("LLM_API_KEY")?,
-        model: set("LLM_MODEL")?,
-    })
+    Some(Settings { url: set("LLM_BASE_URL")?, key: set("LLM_API_KEY")?, model: set("LLM_MODEL")? })
 }
 
 /// (calls in a row that missed, left alone until)
@@ -56,11 +52,7 @@ fn record(reached: bool) {
 }
 
 fn resting() -> bool {
-    MISSES
-        .lock()
-        .ok()
-        .and_then(|m| m.1)
-        .is_some_and(|until| Instant::now() < until)
+    MISSES.lock().ok().and_then(|m| m.1).is_some_and(|until| Instant::now() < until)
 }
 
 /// Calls are set up.
@@ -75,12 +67,8 @@ pub fn available() -> bool {
 
 fn client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
-    CLIENT.get_or_init(|| {
-        reqwest::Client::builder()
-            .connect_timeout(CONNECT_TIMEOUT)
-            .build()
-            .expect("the model client")
-    })
+    CLIENT
+        .get_or_init(|| reqwest::Client::builder().connect_timeout(CONNECT_TIMEOUT).build().expect("the model client"))
 }
 
 /// What the model calls `tool` with, made to call it: its input, or None if it didn't.
@@ -93,10 +81,7 @@ pub async fn ask(
 ) -> Result<Option<Value>, LlmError> {
     let s = settings().ok_or_else(|| LlmError::Refused("LLM_BASE_URL, LLM_API_KEY or LLM_MODEL is not set".into()))?;
     if resting() {
-        return Err(LlmError::Unreachable(format!(
-            "{} isn't answering; trying it again later",
-            s.url
-        )));
+        return Err(LlmError::Unreachable(format!("{} isn't answering; trying it again later", s.url)));
     }
     let body = json!({
         "model": s.model, "max_tokens": max_tokens, "temperature": 0, "system": system,
@@ -126,8 +111,5 @@ pub async fn ask(
     record(!matches!(answer, Err(LlmError::Unreachable(_))));
     let answer = answer?;
     let blocks = answer["content"].as_array().cloned().unwrap_or_default();
-    Ok(blocks
-        .into_iter()
-        .find(|b| b["type"] == "tool_use" && b["name"] == tool["name"])
-        .map(|mut b| b["input"].take()))
+    Ok(blocks.into_iter().find(|b| b["type"] == "tool_use" && b["name"] == tool["name"]).map(|mut b| b["input"].take()))
 }

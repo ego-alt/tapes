@@ -9,12 +9,8 @@ use tokio::process::Command;
 /// playback stutter on the Pi.
 pub fn gently(program: &str) -> Command {
     static NICE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    let nice = *NICE.get_or_init(|| {
-        std::process::Command::new("nice")
-            .arg("true")
-            .output()
-            .is_ok_and(|o| o.status.success())
-    });
+    let nice =
+        *NICE.get_or_init(|| std::process::Command::new("nice").arg("true").output().is_ok_and(|o| o.status.success()));
     let mut cmd = Command::new(if nice { "nice" } else { program });
     if nice {
         cmd.args(["-n", "15", program]);
@@ -38,11 +34,7 @@ pub async fn follow(
 ) -> std::io::Result<Option<std::process::ExitStatus>> {
     use std::process::Stdio;
     use tokio::io::{AsyncBufReadExt, BufReader};
-    let mut child = cmd
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()?;
+    let mut child = cmd.stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true).spawn()?;
     let mut out = BufReader::new(child.stdout.take().expect("piped")).lines();
     let mut err = BufReader::new(child.stderr.take().expect("piped")).lines();
     let (mut out_open, mut err_open) = (true, true);

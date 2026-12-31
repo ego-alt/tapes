@@ -30,11 +30,7 @@ pub fn python_float(v: f64) -> String {
             format!("{sign}{}.{}", &digits[..point as usize], &digits[point as usize..])
         }
     } else {
-        let m = if n > 1 {
-            format!("{}.{}", &digits[..1], &digits[1..])
-        } else {
-            digits
-        };
+        let m = if n > 1 { format!("{}.{}", &digits[..1], &digits[1..]) } else { digits };
         format!("{sign}{m}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
     }
 }
@@ -77,9 +73,7 @@ impl Formatter for Ascii {
 /// `value` as Python's `json.dumps` writes it by default: ", " and ": " between, ASCII only.
 pub fn dumps(value: &Value) -> String {
     let mut out = Vec::new();
-    value
-        .serialize(&mut Serializer::with_formatter(&mut out, Spaced))
-        .expect("JSON values always serialize");
+    value.serialize(&mut Serializer::with_formatter(&mut out, Spaced)).expect("JSON values always serialize");
     String::from_utf8(out).expect("ASCII")
 }
 
@@ -110,9 +104,7 @@ impl Formatter for Spaced {
 /// `value` as Flask's `jsonify` writes it.
 pub fn bytes<T: Serialize + ?Sized>(value: &T) -> Vec<u8> {
     let mut out = Vec::new();
-    value
-        .serialize(&mut Serializer::with_formatter(&mut out, Ascii))
-        .expect("JSON values always serialize");
+    value.serialize(&mut Serializer::with_formatter(&mut out, Ascii)).expect("JSON values always serialize");
     out.push(b'\n');
     out
 }
@@ -153,10 +145,7 @@ mod tests {
 
     #[test]
     fn dumps_spaces_as_python() {
-        assert_eq!(
-            dumps(&serde_json::json!([3, 5.5, {"a": "é"}])),
-            "[3, 5.5, {\"a\": \"\\u00e9\"}]"
-        );
+        assert_eq!(dumps(&serde_json::json!([3, 5.5, {"a": "é"}])), "[3, 5.5, {\"a\": \"\\u00e9\"}]");
     }
 
     #[test]

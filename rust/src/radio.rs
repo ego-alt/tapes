@@ -41,9 +41,7 @@ impl Chance {
     }
 
     pub fn fresh() -> Chance {
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default();
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
         Chance::seeded(&format!("{}{}", t.as_nanos(), std::process::id()))
     }
 
@@ -71,30 +69,19 @@ struct Listening {
 
 impl Listening {
     fn read(conn: &Connection, uid: i64) -> rusqlite::Result<Listening> {
-        let songs = rows(
-            conn,
-            &format!("SELECT t.id, t.artist, t.album FROM tracks t WHERE {LIVE}"),
-            [],
-            |r| {
-                Ok(Song {
-                    id: r.get(0)?,
-                    artist: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
-                    album: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
-                })
-            },
-        )?;
+        let songs = rows(conn, &format!("SELECT t.id, t.artist, t.album FROM tracks t WHERE {LIVE}"), [], |r| {
+            Ok(Song {
+                id: r.get(0)?,
+                artist: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                album: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+            })
+        })?;
         let since = db_stamp(now() - Duration::hours(RECENT_HOURS));
         let counts = rows(
             conn,
             "SELECT track_id, count(*), max(played_at) >= ?2 FROM plays WHERE user_id = ?1 GROUP BY track_id",
             params![uid, since],
-            |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, i64>(1)?,
-                    r.get::<_, Option<bool>>(2)?.unwrap_or(false),
-                ))
-            },
+            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<bool>>(2)?.unwrap_or(false))),
         )?;
         Ok(Listening {
             songs,
@@ -143,11 +130,7 @@ fn choose(
         .filter(|s| !s.album.is_empty())
         .map(|s| (s.album.to_lowercase(), s.artist.to_lowercase()))
         .collect();
-    let near = if seed_ids.is_empty() {
-        HashMap::new()
-    } else {
-        together(conn, uid, seed_ids)?
-    };
+    let near = if seed_ids.is_empty() { HashMap::new() } else { together(conn, uid, seed_ids)? };
     let mut scored: Vec<(f64, &Song)> = heard
         .songs
         .iter()
@@ -161,10 +144,7 @@ fn choose(
             if !t.album.is_empty() && albums.contains(&(t.album.to_lowercase(), t.artist.to_lowercase())) {
                 score += ALBUM;
             }
-            (
-                score + FAVOURITE * (*heard.plays.get(&t.id).unwrap_or(&0) as f64).ln_1p(),
-                t,
-            )
+            (score + FAVOURITE * (*heard.plays.get(&t.id).unwrap_or(&0) as f64).ln_1p(), t)
         })
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -181,15 +161,7 @@ pub fn pick(
     limit: usize,
     chance: &mut Chance,
 ) -> rusqlite::Result<Vec<Value>> {
-    choose(
-        conn,
-        uid,
-        &Listening::read(conn, uid)?,
-        seed_ids,
-        exclude,
-        limit,
-        chance,
-    )
+    choose(conn, uid, &Listening::read(conn, uid)?, seed_ids, exclude, limit, chance)
 }
 
 /// Best first, but never the same artist twice running when another will do.
@@ -197,10 +169,7 @@ fn spread(mut pool: Vec<&Song>, limit: usize) -> Vec<i64> {
     let mut out: Vec<&Song> = Vec::new();
     while !pool.is_empty() && out.len() < limit {
         let last = out.last().map(|t| t.artist.to_lowercase());
-        let i = pool
-            .iter()
-            .position(|t| Some(t.artist.to_lowercase()) != last)
-            .unwrap_or(0);
+        let i = pool.iter().position(|t| Some(t.artist.to_lowercase()) != last).unwrap_or(0);
         out.push(pool.remove(i));
     }
     out.into_iter().map(|t| t.id).collect()
@@ -223,22 +192,15 @@ fn most<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
 /// played by anyone else, each with songs that go with it but aren't its own.
 pub fn because(conn: &Connection, uid: i64, limit: usize) -> rusqlite::Result<Vec<(String, Vec<Value>)>> {
     let since = db_stamp(now() - Duration::days(LATELY_DAYS));
-    let plays: Vec<i64> = rows(
-        conn,
-        "SELECT track_id FROM plays WHERE user_id = ?1 AND played_at >= ?2",
-        params![uid, since],
-        |r| r.get(0),
-    )?;
+    let plays: Vec<i64> =
+        rows(conn, "SELECT track_id FROM plays WHERE user_id = ?1 AND played_at >= ?2", params![uid, since], |r| {
+            r.get(0)
+        })?;
     let heard = Listening::read(conn, uid)?;
     let by_id: HashMap<i64, &Song> = heard.songs.iter().map(|s| (s.id, s)).collect();
     let lately: Vec<&Song> = plays.iter().filter_map(|id| by_id.get(id).copied()).collect();
     let artist = most(lately.iter().map(|s| s.artist.as_str()));
-    let album = most(
-        lately
-            .iter()
-            .filter(|s| Some(&s.artist) != artist.as_ref())
-            .map(|s| s.album.as_str()),
-    );
+    let album = most(lately.iter().filter(|s| Some(&s.artist) != artist.as_ref()).map(|s| s.album.as_str()));
     let mut chance = Chance::seeded(&format!("{uid}:{}", today()));
     let mut out = Vec::new();
     for (seed, of) in [(artist, true), (album, false)] {

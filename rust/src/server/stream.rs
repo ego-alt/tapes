@@ -73,11 +73,7 @@ fn cassette_path(app: &App, track_id: i64, key: &str) -> Result<PathBuf, Abort> 
     if key.is_empty() || key.chars().count() > 40 || !key.chars().all(char::is_alphanumeric) {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Bad cassette key."));
     }
-    Ok(app
-        .config
-        .cover_dir()
-        .join("cassettes")
-        .join(format!("{track_id}-{key}.jpg")))
+    Ok(app.config.cover_dir().join("cassettes").join(format!("{track_id}-{key}.jpg")))
 }
 
 pub async fn cassette(

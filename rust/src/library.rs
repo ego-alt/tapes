@@ -62,12 +62,7 @@ pub fn track(r: &Row) -> rusqlite::Result<Value> {
 
 /// Songs from `SELECT TRACK_COLS FROM tracks t {rest}`, `rest` holding the trash filter.
 pub fn tracks(conn: &Connection, rest: &str, params: &[&dyn ToSql]) -> rusqlite::Result<Vec<Value>> {
-    rows(
-        conn,
-        &format!("SELECT {TRACK_COLS} FROM tracks t {rest}"),
-        params,
-        track,
-    )
+    rows(conn, &format!("SELECT {TRACK_COLS} FROM tracks t {rest}"), params, track)
 }
 
 /// These songs, in this order, any since deleted left out.
@@ -75,10 +70,7 @@ pub fn by_ids(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Value>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(in_order(
-        ids,
-        tracks(conn, &format!("WHERE {LIVE} AND t.id IN ({})", id_list(ids)), &[])?,
-    ))
+    Ok(in_order(ids, tracks(conn, &format!("WHERE {LIVE} AND t.id IN ({})", id_list(ids)), &[])?))
 }
 
 /// One song, if it isn't in the trash.
@@ -88,12 +80,9 @@ pub fn song(conn: &Connection, id: i64) -> rusqlite::Result<Option<Value>> {
 
 /// The songs matching `filter` (SQL over `t`), as (id, file path).
 pub fn files(conn: &Connection, filter: &str, params: &[&dyn ToSql]) -> rusqlite::Result<Vec<(i64, String)>> {
-    rows(
-        conn,
-        &format!("SELECT t.id, t.file_path FROM tracks t WHERE {LIVE} AND {filter}"),
-        params,
-        |r| Ok((r.get(0)?, r.get(1)?)),
-    )
+    rows(conn, &format!("SELECT t.id, t.file_path FROM tracks t WHERE {LIVE} AND {filter}"), params, |r| {
+        Ok((r.get(0)?, r.get(1)?))
+    })
 }
 
 /// A song's file, if the song isn't in the trash.
@@ -104,19 +93,14 @@ pub fn file(conn: &Connection, id: i64) -> rusqlite::Result<Option<String>> {
 /// An album's loudness from its songs' (lufs, peak, duration): the duration-weighted energy
 /// mean, and the loudest peak. None when no song of it is measured.
 pub fn album_loudness(songs: &[(Option<f64>, Option<f64>, Option<f64>)]) -> Option<(f64, f64)> {
-    let measured: Vec<(f64, f64, f64)> = songs
-        .iter()
-        .filter_map(|(l, p, d)| Some(((*l)?, p.unwrap_or(f64::NAN), d.filter(|d| *d != 0.0)?)))
-        .collect();
+    let measured: Vec<(f64, f64, f64)> =
+        songs.iter().filter_map(|(l, p, d)| Some(((*l)?, p.unwrap_or(f64::NAN), d.filter(|d| *d != 0.0)?))).collect();
     if measured.is_empty() {
         return None;
     }
     let total: f64 = measured.iter().map(|m| m.2).sum();
     let energy = measured.iter().map(|m| m.2 * 10f64.powf(m.0 / 10.0)).sum::<f64>() / total;
-    Some((
-        10.0 * energy.log10(),
-        measured.iter().map(|m| m.1).fold(f64::NEG_INFINITY, f64::max),
-    ))
+    Some((10.0 * energy.log10(), measured.iter().map(|m| m.1).fold(f64::NEG_INFINITY, f64::max)))
 }
 
 /// Copy an album's combined loudness onto each of its songs. The combined figures.
@@ -171,11 +155,7 @@ pub fn sorted(
         _ => (String::new(), LIBRARY_ORDER.to_string()),
     };
     let limit = limit.map(|n| format!(" LIMIT {n}")).unwrap_or_default();
-    tracks(
-        conn,
-        &format!("{join} WHERE {LIVE} AND {filter} ORDER BY {order}{limit}"),
-        &[],
-    )
+    tracks(conn, &format!("{join} WHERE {LIVE} AND {filter} ORDER BY {order}{limit}"), &[])
 }
 
 fn count(conn: &Connection, sql: &str) -> rusqlite::Result<i64> {
@@ -185,10 +165,7 @@ fn count(conn: &Connection, sql: &str) -> rusqlite::Result<i64> {
 /// The shelf: All Tracks, Singles, Albums, Artists, then your tapes in the order made.
 pub fn shelf(conn: &Connection, uid: i64) -> rusqlite::Result<Vec<Value>> {
     let all = count(conn, &format!("SELECT count(*) FROM tracks t WHERE {LIVE}"))?;
-    let singles = count(
-        conn,
-        &format!("SELECT count(*) FROM tracks t WHERE {LIVE} AND {SINGLE}"),
-    )?;
+    let singles = count(conn, &format!("SELECT count(*) FROM tracks t WHERE {LIVE} AND {SINGLE}"))?;
     let albums = count(
         conn,
         &format!("SELECT count(DISTINCT t.album) FROM tracks t WHERE {LIVE} AND t.album IS NOT NULL AND t.album != ''"),
@@ -214,10 +191,8 @@ pub fn shelf(conn: &Connection, uid: i64) -> rusqlite::Result<Vec<Value>> {
         ),
         [uid],
         |r| {
-            Ok(
-                json!({"key": r.get::<_, i64>(0)?.to_string(), "name": r.get::<_, String>(1)?, "kind": "user",
-                      "count": r.get::<_, i64>(2)?}),
-            )
+            Ok(json!({"key": r.get::<_, i64>(0)?.to_string(), "name": r.get::<_, String>(1)?, "kind": "user",
+                      "count": r.get::<_, i64>(2)?}))
         },
     )?);
     Ok(out)
@@ -235,16 +210,11 @@ pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
         [],
         |r| {
             let artists: i64 = r.get(2)?;
-            let artist = if artists > 1 {
-                "Various Artists".into()
-            } else {
-                r.get::<_, Option<String>>(3)?.unwrap_or_default()
-            };
-            Ok(
-                json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
+            let artist =
+                if artists > 1 { "Various Artists".into() } else { r.get::<_, Option<String>>(3)?.unwrap_or_default() };
+            Ok(json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
                   "cover_id": r.get::<_, Option<i64>>(6)?, "year": r.get::<_, Option<i64>>(4)?,
-                  "genre": r.get::<_, Option<String>>(5)?}),
-            )
+                  "genre": r.get::<_, Option<String>>(5)?}))
         },
     )
 }

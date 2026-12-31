@@ -91,10 +91,8 @@ pub async fn list_jobs(s: Session) -> Result<Response, Abort> {
 
 /// Take a finished job off the panel.
 pub async fn dismiss_job(Id(id): Id, s: Session) -> Result<Response, Abort> {
-    let hidden = s.db.execute(
-        "UPDATE download_jobs SET dismissed = 1 WHERE id = ?1 AND user_id = ?2",
-        params![id, s.user.id],
-    )?;
+    let hidden =
+        s.db.execute("UPDATE download_jobs SET dismissed = 1 WHERE id = ?1 AND user_id = ?2", params![id, s.user.id])?;
     (hidden == 1).then_some(()).or_404()?;
     Ok(no_content())
 }
@@ -133,10 +131,7 @@ pub async fn stream_jobs(s: Session) -> Result<Response, Abort> {
     });
     let mut resp = Response::new(Body::from_stream(tokio_stream::wrappers::ReceiverStream::new(rx)));
     let h = resp.headers_mut();
-    h.insert(
-        header::CONTENT_TYPE,
-        "text/event-stream; charset=utf-8".parse().expect("a header"),
-    );
+    h.insert(header::CONTENT_TYPE, "text/event-stream; charset=utf-8".parse().expect("a header"));
     h.insert(header::CACHE_CONTROL, "no-cache".parse().expect("a header"));
     h.insert("x-accel-buffering", "no".parse().expect("a header"));
     Ok(resp)
@@ -147,9 +142,7 @@ pub async fn stream_jobs(s: Session) -> Result<Response, Abort> {
 pub async fn create_job(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let data = json_body(&headers, &body)?;
     let url = data.get("url").and_then(Value::as_str).unwrap_or("").trim().to_string();
-    net::check(&url)
-        .await
-        .map_err(|e| Abort::says(StatusCode::BAD_REQUEST, e.0))?;
+    net::check(&url).await.map_err(|e| Abort::says(StatusCode::BAD_REQUEST, e.0))?;
     let mut target = None;
     if let Some(pid) = data.get("playlist_id").filter(|v| !v.is_null()) {
         let pid = pid.as_i64().or_else(|| pid.as_str().and_then(|p| p.parse().ok()));
@@ -157,10 +150,7 @@ pub async fn create_job(s: Session, headers: HeaderMap, body: Bytes) -> Result<R
             Some(pid) => tape(&s.db, s.user.id, pid, false)?,
             None => None,
         };
-        target = Some((
-            pid.unwrap_or_default(),
-            name.or_404_says("That playlist isn't one of yours.")?,
-        ));
+        target = Some((pid.unwrap_or_default(), name.or_404_says("That playlist isn't one of yours.")?));
     }
     let (urls, title, source) = jobs::expand_playlist(&url).await;
     let tx = s.db.unchecked_transaction()?;
@@ -212,17 +202,12 @@ pub async fn spotify_import(
     let choose = || Abort::says(StatusCode::BAD_REQUEST, "Choose the export to bring in.");
     let mut form = form.map_err(|_| choose())?;
     let mut upload = None;
-    while let Some(field) = form
-        .next_field()
-        .await
-        .map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "That file couldn't be read."))?
+    while let Some(field) =
+        form.next_field().await.map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "That file couldn't be read."))?
     {
         if field.name() == Some("file") && field.file_name().is_some() {
             upload = Some(
-                field
-                    .bytes()
-                    .await
-                    .map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "That file couldn't be read."))?,
+                field.bytes().await.map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "That file couldn't be read."))?,
             );
             break;
         }
@@ -234,11 +219,7 @@ pub async fn spotify_import(
 
 /// Start the library metadata pass in the background (admin only).
 pub async fn start_enrich(s: Session) -> Result<Response, Abort> {
-    require_admin(
-        &s.app,
-        &s.user,
-        "Only an admin can run a metadata pass over the library.",
-    )?;
+    require_admin(&s.app, &s.user, "Only an admin can run a metadata pass over the library.")?;
     metadata::start_enrich(s.app.config.clone(), s.app.pool.clone());
     Ok(ok_json(&metadata::enrich_state()))
 }

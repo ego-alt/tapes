@@ -59,14 +59,10 @@ pub fn public(ip: IpAddr) -> bool {
 
 /// Every address the host resolves to, if they are all public; else Refused.
 pub async fn addresses(host: &str, port: u16) -> Result<Vec<SocketAddr>, Refused> {
-    let found: Vec<SocketAddr> = tokio::net::lookup_host((host, port))
-        .await
-        .map_err(|_| Refused(format!("Couldn't find {host}.")))?
-        .collect();
+    let found: Vec<SocketAddr> =
+        tokio::net::lookup_host((host, port)).await.map_err(|_| Refused(format!("Couldn't find {host}.")))?.collect();
     if found.is_empty() || !found.iter().all(|a| public(a.ip())) {
-        return Err(Refused(format!(
-            "{host} is inside the home network, so Tapes won't fetch it."
-        )));
+        return Err(Refused(format!("{host} is inside the home network, so Tapes won't fetch it.")));
     }
     Ok(found)
 }
@@ -79,11 +75,7 @@ pub async fn check(url: &str) -> Result<reqwest::Url, Refused> {
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err(refused());
     }
-    addresses(
-        host.trim_matches(['[', ']']),
-        parsed.port_or_known_default().unwrap_or(443),
-    )
-    .await?;
+    addresses(host.trim_matches(['[', ']']), parsed.port_or_known_default().unwrap_or(443)).await?;
     Ok(parsed)
 }
 
@@ -113,18 +105,9 @@ pub fn client() -> &'static reqwest::Client {
 
 /// Up to `limit` bytes of a link that leads outside, through redirects that do.
 pub async fn fetch(url: &str, timeout: Duration, limit: usize) -> anyhow::Result<(Vec<u8>, String)> {
-    let mut resp = client()
-        .get(check(url).await?)
-        .timeout(timeout)
-        .send()
-        .await?
-        .error_for_status()?;
-    let kind = resp
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("")
-        .to_string();
+    let mut resp = client().get(check(url).await?).timeout(timeout).send().await?.error_for_status()?;
+    let kind =
+        resp.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let mut body = Vec::new();
     while let Some(chunk) = resp.chunk().await? {
         body.extend_from_slice(&chunk);
@@ -213,10 +196,7 @@ async fn proxied(mut client: TcpStream) -> std::io::Result<()> {
         up.write_all(&rest).await?;
         up
     } else {
-        let Some(url) = reqwest::Url::parse(target)
-            .ok()
-            .filter(|u| matches!(u.scheme(), "http" | "https"))
-        else {
+        let Some(url) = reqwest::Url::parse(target).ok().filter(|u| matches!(u.scheme(), "http" | "https")) else {
             return client.write_all(BAD).await;
         };
         let Some(host) = url.host_str().map(|h| h.trim_matches(['[', ']']).to_string()) else {
@@ -229,14 +209,11 @@ async fn proxied(mut client: TcpStream) -> std::io::Result<()> {
             Some(q) => format!("{}?{q}", url.path()),
             None => url.path().to_string(),
         };
-        up.write_all(format!("{method} {path} HTTP/1.1\r\n{headers}\r\n\r\n").as_bytes())
-            .await?;
+        up.write_all(format!("{method} {path} HTTP/1.1\r\n{headers}\r\n\r\n").as_bytes()).await?;
         up.write_all(&rest).await?;
         up
     };
-    tokio::io::copy_bidirectional(&mut client, &mut upstream)
-        .await
-        .map(|_| ())
+    tokio::io::copy_bidirectional(&mut client, &mut upstream).await.map(|_| ())
 }
 
 #[cfg(test)]

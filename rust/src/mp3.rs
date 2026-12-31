@@ -62,14 +62,7 @@ fn frame(head: &[u8], at: usize) -> Option<Frame> {
         (false, true) => 9,
     };
     let length = (samples / 8 * bitrate / sample_rate + i64::from((h[2] >> 1) & 1)) as usize;
-    Some(Frame {
-        offset: at,
-        sample_rate,
-        bitrate,
-        samples,
-        length,
-        xing_at: at + 4 + side,
-    })
+    Some(Frame { offset: at, sample_rate, bitrate, samples, length, xing_at: at + 4 + side })
 }
 
 fn be32(b: &[u8], at: usize) -> Option<i64> {
@@ -95,19 +88,13 @@ pub fn read(path: &Path) -> Option<Info> {
     file.take(1 << 20).read_to_end(&mut head).ok()?;
     let first = (0..head.len()).find_map(|at| {
         let f = frame(&head, at)?;
-        let xing = head
-            .get(f.xing_at..f.xing_at + 4)
-            .is_some_and(|t| t == b"Xing" || t == b"Info");
+        let xing = head.get(f.xing_at..f.xing_at + 4).is_some_and(|t| t == b"Xing" || t == b"Info");
         (xing || frame(&head, at + f.length).is_some()).then_some(f)
     })?;
     let x = first.xing_at;
     let xing = head.get(x..x + 4).is_some_and(|t| t == b"Xing" || t == b"Info");
     let audio = (size - start - first.offset) as f64;
-    let estimate = Info {
-        length: 8.0 * audio / first.bitrate as f64,
-        bitrate: first.bitrate,
-        gapless: None,
-    };
+    let estimate = Info { length: 8.0 * audio / first.bitrate as f64, bitrate: first.bitrate, gapless: None };
     if !xing {
         return Some(estimate);
     }
@@ -124,14 +111,9 @@ pub fn read(path: &Path) -> Option<Info> {
     take(4, 100);
     take(8, 4);
     let Some(frames) = frames else { return Some(estimate) };
-    let lame = head
-        .get(p..p + 36)
-        .filter(|l| l[..4].iter().all(u8::is_ascii_alphabetic));
+    let lame = head.get(p..p + 36).filter(|l| l[..4].iter().all(u8::is_ascii_alphabetic));
     let (delay, padding) = lame.map_or((0, 0), |l| {
-        (
-            i64::from(l[21]) << 4 | i64::from(l[22]) >> 4,
-            (i64::from(l[22]) & 0x0F) << 8 | i64::from(l[23]),
-        )
+        (i64::from(l[21]) << 4 | i64::from(l[22]) >> 4, (i64::from(l[22]) & 0x0F) << 8 | i64::from(l[23]))
     });
     let all = first.samples * frames;
     let bitrate = match bytes {
@@ -160,12 +142,7 @@ mod tests {
     use super::*;
 
     fn fixture(name: &str) -> Info {
-        read(
-            &Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../tests/fixtures")
-                .join(name),
-        )
-        .unwrap()
+        read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures").join(name)).unwrap()
     }
 
     #[test]
@@ -173,15 +150,7 @@ mod tests {
         let tone = fixture("tone-1s.mp3");
         assert!((tone.length - 1.0448979591836736).abs() < 1e-9);
         assert_eq!(tone.bitrate, 37852);
-        assert_eq!(
-            tone.gapless,
-            Some(Gapless {
-                sample_rate: 44100,
-                delay: 576,
-                padding: 1404,
-                samples: 44100
-            })
-        );
+        assert_eq!(tone.gapless, Some(Gapless { sample_rate: 44100, delay: 576, padding: 1404, samples: 44100 }));
         let plain = fixture("tone-1s-noxing.mp3");
         assert!((plain.length - 1.044875).abs() < 1e-9);
         assert_eq!((plain.bitrate, plain.gapless), (64000, None));

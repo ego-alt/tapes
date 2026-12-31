@@ -46,12 +46,7 @@ struct Progress {
     unsure: usize,
 }
 
-static PASS: Mutex<Progress> = Mutex::new(Progress {
-    running: false,
-    done: 0,
-    total: 0,
-    unsure: 0,
-});
+static PASS: Mutex<Progress> = Mutex::new(Progress { running: false, done: 0, total: 0, unsure: 0 });
 
 fn note(f: impl FnOnce(&mut Progress)) {
     if let Ok(mut p) = PASS.lock() {
@@ -62,10 +57,7 @@ fn note(f: impl FnOnce(&mut Progress)) {
 /// How the library pass is doing: songs done of those it took on, and how many still lack
 /// a year or genre after it.
 pub fn enrich_state() -> Value {
-    let p = PASS
-        .lock()
-        .map(|p| (p.running, p.done, p.total, p.unsure))
-        .unwrap_or_default();
+    let p = PASS.lock().map(|p| (p.running, p.done, p.total, p.unsure)).unwrap_or_default();
     json!({"running": p.0, "done": p.1, "total": p.2, "unsure": p.3})
 }
 
@@ -75,10 +67,7 @@ pub fn start_enrich(config: Arc<Config>, pool: Arc<Pool>) -> bool {
     if p.running {
         return false;
     }
-    *p = Progress {
-        running: true,
-        ..Default::default()
-    };
+    *p = Progress { running: true, ..Default::default() };
     drop(p);
     tokio::spawn(async move {
         if let Err(e) = enrich(&config, &pool).await {
@@ -109,19 +98,14 @@ fn reconcile_artists(conn: &Connection, config: &Config) -> anyhow::Result<usize
     let mut first: HashMap<String, String> = HashMap::new();
     let mut changed = 0;
     for artist in spellings {
-        let target = first
-            .entry(norm_artist(&artist))
-            .or_insert_with(|| artist.clone())
-            .clone();
+        let target = first.entry(norm_artist(&artist)).or_insert_with(|| artist.clone()).clone();
         if target == artist {
             continue;
         }
-        let files = rows(
-            conn,
-            &format!("SELECT t.file_path FROM tracks t WHERE {LIVE} AND t.artist = ?1"),
-            [&artist],
-            |r| r.get::<_, String>(0),
-        )?;
+        let files =
+            rows(conn, &format!("SELECT t.file_path FROM tracks t WHERE {LIVE} AND t.artist = ?1"), [&artist], |r| {
+                r.get::<_, String>(0)
+            })?;
         conn.execute(
             &format!(
                 "UPDATE tracks SET artist = ?1 WHERE id IN (SELECT t.id FROM tracks t WHERE {LIVE} AND t.artist = ?2)"
@@ -231,9 +215,7 @@ async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
         let members = &albums[&key];
         let (artist, album) = (&key.0, &key.1);
         let mut year = members.iter().find_map(|&i| songs[i].year);
-        let mut genre = members
-            .iter()
-            .find_map(|&i| songs[i].genre.clone().filter(|g| !g.is_empty()));
+        let mut genre = members.iter().find_map(|&i| songs[i].genre.clone().filter(|g| !g.is_empty()));
         if year.is_none() && !artist.is_empty() && config.art_lookup {
             year = art::year(artist, album).await;
         }

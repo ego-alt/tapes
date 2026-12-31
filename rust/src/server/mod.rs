@@ -62,17 +62,9 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     if config.spotify_wanted {
         tokio::spawn(crate::spotify::wanted_loop(pool.clone(), jobs.clone()));
     }
-    let app = Arc::new(App {
-        pool,
-        jobs,
-        config,
-        templates,
-        static_version,
-    });
+    let app = Arc::new(App { pool, jobs, config, templates, static_version });
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
-    axum::serve(listener, router(app))
-        .with_graceful_shutdown(shutdown())
-        .await?;
+    axum::serve(listener, router(app)).with_graceful_shutdown(shutdown()).await?;
     Ok(())
 }
 
@@ -85,14 +77,8 @@ fn router(app: Shared) -> Router {
         .route("/favicon.ico", get(pages::favicon))
         .route("/static/{*path}", get(files::static_file))
         .route("/api/playlists", get(library::shelf).post(edits::create_tape))
-        .route(
-            "/api/playlists/{key}/tracks",
-            get(library::list_tracks).post(edits::add_to_tape),
-        )
-        .route(
-            "/api/playlists/{key}",
-            patch(edits::rename_tape).delete(edits::delete_tape),
-        )
+        .route("/api/playlists/{key}/tracks", get(library::list_tracks).post(edits::add_to_tape))
+        .route("/api/playlists/{key}", patch(edits::rename_tape).delete(edits::delete_tape))
         .route("/api/playlists/{key}/restore", post(edits::restore_tape))
         .route("/api/playlists/{key}/tracks/{track}", delete(edits::remove_from_tape))
         .route("/api/playlists/{key}/order", put(edits::reorder_tape))
@@ -104,18 +90,10 @@ fn router(app: Shared) -> Router {
         .route("/api/artists/rename-preview", get(library::rename_preview))
         .route("/api/tracks", get(library::search_tracks))
         .route("/api/tracks/artist", patch(edits::set_tracks_artist))
-        .route(
-            "/api/tracks/{id}",
-            patch(edits::update_track).delete(edits::delete_track),
-        )
+        .route("/api/tracks/{id}", patch(edits::update_track).delete(edits::delete_track))
         .route("/api/tracks/{id}/restore", post(edits::restore_track))
         .route("/api/plays", post(plays::record_play))
-        .route(
-            "/api/playstate",
-            get(plays::get_playstate)
-                .put(plays::save_playstate)
-                .post(plays::save_playstate),
-        )
+        .route("/api/playstate", get(plays::get_playstate).put(plays::save_playstate).post(plays::save_playstate))
         .route("/api/keep-playing", post(plays::keep_playing))
         .route("/api/search", get(library::search_library))
         .route("/api/plays/summary", get(library::plays_summary))
@@ -128,16 +106,10 @@ fn router(app: Shared) -> Router {
         .route("/api/podcast/episodes/loose", get(podcasts::loose_episodes))
         .route("/api/podcast/episodes/{id}", delete(podcasts::delete_episode))
         .route("/api/podcast/episodes/{id}/play", post(podcasts::play))
-        .route(
-            "/api/podcast/episodes/{id}/progress",
-            put(podcasts::progress).post(podcasts::progress),
-        )
+        .route("/api/podcast/episodes/{id}/progress", put(podcasts::progress).post(podcasts::progress))
         .route("/api/podcast/episodes/{id}/played", post(podcasts::set_played))
         .route("/api/podcast/episodes/{id}/assign", post(podcasts::assign))
-        .route(
-            "/api/podcast/episodes/{id}/remove-download",
-            post(podcasts::remove_download),
-        )
+        .route("/api/podcast/episodes/{id}/remove-download", post(podcasts::remove_download))
         .route("/api/podcast/episodes/{id}/hide", post(podcasts::hide))
         .route("/api/podcast/episodes/{id}/unhide", post(podcasts::unhide))
         .route("/podcast/stream/{id}", get(podcasts::stream))
@@ -147,14 +119,8 @@ fn router(app: Shared) -> Router {
         .route("/api/downloads", get(imports::list_jobs).post(imports::create_job))
         .route("/api/downloads/stream", get(imports::stream_jobs))
         .route("/api/downloads/{id}", delete(imports::dismiss_job))
-        .route(
-            "/api/spotify",
-            get(imports::spotify_summary).post(imports::spotify_import),
-        )
-        .route(
-            "/api/metadata/enrich",
-            get(imports::enrich_progress).post(imports::start_enrich),
-        )
+        .route("/api/spotify", get(imports::spotify_summary).post(imports::spotify_import))
+        .route("/api/metadata/enrich", get(imports::enrich_progress).post(imports::start_enrich))
         .route("/stream/{id}", get(stream::stream))
         .route("/cover/{id}", get(stream::cover))
         .route("/cassette/{id}/{key}", get(stream::cassette).put(stream::save_cassette))
@@ -177,11 +143,7 @@ pub fn healthcheck(port: u16) -> Result<()> {
     stream.write_all(b"GET /healthz HTTP/1.0\r\n\r\n")?;
     let mut head = [0u8; 12];
     stream.read_exact(&mut head)?;
-    anyhow::ensure!(
-        &head[9..12] == b"200",
-        "the server answered {}",
-        String::from_utf8_lossy(&head)
-    );
+    anyhow::ensure!(&head[9..12] == b"200", "the server answered {}", String::from_utf8_lossy(&head));
     Ok(())
 }
 
@@ -197,17 +159,11 @@ pub struct Abort {
 
 impl Abort {
     pub fn new(code: StatusCode) -> Abort {
-        Abort {
-            code,
-            description: None,
-        }
+        Abort { code, description: None }
     }
 
     pub fn says(code: StatusCode, description: impl Into<String>) -> Abort {
-        Abort {
-            code,
-            description: Some(description.into()),
-        }
+        Abort { code, description: Some(description.into()) }
     }
 }
 
@@ -241,10 +197,7 @@ impl From<rusqlite::Error> for Abort {
 /// Werkzeug's title and default description for a status.
 fn werkzeug(code: StatusCode) -> (&'static str, &'static str) {
     match code.as_u16() {
-        400 => (
-            "Bad Request",
-            "The browser (or proxy) sent a request that this server could not understand.",
-        ),
+        400 => ("Bad Request", "The browser (or proxy) sent a request that this server could not understand."),
         401 => (
             "Unauthorized",
             "The server could not verify that you are authorized to access the URL requested. You either supplied the wrong credentials (e.g. a bad password), or your browser doesn't understand how to supply the credentials required.",
@@ -262,18 +215,9 @@ fn werkzeug(code: StatusCode) -> (&'static str, &'static str) {
             "Conflict",
             "A conflict happened while processing the request. The resource might have been modified while the request was being processed.",
         ),
-        413 => (
-            "Request Entity Too Large",
-            "The data value transmitted exceeds the capacity limit.",
-        ),
-        415 => (
-            "Unsupported Media Type",
-            "The server does not support the media type transmitted in the request.",
-        ),
-        416 => (
-            "Range Not Satisfiable",
-            "The server cannot provide the requested range.",
-        ),
+        413 => ("Request Entity Too Large", "The data value transmitted exceeds the capacity limit."),
+        415 => ("Unsupported Media Type", "The server does not support the media type transmitted in the request."),
+        416 => ("Range Not Satisfiable", "The server cannot provide the requested range."),
         503 => (
             "Service Unavailable",
             "The server is temporarily unable to service your request due to maintenance downtime or capacity problems. Please try again later.",
@@ -310,10 +254,7 @@ fn wants_json(headers: &HeaderMap) -> bool {
     for part in accept.split(',') {
         let mut bits = part.split(';').map(str::trim);
         let kind = bits.next().unwrap_or_default();
-        let q = bits
-            .find_map(|b| b.strip_prefix("q="))
-            .and_then(|q| q.parse().ok())
-            .unwrap_or(1.0);
+        let q = bits.find_map(|b| b.strip_prefix("q=")).and_then(|q| q.parse().ok()).unwrap_or(1.0);
         if !kind.is_empty() && best.is_none_or(|(bq, _)| q > bq) {
             best = Some((q, kind));
         }
@@ -324,17 +265,10 @@ fn wants_json(headers: &HeaderMap) -> bool {
 /// Compress text replies of 1 KiB or more (the song lists above all) for clients that take
 /// gzip, as the Python app does: never files, event streams or anything but a 200.
 async fn gzip(req: Request, next: Next) -> Response {
-    let accepts = req
-        .headers()
-        .get(header::ACCEPT_ENCODING)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.contains("gzip"));
+    let accepts =
+        req.headers().get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("gzip"));
     let resp = next.run(req).await;
-    let ctype = resp
-        .headers()
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
+    let ctype = resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
     let text = !ctype.contains("event-stream")
         && (ctype.contains("application/json") || ctype.starts_with("text/") || ctype.contains("javascript"));
     if !accepts || !text || resp.status() != StatusCode::OK || resp.extensions().get::<files::Passthrough>().is_some() {
@@ -348,12 +282,8 @@ async fn gzip(req: Request, next: Next) -> Response {
         return Response::from_parts(parts, axum::body::Body::from(data));
     };
     parts.headers.remove(header::CONTENT_LENGTH);
-    parts
-        .headers
-        .insert(header::CONTENT_ENCODING, header::HeaderValue::from_static("gzip"));
-    parts
-        .headers
-        .insert(header::VARY, header::HeaderValue::from_static("Accept-Encoding"));
+    parts.headers.insert(header::CONTENT_ENCODING, header::HeaderValue::from_static("gzip"));
+    parts.headers.insert(header::VARY, header::HeaderValue::from_static("Accept-Encoding"));
     Response::from_parts(parts, axum::body::Body::from(packed))
 }
 
@@ -392,12 +322,7 @@ pub fn reply_json<T: serde::Serialize + ?Sized>(code: StatusCode, value: &T) -> 
 
 /// Flask's `return "", 204`.
 pub fn no_content() -> Response {
-    (
-        StatusCode::NO_CONTENT,
-        [(header::CONTENT_TYPE, "text/html; charset=utf-8")],
-        "",
-    )
-        .into_response()
+    (StatusCode::NO_CONTENT, [(header::CONTENT_TYPE, "text/html; charset=utf-8")], "").into_response()
 }
 
 pub fn ok_json<T: serde::Serialize + ?Sized>(value: &T) -> Response {
@@ -432,12 +357,7 @@ fn from_the_proxy(app: &App, headers: &HeaderMap) -> bool {
         return false;
     };
     let given = headers.get("X-Internal-Auth").map(|v| v.as_bytes()).unwrap_or_default();
-    given.len() == secret.len()
-        && given
-            .iter()
-            .zip(secret.as_bytes())
-            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-            == 0
+    given.len() == secret.len() && given.iter().zip(secret.as_bytes()).fold(0u8, |acc, (a, b)| acc | (a ^ b)) == 0
 }
 
 /// The signed-in user: the proxy's user header (with its secret), or the local user when
@@ -445,10 +365,7 @@ fn from_the_proxy(app: &App, headers: &HeaderMap) -> bool {
 pub fn signed_in(app: &App, headers: &HeaderMap, conn: &Connection) -> Result<User, Abort> {
     let username = match &app.config.auth_proxy_header {
         Some(name) => {
-            let user = headers
-                .get(name.as_str())
-                .and_then(|v| v.to_str().ok())
-                .unwrap_or_default();
+            let user = headers.get(name.as_str()).and_then(|v| v.to_str().ok()).unwrap_or_default();
             if user.is_empty() || !from_the_proxy(app, headers) {
                 return Err(Abort::new(StatusCode::UNAUTHORIZED));
             }
@@ -457,18 +374,12 @@ pub fn signed_in(app: &App, headers: &HeaderMap, conn: &Connection) -> Result<Us
         None => app.config.local_user.clone(),
     };
     let find = |conn: &Connection| {
-        conn.query_row("SELECT id FROM users WHERE username = ?1", [&username], |r| {
-            r.get::<_, i64>(0)
-        })
-        .optional()
+        conn.query_row("SELECT id FROM users WHERE username = ?1", [&username], |r| r.get::<_, i64>(0)).optional()
     };
     let id = match find(conn)? {
         Some(id) => id,
         None => {
-            conn.execute(
-                "INSERT INTO users (username, password_hash) VALUES (?1, NULL)",
-                [&username],
-            )?;
+            conn.execute("INSERT INTO users (username, password_hash) VALUES (?1, NULL)", [&username])?;
             conn.last_insert_rowid()
         }
     };
@@ -490,21 +401,14 @@ impl axum::extract::FromRequestParts<Shared> for Session {
     async fn from_request_parts(parts: &mut axum::http::request::Parts, app: &Shared) -> Result<Session, Abort> {
         let db = app.pool.get()?;
         let user = signed_in(app, &parts.headers, &db)?;
-        Ok(Session {
-            app: app.clone(),
-            db,
-            user,
-        })
+        Ok(Session { app: app.clone(), db, user })
     }
 }
 
 /// The body as Flask's `request.json` reads it: JSON when the request says so (else 415),
 /// a 400 when it doesn't parse, and an object's fields (anything else reads as none).
 pub fn json_body(headers: &HeaderMap, body: &[u8]) -> Result<serde_json::Map<String, serde_json::Value>, Abort> {
-    let kind = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("");
+    let kind = headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
     let kind = kind.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     if kind != "application/json" && !(kind.starts_with("application/") && kind.ends_with("+json")) {
         return Err(Abort::says(
@@ -541,15 +445,10 @@ pub fn require_admin(app: &App, user: &User, message: &str) -> Result<(), Abort>
 pub fn py_int(v: &serde_json::Value) -> Option<i64> {
     match v {
         serde_json::Value::Bool(b) => Some(i64::from(*b)),
-        serde_json::Value::Number(n) => n
-            .as_i64()
-            .or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64)),
-        serde_json::Value::String(s) => s
-            .trim()
-            .replace('_', "")
-            .parse()
-            .ok()
-            .filter(|_| !s.trim().starts_with('_')),
+        serde_json::Value::Number(n) => {
+            n.as_i64().or_else(|| n.as_f64().filter(|f| f.is_finite()).map(|f| f.trunc() as i64))
+        }
+        serde_json::Value::String(s) => s.trim().replace('_', "").parse().ok().filter(|_| !s.trim().starts_with('_')),
         _ => None,
     }
 }

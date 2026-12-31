@@ -43,28 +43,17 @@ pub fn encode(frames: &[u32]) -> String {
 }
 
 pub fn decode(text: &str) -> Option<Vec<u32>> {
-    text.split(',')
-        .filter(|x| !x.is_empty())
-        .map(|x| x.trim().parse::<i64>().ok().map(|n| n as u32))
-        .collect()
+    text.split(',').filter(|x| !x.is_empty()).map(|x| x.trim().parse::<i64>().ok().map(|n| n as u32)).collect()
 }
 
 /// The best-offset fraction of frames that agree within BIT_THRESH bits (0 to 1).
 pub fn similarity(a: &[u32], b: &[u32]) -> f64 {
     (-MAX_OFFSET..=MAX_OFFSET)
         .filter_map(|off| {
-            let (aa, bb) = if off >= 0 {
-                (a.get(off as usize..)?, b)
-            } else {
-                (a, b.get((-off) as usize..)?)
-            };
+            let (aa, bb) = if off >= 0 { (a.get(off as usize..)?, b) } else { (a, b.get((-off) as usize..)?) };
             let n = aa.len().min(bb.len());
             (n >= MIN_OVERLAP).then(|| {
-                aa.iter()
-                    .zip(bb)
-                    .filter(|(x, y)| (*x ^ *y).count_ones() <= BIT_THRESH)
-                    .count() as f64
-                    / n as f64
+                aa.iter().zip(bb).filter(|(x, y)| (*x ^ *y).count_ones() <= BIT_THRESH).count() as f64 / n as f64
             })
         })
         .fold(0.0, f64::max)
@@ -72,11 +61,7 @@ pub fn similarity(a: &[u32], b: &[u32]) -> f64 {
 
 /// A library song of about this length whose stored fingerprint matches, by id and title.
 pub fn find_dup(conn: &Connection, duration: i64, frames: &[u32]) -> rusqlite::Result<Option<(i64, String)>> {
-    let near = if duration > 0 {
-        "AND t.duration_s BETWEEN ?1 - 15 AND ?1 + 15"
-    } else {
-        "AND ?1 = ?1"
-    };
+    let near = if duration > 0 { "AND t.duration_s BETWEEN ?1 - 15 AND ?1 + 15" } else { "AND ?1 = ?1" };
     let songs = rows(
         conn,
         &format!("SELECT t.id, t.title, t.fingerprint FROM tracks t WHERE {LIVE} AND t.fingerprint IS NOT NULL {near}"),

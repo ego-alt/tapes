@@ -119,10 +119,7 @@ pub const RG_REFERENCE_LUFS: f64 = -18.0;
 pub fn replaygain(path: &Path, song: (f64, f64), album: Option<(f64, f64)>) -> Result<()> {
     let mut tag = read(path)?;
     let mut put = |key: &str, value: String| {
-        tag.add_frame(id3::frame::ExtendedText {
-            description: key.into(),
-            value,
-        });
+        tag.add_frame(id3::frame::ExtendedText { description: key.into(), value });
     };
     let gain = |lufs: f64| format!("{:+.2} dB", RG_REFERENCE_LUFS - lufs);
     let peak = |db: f64| format!("{:.6}", 10f64.powf(db / 20.0));
@@ -142,10 +139,8 @@ pub fn update(path: &Path, fields: &[(Field, String)], keep_filled: bool) -> Res
     let mut tag = read(path)?;
     let mut changed = false;
     for (field, value) in fields.iter().filter(|(_, v)| !v.is_empty()) {
-        let current = tag
-            .get(field.frame())
-            .and_then(|f| f.content().text())
-            .map(|t| t.split('\0').next().unwrap_or(""));
+        let current =
+            tag.get(field.frame()).and_then(|f| f.content().text()).map(|t| t.split('\0').next().unwrap_or(""));
         let current = current.unwrap_or("");
         if current == value || (keep_filled && !current.is_empty()) {
             continue;

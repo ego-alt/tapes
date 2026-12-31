@@ -27,10 +27,7 @@ pub struct Pool {
 
 impl Pool {
     pub fn new(path: PathBuf) -> Arc<Pool> {
-        Arc::new(Pool {
-            path,
-            idle: Mutex::new(Vec::new()),
-        })
+        Arc::new(Pool { path, idle: Mutex::new(Vec::new()) })
     }
 
     /// A connection: an idle one, or a new one when all are busy.
@@ -40,10 +37,7 @@ impl Pool {
             Some(c) => c,
             None => open(&self.path)?,
         };
-        Ok(Db {
-            conn: Some(conn),
-            pool: self.clone(),
-        })
+        Ok(Db { conn: Some(conn), pool: self.clone() })
     }
 }
 
@@ -110,9 +104,7 @@ pub fn value(v: &Value) -> rusqlite::types::Value {
     match v {
         Value::Null => Sql::Null,
         Value::Bool(b) => Sql::Integer(i64::from(*b)),
-        Value::Number(n) => n
-            .as_i64()
-            .map_or_else(|| Sql::Real(n.as_f64().unwrap_or_default()), Sql::Integer),
+        Value::Number(n) => n.as_i64().map_or_else(|| Sql::Real(n.as_f64().unwrap_or_default()), Sql::Integer),
         Value::String(s) => Sql::Text(s.clone()),
         other => Sql::Text(other.to_string()),
     }

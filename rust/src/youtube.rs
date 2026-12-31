@@ -20,9 +20,7 @@ pub fn video_id(url: &str) -> Option<String> {
     if u.host_str().unwrap_or("").contains("youtu.be") {
         return Some(u.path().trim_start_matches('/').to_string()).filter(|s| !s.is_empty());
     }
-    u.query_pairs()
-        .find(|(k, v)| k == "v" && !v.is_empty())
-        .map(|(_, v)| v.into_owned())
+    u.query_pairs().find(|(k, v)| k == "v" && !v.is_empty()).map(|(_, v)| v.into_owned())
 }
 
 /// A single video's link reduced to its canonical watch link (list= and the rest dropped).
@@ -39,14 +37,8 @@ pub fn ytdlp() -> String {
 pub async fn flat_playlist_json(url: &str, end: usize, timeout: Duration) -> Option<Value> {
     let proxy = crate::net::proxy_url().await.ok()?;
     let mut cmd = tokio::process::Command::new(ytdlp());
-    cmd.args([
-        "--flat-playlist",
-        "--dump-single-json",
-        "--no-warnings",
-        "--playlist-end",
-        &end.to_string(),
-    ])
-    .args(["--proxy", &proxy, url]);
+    cmd.args(["--flat-playlist", "--dump-single-json", "--no-warnings", "--playlist-end", &end.to_string()])
+        .args(["--proxy", &proxy, url]);
     let out = crate::run::output(&mut cmd, timeout).await?;
     if !out.status.success() {
         return None;
@@ -58,11 +50,7 @@ pub async fn flat_playlist_json(url: &str, end: usize, timeout: Duration) -> Opt
 pub async fn search(query: &str, limit: usize) -> Option<Vec<Value>> {
     let data = flat_playlist_json(&format!("ytsearch{limit}:{query}"), limit, Duration::from_secs(60)).await?;
     let text = |e: &Value, a: &str, b: &str| {
-        e[a].as_str()
-            .filter(|s| !s.is_empty())
-            .or(e[b].as_str())
-            .unwrap_or("")
-            .to_string()
+        e[a].as_str().filter(|s| !s.is_empty()).or(e[b].as_str()).unwrap_or("").to_string()
     };
     Some(
         data["entries"]
@@ -92,10 +80,7 @@ mod tests {
         assert!(is_youtube("https://www.youtube.com/watch?v=abc"));
         assert!(is_youtube("https://music.youtube.com/playlist?list=x"));
         assert!(!is_youtube("https://notyoutube.com/x"));
-        assert_eq!(
-            canonical_watch_url("https://youtu.be/abc?t=3"),
-            "https://www.youtube.com/watch?v=abc"
-        );
+        assert_eq!(canonical_watch_url("https://youtu.be/abc?t=3"), "https://www.youtube.com/watch?v=abc");
         assert_eq!(
             canonical_watch_url("https://www.youtube.com/watch?v=abc&list=PL1"),
             "https://www.youtube.com/watch?v=abc"

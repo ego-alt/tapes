@@ -31,18 +31,11 @@ pub async fn measure_loudness(path: &Path) -> Option<(f64, f64)> {
     let text = String::from_utf8_lossy(&out.stderr);
     let last = |r: &fancy_regex::Regex, s: &str| r.captures_iter(s).flatten().last().map(|c| group(&c, 1).to_string());
     let lufs = last(re!(r"I:\s+(-?[\d.]+|-inf)\s+LUFS"), &text)?;
-    let peak = last(
-        re!(r"True peak:\s+Peak:\s+(-?[\d.]+|-inf)\s+dBFS"),
-        &sub(re!(r"\s+"), &text, " "),
-    )?;
+    let peak = last(re!(r"True peak:\s+Peak:\s+(-?[\d.]+|-inf)\s+dBFS"), &sub(re!(r"\s+"), &text, " "))?;
     if lufs.contains("inf") {
         return None;
     }
-    let peak = if peak.contains("inf") {
-        -70.0
-    } else {
-        peak.parse().ok()?
-    };
+    let peak = if peak.contains("inf") { -70.0 } else { peak.parse().ok()? };
     Some((lufs.parse().ok()?, peak))
 }
 

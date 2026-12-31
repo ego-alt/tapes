@@ -57,14 +57,7 @@ pub fn by_ids(conn: &Connection, uid: i64, ids: &[i64]) -> rusqlite::Result<Vec<
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    Ok(in_order(
-        ids,
-        episodes(
-            conn,
-            &format!("WHERE e.user_id = ?1 AND e.id IN ({})", id_list(ids)),
-            &[&uid],
-        )?,
-    ))
+    Ok(in_order(ids, episodes(conn, &format!("WHERE e.user_id = ?1 AND e.id IN ({})", id_list(ids)), &[&uid])?))
 }
 
 /// One show's episodes (or the loose ones'), newest first by date. YouTube's have none, so
@@ -118,15 +111,13 @@ pub fn upsert_episodes(
     show_id: Option<i64>,
     metas: &[EpisodeMeta],
 ) -> rusqlite::Result<usize> {
-    let mut seen: std::collections::HashSet<String> = rows(
-        conn,
-        "SELECT guid FROM episodes WHERE user_id = ?1 AND show_id IS ?2",
-        params![uid, show_id],
-        |r| r.get::<_, Option<String>>(0),
-    )?
-    .into_iter()
-    .flatten()
-    .collect();
+    let mut seen: std::collections::HashSet<String> =
+        rows(conn, "SELECT guid FROM episodes WHERE user_id = ?1 AND show_id IS ?2", params![uid, show_id], |r| {
+            r.get::<_, Option<String>>(0)
+        })?
+        .into_iter()
+        .flatten()
+        .collect();
     let mut insert = conn.prepare_cached(
         "INSERT INTO episodes (user_id, show_id, guid, title, source_url, source_type, channel_id, duration_s, \
          description, published_at, status, position_s, played) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 'new', 0, 0)",
@@ -166,20 +157,15 @@ pub async fn download_show_image(image_url: &str, cover_dir: &Path, show_id: i64
 
 /// Read a followed show's feed again and add its new episodes. How many were new.
 pub async fn refresh_show(pool: &std::sync::Arc<Pool>, sid: i64) -> Result<usize, FeedError> {
-    let (uid, url, kind): (i64, String, String) = one(
-        &*pool.get()?,
-        "SELECT user_id, source_url, source_type FROM shows WHERE id = ?1",
-        [sid],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-    )?
-    .ok_or_else(|| FeedError::Unreadable("no such show".into()))?;
+    let (uid, url, kind): (i64, String, String) =
+        one(&*pool.get()?, "SELECT user_id, source_url, source_type FROM shows WHERE id = ?1", [sid], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+        })?
+        .ok_or_else(|| FeedError::Unreadable("no such show".into()))?;
     let (_, metas) = feeds::parse_feed(&url, &kind).await?;
     let db = pool.get()?;
     let added = upsert_episodes(&db, uid, Some(sid), &metas)?;
-    db.execute(
-        "UPDATE shows SET last_refreshed_at = ?1 WHERE id = ?2",
-        params![db_stamp(now()), sid],
-    )?;
+    db.execute("UPDATE shows SET last_refreshed_at = ?1 WHERE id = ?2", params![db_stamp(now()), sid])?;
     Ok(added)
 }
 
@@ -224,10 +210,7 @@ pub async fn refresh_loop(pool: std::sync::Arc<Pool>) {
 
 /// An episode's title as a file name: word characters, dashes and spaces (as underscores).
 fn slug(text: &str) -> String {
-    let kept: String = text
-        .chars()
-        .filter(|c| c.is_alphanumeric() || *c == '_' || *c == '-' || *c == ' ')
-        .collect();
+    let kept: String = text.chars().filter(|c| c.is_alphanumeric() || *c == '_' || *c == '-' || *c == ' ').collect();
     let s: String = kept.trim().replace(' ', "_").chars().take(60).collect();
     if s.is_empty() { "episode".into() } else { s }
 }
@@ -246,9 +229,7 @@ pub fn episode_target(
     let ext = if source_type == "youtube" {
         "mp3".to_string()
     } else {
-        let path = reqwest::Url::parse(source_url)
-            .map(|u| u.path().to_string())
-            .unwrap_or_default();
+        let path = reqwest::Url::parse(source_url).map(|u| u.path().to_string()).unwrap_or_default();
         Path::new(&path)
             .extension()
             .map(|e| e.to_string_lossy().to_lowercase())

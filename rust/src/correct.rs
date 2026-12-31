@@ -85,11 +85,7 @@ impl Correction {
 }
 
 fn text(raw: &Value, key: &str) -> Option<String> {
-    raw[key]
-        .as_str()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(String::from)
+    raw[key].as_str().map(str::trim).filter(|v| !v.is_empty()).map(String::from)
 }
 
 fn int_in(raw: &Value, key: &str, low: i64, high: i64) -> Option<i64> {
@@ -101,22 +97,13 @@ fn year(raw: &Value) -> Option<i64> {
 }
 
 fn normalize(raw: &Value) -> Correction {
-    let enriched: Vec<&str> = raw["enriched"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .collect();
+    let enriched: Vec<&str> = raw["enriched"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
     let flagged = |name: &str| enriched.contains(&name);
     let album = text(raw, "album").filter(|_| flagged("album"));
     Correction {
         title: text(raw, "title"),
         artist: text(raw, "artist"),
-        confidence: raw["confidence"]
-            .as_str()
-            .filter(|c| !c.is_empty())
-            .unwrap_or("low")
-            .to_string(),
+        confidence: raw["confidence"].as_str().filter(|c| !c.is_empty()).unwrap_or("low").to_string(),
         track_no: int_in(raw, "track_no", 0, 1000).filter(|_| album.is_some()),
         album,
         year: year(raw).filter(|_| flagged("year")),
@@ -128,15 +115,7 @@ fn normalize(raw: &Value) -> Correction {
 /// Ask about `meta` with the named tool; Err only when the model gave no answer (worth
 /// asking again later). A refusal is logged and answers None.
 async fn ask(tool: &str, system: &str, text: &str, max_tokens: u32) -> Result<Option<Value>, LlmError> {
-    match llm::ask(
-        PROMPTS[system].as_str().unwrap_or_default(),
-        &PROMPTS[tool],
-        text,
-        max_tokens,
-        TIMEOUT,
-    )
-    .await
-    {
+    match llm::ask(PROMPTS[system].as_str().unwrap_or_default(), &PROMPTS[tool], text, max_tokens, TIMEOUT).await {
         Err(LlmError::Refused(why)) => {
             eprintln!("the model refused a {tool} question ({why})");
             Ok(None)
@@ -147,24 +126,13 @@ async fn ask(tool: &str, system: &str, text: &str, max_tokens: u32) -> Result<Op
 
 /// The model's correction of one song, or None when it answered with nothing usable.
 pub async fn correct_track(meta: &Meta) -> Result<Option<Correction>, LlmError> {
-    Ok(ask("track_tool", "track_system", &meta.text(), 512)
-        .await?
-        .map(|raw| normalize(&raw)))
+    Ok(ask("track_tool", "track_system", &meta.text(), 512).await?.map(|raw| normalize(&raw)))
 }
 
 /// An album's (year, genre), each None unless the model is certain.
 pub async fn album_facts(artist: &str, album: &str) -> Result<(Option<i64>, Option<String>), LlmError> {
-    let raw = ask(
-        "album_tool",
-        "album_system",
-        &format!("Album: {album}\nArtist: {artist}"),
-        128,
-    )
-    .await?
-    .unwrap_or_default();
-    let genre = raw["genre"]
-        .as_str()
-        .map(|g| g.trim().chars().take(40).collect::<String>())
-        .filter(|g| !g.is_empty());
+    let raw =
+        ask("album_tool", "album_system", &format!("Album: {album}\nArtist: {artist}"), 128).await?.unwrap_or_default();
+    let genre = raw["genre"].as_str().map(|g| g.trim().chars().take(40).collect::<String>()).filter(|g| !g.is_empty());
     Ok((year(&raw), genre))
 }

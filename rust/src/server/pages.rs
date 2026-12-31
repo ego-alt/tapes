@@ -40,10 +40,7 @@ fn url_for(app: &App, root: &str, endpoint: &str, args: &Kwargs) -> Result<Strin
         "podcasts.show_cover" => format!("/podcast/cover/show/{}", arg("sid")?),
         "podcasts.episode_cover" => format!("/podcast/cover/episode/{}", arg("eid")?),
         other => {
-            return Err(minijinja::Error::new(
-                minijinja::ErrorKind::InvalidOperation,
-                format!("no route {other}"),
-            ));
+            return Err(minijinja::Error::new(minijinja::ErrorKind::InvalidOperation, format!("no route {other}")));
         }
     };
     args.assert_all_used()?;
@@ -66,9 +63,7 @@ pub async fn index(s: Session, headers: HeaderMap) -> Result<Response, Abort> {
     let mut env = app.templates.clone();
     let weak = std::sync::Arc::downgrade(app);
     env.add_function("url_for", move |endpoint: String, args: Kwargs| {
-        let app = weak
-            .upgrade()
-            .ok_or_else(|| minijinja::Error::from(minijinja::ErrorKind::InvalidOperation))?;
+        let app = weak.upgrade().ok_or_else(|| minijinja::Error::from(minijinja::ErrorKind::InvalidOperation))?;
         url_for(&app, &root, &endpoint, &args).map(Value::from_safe_string)
     });
     let page = env.get_template("index.html").and_then(|t| t.render(()));
@@ -93,11 +88,7 @@ pub async fn manifest(State(app): State<Shared>, headers: HeaderMap) -> Response
             {"src": icon("icon-maskable-512.png"), "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
         ],
     });
-    with_header(
-        reply_json(StatusCode::OK, &body),
-        header::CONTENT_TYPE,
-        "application/manifest+json",
-    )
+    with_header(reply_json(StatusCode::OK, &body), header::CONTENT_TYPE, "application/manifest+json")
 }
 
 /// The service worker, with the static files' version in it. Always checked again, so an
@@ -105,10 +96,7 @@ pub async fn manifest(State(app): State<Shared>, headers: HeaderMap) -> Response
 pub async fn service_worker(State(app): State<Shared>) -> Result<Response, Abort> {
     let script = std::fs::read_to_string(app.config.root.join("static/js/sw.js")).map_err(anyhow::Error::from)?;
     Ok((
-        [
-            (header::CONTENT_TYPE, "application/javascript; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-cache"),
-        ],
+        [(header::CONTENT_TYPE, "application/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")],
         script.replace("__VERSION__", &app.static_version),
     )
         .into_response())

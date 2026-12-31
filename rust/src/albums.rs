@@ -55,13 +55,7 @@ fn strip_decor(title: &str) -> (String, bool) {
         ),
         title,
     );
-    let mut t = sub(
-        re!(r"[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{fe0f}\x{200d}]+"),
-        title,
-        "",
-    )
-    .trim()
-    .to_string();
+    let mut t = sub(re!(r"[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{fe0f}\x{200d}]+"), title, "").trim().to_string();
     if let Some(m) = caps(re!(r#"^['‘"“](.+?)['’"”]\s*(?:by\s+.+)?$"#), &t) {
         t = group(&m, 1).to_string();
     }
@@ -75,24 +69,15 @@ fn strip_decor(title: &str) -> (String, bool) {
         inner.is_empty()
             || hit(re!(&format!("(?i)^(?:{})$", decor_tail())), &format!(" {inner}"))
             || hit(re!(&format!("(?i)^(?:{DECOR_WORDS})$")), inner)
-            || hit(
-                re!(r"(?i)^(?:full\s+album|album)\s*[-–—]\s*(?:clean|explicit|(?:19|20)\d{2})$"),
-                inner,
-            )
+            || hit(re!(r"(?i)^(?:full\s+album|album)\s*[-–—]\s*(?:clean|explicit|(?:19|20)\d{2})$"), inner)
             || hit(re!(r"(?i)^full\s+album\b"), inner)
     };
     loop {
         let next = sub_with(re!(r"(?i)\s*[\(\[]\s*(?:[^()\[\]]*?)\s*[\)\]]"), &t, |c| {
             let whole = group(c, 0);
-            if decor(strip(whole, " ()[]")) {
-                String::new()
-            } else {
-                whole.to_string()
-            }
+            if decor(strip(whole, " ()[]")) { String::new() } else { whole.to_string() }
         });
-        let next = sub(re!(&format!("(?i){}", decor_tail())), next.trim(), "")
-            .trim()
-            .to_string();
+        let next = sub(re!(&format!("(?i){}", decor_tail())), next.trim(), "").trim().to_string();
         if next == t {
             break;
         }
@@ -160,11 +145,7 @@ pub fn parse_playlist_title(title: &str, artist: &str) -> (Option<String>, bool,
     for quote in quotes {
         let Some(q) = caps(quote, &t) else { continue };
         let part = |name: &str| q.name(name).map_or("", |m| m.as_str());
-        let rest = [part("pre"), part("post")]
-            .into_iter()
-            .filter(|x| !x.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ");
+        let rest = [part("pre"), part("post")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
         let rest = sub(re!(r"['’]s$"), strip(rest.trim(), " -–—:|"), "").trim().to_string();
         if rest.is_empty() || named(&rest) || marked {
             return (Some(part("album").trim().to_string()), !rest.is_empty(), marked);
@@ -198,15 +179,8 @@ pub fn parse_playlist_title(title: &str, artist: &str) -> (Option<String>, bool,
         }
     }
     let head = format!(r"(?i)^{}\s+(.+)$", fancy_regex::escape(artist));
-    if let Some(rest) = Regex::new(&head)
-        .ok()
-        .and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string()))
-    {
-        let rest = sub(
-            re!(r"(?i)^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+"),
-            &rest,
-            "",
-        );
+    if let Some(rest) = Regex::new(&head).ok().and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string())) {
+        let rest = sub(re!(r"(?i)^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+"), &rest, "");
         return (Some(unquote(&rest)), true, marked);
     }
     let words: Vec<&str> = t.split_whitespace().collect();
@@ -238,9 +212,7 @@ pub fn guess(ctx: &Playlist, artist: &str) -> Option<Guess> {
         return None;
     }
     if hit(ytm_album(), &ctx.id) {
-        let album = sub(re!(r"(?i)^(?:album|single|ep)\s*[-–—:]\s*"), &ctx.title, "")
-            .trim()
-            .to_string();
+        let album = sub(re!(r"(?i)^(?:album|single|ep)\s*[-–—:]\s*"), &ctx.title, "").trim().to_string();
         return (!album.is_empty()).then_some(Guess { album, trusted: true });
     }
     if hit(re!(r"^(?:UU|RD|LL|FL|UL)"), &ctx.id) {
@@ -251,10 +223,7 @@ pub fn guess(ctx: &Playlist, artist: &str) -> Option<Guess> {
     let owner_is_artist = !artist.is_empty()
         && !ctx.owner.is_empty()
         && (same_artist(&ctx.owner, artist) || find_artist(&ctx.owner, &[artist.to_string()]).is_some());
-    Some(Guess {
-        album,
-        trusted: named || owner_is_artist || marked,
-    })
+    Some(Guess { album, trusted: named || owner_is_artist || marked })
 }
 
 /// The album this rip belongs to, from its playlist alone, or None.
@@ -302,12 +271,6 @@ mod tests {
                 wrong.push(format!("{:?} / {artist:?}\n    want {want}\n    got  {got}", ctx.title));
             }
         }
-        assert!(
-            wrong.is_empty(),
-            "{} of {} differ:\n{}",
-            wrong.len(),
-            cases.len(),
-            wrong.join("\n")
-        );
+        assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
     }
 }
