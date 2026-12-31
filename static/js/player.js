@@ -222,7 +222,7 @@
   // How All Tracks and Singles can be ordered (the tape's ⋯ menu).
   const SORTS = [["default", "By artist"], ["added", "Recently added"], ["played", "Recently played"], ["most", "Most played"]];
   let shuffleOn = localStorage.getItem("tapes-shuffle") === "1";
-  let repeatMode = localStorage.getItem("tapes-repeat") || "off"; // off | all | one
+  let repeatMode = shuffleOn ? "off" : localStorage.getItem("tapes-repeat") || "off"; // off | all | one: never with shuffle
   let trackParent = "shelf";  // where tracks-view "back" returns: shelf | albums | artists
   let browseRows = [];        // current album/artist browse list
   let currentBrowse = null;   // "albums" | "artists" | null
@@ -1655,8 +1655,6 @@
   function setShuffle(on) {
     shuffleOn = on;
     localStorage.setItem("tapes-shuffle", on ? "1" : "0");
-    $("shuffleBtn").classList.toggle("active", on);
-    $("shuffleBtn").setAttribute("aria-pressed", String(on));
     const cur = currentTrack();
     if (!cur) return;
     if (on) {
@@ -1670,20 +1668,25 @@
     savePlaystate();
     updateUpNext();
   }
-  function cycleRepeat() {
-    repeatMode = repeatMode === "off" ? "all" : repeatMode === "all" ? "one" : "off";
+  // One toggle for the play order: in order, shuffled, the list again and again, or one song again.
+  const ORDERS = { off: ["In order", "shuffle"], shuffle: ["Shuffle", "shuffle"], all: ["Repeat all", "repeat"],
+                   one: ["Repeat one", "repeatOne"] };
+  const playOrder = () => (shuffleOn ? "shuffle" : repeatMode);
+  function setOrder(mode) {
+    if (mode === "shuffle" || shuffleOn) setShuffle(mode === "shuffle");
+    repeatMode = mode === "all" || mode === "one" ? mode : "off";
     localStorage.setItem("tapes-repeat", repeatMode);
-    updateRepeatBtn();
-    prefetchNext();   // what follows depends on the repeat mode
+    updateOrderBtn();
+    prefetchNext();   // what follows depends on the order
     keepPlayingIfEnding();
   }
-  function updateRepeatBtn() {
-    const b = $("repeatBtn");
-    b.classList.toggle("active", repeatMode !== "off");
-    b.setAttribute("aria-pressed", String(repeatMode !== "off"));
-    b.innerHTML = repeatMode === "one" ? ICONS.repeatOne : ICONS.repeat;
-    b.title = repeatMode === "one" ? "Repeat one"
-      : repeatMode === "all" ? "Repeat all" : "Repeat";
+  function updateOrderBtn() {
+    const mode = playOrder(), [label, icon] = ORDERS[mode], b = $("orderBtn");
+    b.classList.toggle("active", mode !== "off");
+    b.setAttribute("aria-pressed", String(mode !== "off"));
+    b.innerHTML = ICONS[icon];
+    b.title = label;
+    b.setAttribute("aria-label", label);
   }
 
   // ---------- queue editing ----------
@@ -2694,7 +2697,7 @@
     if (jolts.length < 2) return;
     jolts = [];
     lastShuffle = now;
-    setShuffle(true);
+    setOrder("shuffle");
     showHint(ICONS.shuffle, "Shuffled");
   });
 
@@ -2715,8 +2718,10 @@
   sideways.addEventListener("change", onSideways);
   onSideways();
   DeckFX.meter.attach(audio);
-  $("shuffleBtn").addEventListener("click", () => setShuffle(!shuffleOn));
-  $("repeatBtn").addEventListener("click", cycleRepeat);
+  $("orderBtn").addEventListener("click", () => {
+    const modes = Object.keys(ORDERS);
+    setOrder(modes[(modes.indexOf(playOrder()) + 1) % modes.length]);
+  });
   async function setSort(v) {
     if (!currentTape) return;
     currentSort = v;
@@ -3136,14 +3141,11 @@
   playBtn.innerHTML = ICONS.play;
   $("nextBtn").innerHTML = ICONS.next;
   $("miniNext").innerHTML = ICONS.next;
-  $("shuffleBtn").innerHTML = ICONS.shuffle;
   $("radioBtn").innerHTML = ICONS.radio;
   $("radioBtn").addEventListener("click", startRadio);
   $("upnextIco").innerHTML = ICONS.list;
   $("upnextCaret").innerHTML = ICONS.chevronUp;
-  $("shuffleBtn").classList.toggle("active", shuffleOn);
-  $("shuffleBtn").setAttribute("aria-pressed", String(shuffleOn));
-  updateRepeatBtn();
+  updateOrderBtn();
   updateEpFilterBtns();
   enableReorder($("trackList"), onTrackReorder);
   enableReorder($("queueList"), onQueueReorder);
