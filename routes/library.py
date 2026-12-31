@@ -259,6 +259,24 @@ def artists():
     return jsonify([{"name": a, "count": c} for a, c in rows])
 
 
+@library_blueprint.route("/api/metadata/enrich", methods=["POST"])
+@login_required
+def start_metadata_enrich():
+    """Start the library metadata pass in the background (admin only)."""
+    _require_admin("Only an admin can run a metadata pass over the library.")
+    import metadata_ops
+    metadata_ops.start_enrich(current_app._get_current_object())
+    return jsonify(metadata_ops.enrich_state())
+
+
+@library_blueprint.route("/api/metadata/enrich")
+@login_required
+def metadata_enrich_progress():
+    """How the library metadata pass is doing: running, done, total."""
+    import metadata_ops
+    return jsonify(metadata_ops.enrich_state())
+
+
 def _resolve_artist_name(old, new):
     """The name a rename will actually use: snapped onto an existing spelling it
     normalizes to (the canonical-override behaviour), excluding the old name."""
