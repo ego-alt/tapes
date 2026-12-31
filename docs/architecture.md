@@ -11,7 +11,6 @@ One Rust binary (`rust/`) serves the page, the API and the files, and runs the b
 | `jobs.rs` | the rip queue: yt-dlp (the standalone build) behind a local proxy that refuses the home network, then tags, art, fingerprints and loudness |
 | `cleaning.rs`, `albums.rs`, `correct.rs` | tag clean-up: the rules first, then the stack's model where it's sure |
 | `podcasts.rs`, `feeds.rs` | shows from RSS, Atom or YouTube, refreshed every six hours |
-| `spotify.rs` | an export's playlists as tapes, its history as plays, missing songs searched for and ripped |
 | `audio.rs`, `mp3.rs` | loudness (EBU R128 by ffmpeg) and gapless figures, written as ReplayGain tags |
 
 The schema is `schema.sql`, made on first start where it isn't there yet. A schema change goes into the binary.

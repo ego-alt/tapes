@@ -28,7 +28,6 @@ mod run;
 mod scan;
 mod search;
 mod server;
-mod spotify;
 mod tags;
 mod text;
 mod trash;

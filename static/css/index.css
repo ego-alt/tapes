@@ -61,18 +61,18 @@ body {
 .lib-bar:has(+ .slot:not([hidden])), .list-bar:has(+ .search-wrap:not([hidden])) { box-shadow: none; transition: box-shadow 70ms ease; }
 .list-bar { padding-left: var(--space-1); }
 /* Recessed wells: the element is the rim, ::before the well. */
-.slot-well, .search-wrap, .sp-drop {
+.slot-well, .search-wrap {
     position: relative;
     background: linear-gradient(var(--color-recess-rim-top), var(--color-well-lip));
 }
-.slot-well::before, .search-wrap::before, .sp-drop::before {
+.slot-well::before, .search-wrap::before {
     content: "";
     position: absolute;
     inset: 0 0 1px;
     background: linear-gradient(var(--color-recess-shade), transparent 14px), var(--surface-inner);
     pointer-events: none;
 }
-.slot-well > *, .search-wrap > *, .sp-drop > * { position: relative; z-index: 1; }
+.slot-well > *, .search-wrap > * { position: relative; z-index: 1; }
 
 /* Drawers (the slot, list searches, menus) slide open from nothing and shut
    before they're hidden. Their contents are pinned to the moving bottom edge, so
@@ -341,13 +341,13 @@ body {
 }
 .sidebar.loading::after { opacity: 1; animation: loading-bar 1s ease-in-out infinite; }
 .sidebar.loading .shelf, .sidebar.loading .tracks-view, .sidebar.loading .browse-view,
-.sidebar.loading .podcasts-view, .sidebar.loading .episodes-view, .sidebar.loading .spotify-view { opacity: 0.55; transition: opacity 0.15s; }
+.sidebar.loading .podcasts-view, .sidebar.loading .episodes-view { opacity: 0.55; transition: opacity 0.15s; }
 @keyframes loading-bar { from { left: -30%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .sidebar.loading::after { animation: none; left: 0; width: 100%; opacity: 0.6; } }
 .list-more { height: 1px; list-style: none; }
 
 /* ---- shelf ---- */
-.shelf, .tracks-view, .browse-view, .podcasts-view, .episodes-view, .spotify-view {
+.shelf, .tracks-view, .browse-view, .podcasts-view, .episodes-view {
     display: flex; flex-direction: column; min-height: 0; flex: 1;
 }
 
@@ -390,14 +390,6 @@ body {
 .shelf-row:hover { background: var(--track-hover); }
 .shelf-sep { height: 1px; margin: var(--space-2) var(--space-3); background: var(--color-recess-rim-top); box-shadow: 0 1px 0 var(--color-recess-rim-bottom); list-style: none; }   /* engraved, like a menu's */
 .shelf-ico { width: 18px; text-align: center; color: var(--color-accent); }
-/* A Spotify import: the export goes into a well like the slot's; what came in is a readout under it. */
-.sp-drop { list-style: none; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
-.sp-drop label { display: block; padding: var(--space-4) calc(var(--space-3) + var(--space-2)); color: var(--color-text-muted); font-size: var(--text-sm); cursor: pointer; transition: color 0.12s ease; }
-.sp-drop b { display: block; color: var(--color-text-secondary); font-weight: 600; transition: color 0.12s ease; }
-.sp-drop label:hover b, .sp-drop.over b { color: var(--color-text-primary); }
-.sp-stats { list-style: none; padding: var(--space-3) var(--space-3) var(--space-1); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); }
-.sp-tag { font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; margin-left: auto; }
-.sp-tag.ripping { color: var(--color-accent); }
 /* "Because you played": a row of picks per seed, scrolling sideways. */
 .because { list-style: none; padding-block: var(--space-1); }
 .because-head b { color: var(--color-accent); font-weight: 600; }

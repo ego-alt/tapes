@@ -38,8 +38,8 @@ pub struct App {
 
 pub type Shared = Arc<App>;
 
-/// The largest request body taken: a Spotify export with years of history, or a cover.
-const UPLOAD_LIMIT: usize = 512 * 1024 * 1024;
+/// The largest request body taken: an album's cover.
+const UPLOAD_LIMIT: usize = 32 * 1024 * 1024;
 
 pub async fn serve(config: Config, port: u16) -> Result<()> {
     std::fs::create_dir_all(config.cover_dir())?;
@@ -58,9 +58,6 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     }
     if config.audio_analysis {
         tokio::spawn(crate::audio::backfill(pool.clone(), config.clone()));
-    }
-    if config.spotify_wanted {
-        tokio::spawn(crate::spotify::wanted_loop(pool.clone(), jobs.clone()));
     }
     let app = Arc::new(App { pool, jobs, config, templates, static_version });
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
@@ -119,7 +116,6 @@ fn router(app: Shared) -> Router {
         .route("/api/downloads", get(imports::list_jobs).post(imports::create_job))
         .route("/api/downloads/stream", get(imports::stream_jobs))
         .route("/api/downloads/{id}", delete(imports::dismiss_job))
-        .route("/api/spotify", get(imports::spotify_summary).post(imports::spotify_import))
         .route("/api/metadata/enrich", get(imports::enrich_progress).post(imports::start_enrich))
         .route("/stream/{id}", get(stream::stream))
         .route("/cover/{id}", get(stream::cover))

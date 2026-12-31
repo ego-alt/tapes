@@ -98,7 +98,6 @@
     [() => !$("tracksView").hidden, () => $("backBtn").click()],
     [() => !$("browseView").hidden, () => $("browseBack").click()],
     [() => !$("episodesView").hidden, () => $("epBack").click()],
-    [() => !$("spotifyView").hidden, () => $("spotifyBack").click()],
   ];
   let historyLive = false, historyDepth = 0, ignoredPops = 0;
   function syncHistory() {
@@ -311,83 +310,6 @@
     box.hidden = false;
   }
 
-  // ---------- a Spotify import (spotify.py) ----------
-  let spotify = null, spotifyTab = "tapes";
-  async function openSpotify() {
-    const tok = ++navToken;
-    let data;
-    try { data = await jget("api/spotify"); } catch (e) { toast(errText(e, "Couldn't open the Spotify import.")); return; }
-    if (tok !== navToken) return;
-    spotify = data;
-    renderSpotify();
-    showView("spotify");
-  }
-  async function importSpotify(file) {
-    const form = new FormData();
-    form.append("file", file);
-    $("spotifyList").querySelector(".sp-drop b").textContent = `Bringing in ${file.name}…`;
-    try {
-      const r = await fetch("api/spotify", { method: "POST", body: form });
-      if (!r.ok) throw await failure(r, "POST api/spotify");
-      spotify = await r.json();
-    } catch (e) { toast(errText(e, "Couldn't bring that export in.")); }
-    renderSpotify();
-  }
-  function spotifyRow(icon, title, sub, tag, open) {
-    const li = document.createElement("li");
-    li.className = "hit-row";
-    li.innerHTML = `${coverHtml(null, icon)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
-    li.querySelector(".browse-name").textContent = title;
-    li.querySelector(".browse-sub").textContent = sub;
-    if (tag) {
-      const t = document.createElement("span");
-      t.className = "sp-tag";
-      t.classList.toggle("ripping", tag === "ripping");
-      t.textContent = tag;
-      li.appendChild(t);
-    }
-    if (open) { li.tabIndex = 0; li.addEventListener("click", open); }
-    return li;
-  }
-  function renderSpotify() {
-    const d = spotify, el = $("spotifyList");
-    el.innerHTML = `<li class="sp-drop"><label><input type="file" accept=".zip,.json" hidden><b></b><span></span></label></li>`;
-    const drop = el.firstChild;
-    drop.querySelector("b").textContent = d.songs ? "Bring in a newer export" : "Drop your Spotify export here";
-    drop.querySelector("span").textContent = d.songs ? "Only what changed comes in: nothing is doubled."
-      : "The zip Spotify emails you (Account data, or Extended streaming history), or a JSON file from it.";
-    drop.querySelector("input").addEventListener("change", (e) => e.target.files[0] && importSpotify(e.target.files[0]));
-    drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
-    drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-    drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) importSpotify(e.dataTransfer.files[0]); });
-    if (!d.songs) return;
-    const stats = document.createElement("li");
-    stats.className = "sp-stats";
-    stats.textContent = `${Math.round((100 * d.matched.length) / d.songs)}% matched · ${plural(d.tapes.length, "tape")}`
-      + ` · ${d.wanted.length} wanted`;
-    const tabs = document.createElement("li");
-    tabs.className = "tabs";
-    [["tapes", "Tapes"], ["wanted", "Wanted"], ["matched", "Matched"]].forEach(([k, label]) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `tab${k === spotifyTab ? " active" : ""}`;
-      b.textContent = label;
-      b.addEventListener("click", () => { spotifyTab = k; renderSpotify(); });
-      tabs.appendChild(b);
-    });
-    el.append(stats, tabs);
-    const rows = spotifyTab === "tapes"
-      ? d.tapes.map((t) => spotifyRow(ICONS.tape, t.name, `${t.found} of ${t.total} found in Tapes`, "",
-        () => openTape(String(t.playlist_id), t.name, "user")))
-      : spotifyTab === "wanted" ? d.wanted.map((s) => spotifyRow(ICONS.note, s.title, s.artist, s.status))
-      : d.matched.map((_, i) => hitRow("songs", ICONS.note, d.matched, i));
-    if (!rows.length) {
-      el.insertAdjacentHTML("beforeend", `<div class="empty-note"></div>`);
-      el.lastChild.textContent = spotifyTab === "wanted" ? "Everything was found." : "Nothing here yet.";
-    }
-    el.append(...rows);
-  }
-
   // ---------- top-level Music / Podcasts mode ----------
   let mode = "music";
   function setMode(m) {
@@ -513,10 +435,9 @@
   // Going into a list, a dark slot opens under the tapped row with the list in it;
   // row and slot rise until the row clicks into the bar. Back runs in reverse.
   // Drawn with copies on a stage over the sidebar.
-  const LIST_TITLE = { tracks: "tapeTitle", browse: "browseTitle", episodes: "showTitle", spotify: "spotifyTitle" };
-  const LIST_VIEW = { tracks: "tracksView", browse: "browseView", episodes: "episodesView", spotify: "spotifyView" };
-  const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList",
-                    spotify: "spotifyList" };
+  const LIST_TITLE = { tracks: "tapeTitle", browse: "browseTitle", episodes: "showTitle" };
+  const LIST_VIEW = { tracks: "tracksView", browse: "browseView", episodes: "episodesView" };
+  const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList" };
   let currentView = "shelf", currentShown = "shelf", pending = null;
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const motionOff = () => reducedMotion() || !Element.prototype.animate;
@@ -771,11 +692,10 @@
     $("tracksView").hidden = name !== "tracks";
     $("podcastsView").hidden = name !== "podcasts";
     $("episodesView").hidden = name !== "episodes";
-    $("spotifyView").hidden = name !== "spotify";
     // Inside a tape, a browse list or a show, its own bar replaces the library's.
-    sidebar.classList.toggle("in-list", name === "tracks" || name === "browse" || name === "episodes" || name === "spotify");
+    sidebar.classList.toggle("in-list", name === "tracks" || name === "browse" || name === "episodes");
     // Depth: each level in is a step darker.
-    sidebar.dataset.depth = name === "browse" || name === "episodes" || name === "spotify" ? 1
+    sidebar.dataset.depth = name === "browse" || name === "episodes" ? 1
       : name === "tracks" ? (trackParent === "albums" || trackParent === "artists" ? 2 : 1) : 0;
     if (sidebar.classList.contains("in-list")) closeSlot();
     const back = scrollMem[scrollKey(name)], list = $(LIST_ID[name]);
@@ -2227,8 +2147,7 @@
     show: { hint: "Add show", icon: "podcast", type: "text", key: "done" },
   };
   // + adds to the tab you're on: songs and tapes under Music, shows under Podcasts.
-  // A choice with its own action (From Spotify) opens that instead of a field.
-  const SLOT_CHOICES = { music: [["rip", "Rip a song"], ["tape", "Add a tape"], ["spotify", "From Spotify", () => openSpotify()]],
+  const SLOT_CHOICES = { music: [["rip", "Rip a song"], ["tape", "Add a tape"]],
                          podcasts: [["follow", "Follow a podcast"], ["show", "Add a show"]] };
   const slotOpen = () => !!slot.dataset.mode;
   function setSlot(m) {
@@ -2271,13 +2190,12 @@
     const box = $("slotChoices");
     box.classList.remove("folding");
     box.innerHTML = "";
-    SLOT_CHOICES[mode].forEach(([m, label, act]) => {
+    SLOT_CHOICES[mode].forEach(([m, label]) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "slot-choice";
       b.textContent = label;
       b.addEventListener("click", () => {
-        if (act) { closeSlot(); act(); return; }
         // The other choice narrows away as the field fades in over them: no wait.
         b.classList.add("picked");
         box.classList.add("folding");
@@ -2755,7 +2673,6 @@
     try { browseRows = await jget(currentBrowse === "albums" ? "api/albums" : "api/artists"); applyBrowseSearch(); } catch (_) { /* keep the old list */ }
   });
   $("browseBack").addEventListener("click", () => showView("shelf"));
-  $("spotifyBack").addEventListener("click", () => { showView("shelf"); loadShelf(); });
   $("browseSearch").addEventListener("input", debounce(applyBrowseSearch, 120));
   let metaPolling = false, metaTimer = null;
   function resetMetaPanel() {

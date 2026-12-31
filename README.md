@@ -32,7 +32,6 @@ Eight designs in one palette of red, orange, mustard and brown on cream. An albu
 - **Searches** songs, albums, artists, shows and episodes at once, forgiving typos.
 - **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and by fingerprint.
 - **Cleans tags** by rules, then by the stack's model ([llm-caller](https://github.com/ego-alt/llm-caller)), retrying in the background when it's away. Covers come from MusicBrainz.
-- **Imports Spotify**: + → From Spotify takes the export. Playlists become tapes, missing songs are ripped into place, and history becomes plays.
 - **Podcasts**: RSS feeds and YouTube channels, checked every six hours.
 - **Offline**: keep a tape, song or episode on a device and it plays without a connection. The next few songs in the queue come down ahead of time, and a dropped download picks up where it stopped.
 - **Undo**: deletes wait 30 days in the trash.
@@ -54,7 +53,7 @@ Run from the repo's root folder (it serves `static/` and `templates/` from there
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model for tag cleaning; without all three, rules only |
 | `TAPES_ADMINS` | Who may delete songs and rename artists library-wide |
 | `MUSICBRAINZ_CONTACT` | Contact for MusicBrainz's user-agent policy |
-| `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `PODCAST_AUTO_REFRESH`, `SPOTIFY_WANTED` | `0` turns that background pass off |
+| `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `PODCAST_AUTO_REFRESH` | `0` turns that background pass off |
 
 ## Commands
 

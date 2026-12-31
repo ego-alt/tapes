@@ -126,33 +126,6 @@ CREATE TABLE IF NOT EXISTS download_jobs (
 	FOREIGN KEY(playlist_id) REFERENCES playlists (id), 
 	FOREIGN KEY(episode_id) REFERENCES episodes (id)
 );
-CREATE TABLE IF NOT EXISTS spotify_songs (
-	id INTEGER NOT NULL, 
-	user_id INTEGER NOT NULL, 
-	"key" VARCHAR NOT NULL, 
-	artist VARCHAR NOT NULL, 
-	title VARCHAR NOT NULL, 
-	album VARCHAR, 
-	track_id INTEGER, 
-	job_id INTEGER, 
-	missing BOOLEAN DEFAULT 0 NOT NULL, 
-	PRIMARY KEY (id), 
-	UNIQUE (user_id, "key"), 
-	FOREIGN KEY(user_id) REFERENCES users (id), 
-	FOREIGN KEY(track_id) REFERENCES tracks (id), 
-	FOREIGN KEY(job_id) REFERENCES download_jobs (id)
-);
-CREATE TABLE IF NOT EXISTS spotify_lists (
-	id INTEGER NOT NULL, 
-	user_id INTEGER NOT NULL, 
-	name VARCHAR NOT NULL, 
-	playlist_id INTEGER, 
-	songs TEXT DEFAULT '[]' NOT NULL, 
-	PRIMARY KEY (id), 
-	UNIQUE (user_id, name), 
-	FOREIGN KEY(user_id) REFERENCES users (id), 
-	FOREIGN KEY(playlist_id) REFERENCES playlists (id)
-);
 CREATE INDEX IF NOT EXISTS ix_tracks_deleted_at ON tracks (deleted_at);
 CREATE INDEX IF NOT EXISTS ix_tracks_album ON tracks (album);
 CREATE INDEX IF NOT EXISTS ix_tracks_source_url ON tracks (source_url);
@@ -173,7 +146,4 @@ CREATE INDEX IF NOT EXISTS ix_download_jobs_user_id ON download_jobs (user_id);
 CREATE INDEX IF NOT EXISTS ix_download_jobs_created_at ON download_jobs (created_at);
 CREATE INDEX IF NOT EXISTS ix_download_jobs_finished_at ON download_jobs (finished_at);
 CREATE INDEX IF NOT EXISTS ix_playlists_deleted_at ON playlists (deleted_at);
-CREATE INDEX IF NOT EXISTS ix_spotify_songs_user_id ON spotify_songs (user_id);
-CREATE INDEX IF NOT EXISTS ix_spotify_songs_job_id ON spotify_songs (job_id);
-CREATE INDEX IF NOT EXISTS ix_spotify_lists_user_id ON spotify_lists (user_id);
 INSERT INTO alembic_version SELECT 'f7c2a9d1e384' WHERE NOT EXISTS (SELECT 1 FROM alembic_version);

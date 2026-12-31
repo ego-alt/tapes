@@ -28,8 +28,6 @@ pub struct Config {
     pub audio_analysis: bool,
     /// Followed shows checked for new episodes every few hours.
     pub podcast_auto_refresh: bool,
-    /// Songs wanted from a Spotify import searched for and ripped in the background.
-    pub spotify_wanted: bool,
 }
 
 fn var(name: &str) -> Option<String> {
@@ -70,7 +68,6 @@ impl Config {
             fingerprint_dedup: on("FINGERPRINT_DEDUP", true),
             audio_analysis: on("AUDIO_ANALYSIS", true),
             podcast_auto_refresh: on("PODCAST_AUTO_REFRESH", true),
-            spotify_wanted: on("SPOTIFY_WANTED", true),
         }
     }
 

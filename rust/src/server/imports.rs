@@ -1,11 +1,11 @@
 //! Bringing music in: rips of links (the download panel and its live stream), YouTube
-//! searches, Spotify exports, and the library metadata pass.
+//! searches, and the library metadata pass.
 
 use std::collections::HashMap;
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{Multipart, Query};
+use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, params};
@@ -16,7 +16,7 @@ use super::{Abort, Found, Id, Session, json_body, no_content, ok_json, reply_jso
 use crate::clock::{db_stamp, now};
 use crate::db::{rows, tuple};
 use crate::library::{by_ids, new_tape, tape};
-use crate::{jobs, json, metadata, net, spotify, youtube};
+use crate::{jobs, json, metadata, net, youtube};
 
 /// How long a finished job stays in the panel (unless dismissed).
 const RECENT_MINUTES: i64 = 30;
@@ -180,33 +180,6 @@ pub async fn create_job(s: Session, headers: HeaderMap, body: Bytes) -> Result<R
         reply["paused"] = json!(paused);
     }
     Ok(reply_json(StatusCode::CREATED, &reply))
-}
-
-pub async fn spotify_summary(s: Session) -> Result<Response, Abort> {
-    Ok(ok_json(&spotify::summary(&s.db, s.user.id)?))
-}
-
-/// Bring in the export: the zip Spotify sends, or one of its JSON files, as `file`.
-pub async fn spotify_import(
-    s: Session,
-    form: Result<Multipart, axum::extract::multipart::MultipartRejection>,
-) -> Result<Response, Abort> {
-    let choose = || Abort::says(StatusCode::BAD_REQUEST, "Choose the export to bring in.");
-    let mut form = form.map_err(|_| choose())?;
-    let mut upload = None;
-    while let Some(field) =
-        form.next_field().await.map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "That file couldn't be read."))?
-    {
-        if field.name() == Some("file") && field.file_name().is_some() {
-            upload = Some(
-                field.bytes().await.map_err(|_| Abort::says(StatusCode::BAD_REQUEST, "That file couldn't be read."))?,
-            );
-            break;
-        }
-    }
-    let upload = upload.ok_or_else(choose)?;
-    spotify::import_export(&s.db, s.user.id, &upload).map_err(|why| Abort::says(StatusCode::BAD_REQUEST, why))?;
-    Ok(ok_json(&spotify::summary(&s.db, s.user.id)?))
 }
 
 /// Start the library metadata pass in the background (admin only).
