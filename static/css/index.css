@@ -748,7 +748,10 @@ body {
     .mini-fill { height: 100%; width: 0; background: var(--scrubber-fill); }
 
     /* 44px touch targets */
-    .tl-add { min-width: 44px; min-height: 44px; opacity: 1; }
+    /* + and ⋯ stay full height to tap but narrow, so the title gets the width. */
+    .tl-add { min-width: 30px; min-height: 44px; padding-inline: 0; opacity: 1; }
+    .track-list li { gap: var(--space-2); }
+    .tl-dur { min-width: 0; }
     .tape-mode { width: 44px; height: 44px; }
     .bar-btn { width: 44px; height: 44px; }
     .dl-summary { min-height: 44px; }
