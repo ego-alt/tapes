@@ -605,6 +605,14 @@ def record_play():
     return "", 204
 
 
+@library_blueprint.route("/api/because")
+@login_required
+def because_you_played():
+    """The shelf's "Because you played" rows: a seed you've played lately and songs that go with it."""
+    import radio
+    return jsonify([{**row, "tracks": _serialize(row["tracks"])} for row in radio.because(_uid())])
+
+
 @library_blueprint.route("/api/keep-playing", methods=["POST"])
 @login_required
 def keep_playing():

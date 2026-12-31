@@ -28,6 +28,8 @@
   const coverHtml = (src, icon) => src
     ? `<img class="browse-cover" src="${src}" alt="" loading="lazy" decoding="async">`
     : `<span class="browse-cover browse-cover--blank">${icon}</span>`;
+  const coverFallback = (el, icon) =>
+    el.querySelector("img")?.addEventListener("error", (e) => { e.target.outerHTML = coverHtml(null, icon); });
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const artUrl = (t) => t.kind === "episode"
     ? (t.show_id ? M.epEpisodeCoverBase + t.id : null)
@@ -198,6 +200,7 @@
     circleO: svgIcon('<circle cx="12" cy="12" r="9"/>'),
     x: svgIcon('<path d="M18 6 6 18M6 6l12 12"/>'),
     search: svgIcon('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>'),
+    radio: svgIcon('<circle cx="12" cy="12" r="2"/><path d="M16.2 7.8a6 6 0 0 1 0 8.5M7.8 16.2a6 6 0 0 1 0-8.5M19.1 4.9a10 10 0 0 1 0 14.2M4.9 19.1a10 10 0 0 1 0-14.2"/>'),
     grip: svgIcon('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', true),
     chevronLeft: svgIcon('<path d="m15 18-6-6 6-6"/>'),
     chevronDown: svgIcon('<path d="m6 9 6 6 6-6"/>'),
@@ -230,6 +233,12 @@
   const pendingPlays = {};    // episode_id -> {list, i} awaiting download-then-play
 
   // ---------- shelf ----------
+  const shelfSep = () => {
+    const sep = document.createElement("li");
+    sep.className = "shelf-sep";
+    sep.setAttribute("aria-hidden", "true");
+    return sep;
+  };
   async function loadShelf() {
     shelf = await jget("api/playlists");
     const all = shelf.find((x) => x.key === "all");
@@ -242,16 +251,12 @@
     const kept = Offline.count();
     const shelves = kept ? [...shelf.filter((x) => x.kind !== "user"), { key: "device", name: "On this device", kind: "device", count: kept },
                             ...shelf.filter((x) => x.kind === "user")] : shelf;
-    let sepDone = false;
+    // "Because you played" sits between the auto shelves and the user's own tapes, divided from both.
+    const because = document.createElement("li");
+    because.className = "because";
+    because.hidden = true;
     shelves.forEach((s) => {
-      // Subtle divider between the auto shelves and the user's own tapes.
-      if (!sepDone && s.kind === "user") {
-        const sep = document.createElement("li");
-        sep.className = "shelf-sep";
-        sep.setAttribute("aria-hidden", "true");
-        list.appendChild(sep);
-        sepDone = true;
-      }
+      if (!because.isConnected && s.kind === "user") list.append(because, shelfSep());
       const li = document.createElement("li");
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
       li.className = "shelf-row";
@@ -262,6 +267,36 @@
         s.kind === "browse" ? openBrowse(s.key) : openTape(s.key, s.name, s.kind));
       list.appendChild(li);
     });
+    if (!because.isConnected) list.appendChild(because);
+    fillBecause(because);
+  }
+  // The rows are the same all day, so one fetch serves every shelf drawn while the page is open.
+  let becauseRows = null;
+  async function fillBecause(box) {
+    const rows = await (becauseRows ||= jget("api/because").catch(() => []));
+    if (!rows.length || !box.isConnected) return;
+    box.innerHTML = `<div class="shelf-sep" aria-hidden="true"></div>`;
+    rows.forEach((row) => {
+      const head = document.createElement("div");
+      head.className = "because-head";
+      head.innerHTML = "Because you played <b></b>";
+      head.querySelector("b").textContent = row.seed;
+      const cards = document.createElement("div");
+      cards.className = "because-cards";
+      row.tracks.forEach((t, i) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "because-card";
+        card.innerHTML = `${coverHtml(artUrl(t), ICONS.note)}<span class="browse-name"></span><span class="browse-sub"></span>`;
+        coverFallback(card, ICONS.note);
+        card.querySelector(".browse-name").textContent = t.title;
+        card.querySelector(".browse-sub").textContent = t.artist || "";
+        card.addEventListener("click", () => playFromList(row.tracks, i));
+        cards.appendChild(card);
+      });
+      box.append(head, cards);
+    });
+    box.hidden = false;
   }
 
   // ---------- top-level Music / Podcasts mode ----------
@@ -1230,19 +1265,26 @@
   // A tape of yours prints one label design for all its songs; anything else
   // prints each album's own (label-print.js).
   let tapeChanging = false, side = "A", tapeSeed = null;
-  function newTape(list) {
+  // A radio started from an artist or album keeps to it: each top-up seeds from a few of its songs.
+  let station = null;
+  function startRadio() {
+    if (!view.length) return;
+    playFromList([view[Math.floor(Math.random() * view.length)]], 0, view.map((t) => t.id));
+  }
+  function newTape(list, radioSeeds = null) {
+    station = radioSeeds;
     tapeChanging = cassette.classList.contains("loaded") && listKey(list) !== listKey(baseQueue);
     side = "A";
     tapeSeed = currentTape && currentTape.kind === "user" ? `tape:${currentTape.key}` : null;
   }
   const labelSeed = (t) => tapeSeed || (t.kind === "episode" ? `show:${t.show}` : t.album || `${t.artist}|${t.title}`);
-  function playFromList(list, i) {
+  function playFromList(list, i, radioSeeds = null) {
     // Offline, a tap that can't play anything changes nothing (what's playing plays on).
     if (!navigator.onLine && !(shuffleOn ? list : list.slice(i)).some(playableNow)) {
       toast("That isn't on this device, and nothing after it is.");
       return;
     }
-    newTape(list);
+    newTape(list, radioSeeds);
     baseQueue = list.slice();
     if (shuffleOn) {
       const chosen = baseQueue[i];
@@ -1502,7 +1544,8 @@
     const q = queue;
     try {
       const more = await jsend("api/keep-playing", "POST", {
-        seed: queue.slice(Math.max(0, qi - 4), qi + 1).map((t) => t.id), exclude: queue.map((t) => t.id),
+        seed: station ? shuffleArray(station.slice()).slice(0, 5) : queue.slice(Math.max(0, qi - 4), qi + 1).map((t) => t.id),
+        exclude: queue.map((t) => t.id),
       }).then((r) => r.json());
       if (queue !== q) return;   // a new tape went in meanwhile
       const items = more.map((t) => ({ ...t, radio: true }));
@@ -2153,6 +2196,7 @@
   }
   // The open list's bar: where back goes, a fresh search, and whether ⋯ has anything.
   function setListBar(backLabel) {
+    $("radioBtn").hidden = trackParent !== "albums" && trackParent !== "artists";
     $("backBtn").setAttribute("aria-label", `Back to ${backLabel}`);
     closeSearch($("search"));
     $("tapeMoreBtn").hidden = !tapeMenuItems().length;
@@ -2651,7 +2695,7 @@
     const cover = kind === "albums" ? r.cover_id && coverUrl(r.cover_id)
       : kind === "shows" ? r.has_image && M.epShowCoverBase + r.id : kind !== "artists" && artUrl(r);
     li.innerHTML = `${coverHtml(cover, icon)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
-    li.querySelector("img")?.addEventListener("error", (e) => { e.target.outerHTML = coverHtml(null, icon); });
+    coverFallback(li, icon);
     li.querySelector(".browse-name").textContent = r.name || r.title;
     li.querySelector(".browse-sub").textContent = kind === "artists" ? `${plural(r.albums, "album")} · ${plural(r.count, "song")}`
       : kind === "albums" ? [r.artist, r.year, r.genre].filter(Boolean).join(" · ")
@@ -2995,6 +3039,8 @@
   $("nextBtn").innerHTML = ICONS.next;
   $("miniNext").innerHTML = ICONS.next;
   $("shuffleBtn").innerHTML = ICONS.shuffle;
+  $("radioBtn").innerHTML = ICONS.radio;
+  $("radioBtn").addEventListener("click", startRadio);
   $("upnextIco").innerHTML = ICONS.list;
   $("upnextCaret").innerHTML = ICONS.chevronUp;
   $("shuffleBtn").classList.toggle("active", shuffleOn);

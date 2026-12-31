@@ -6,16 +6,20 @@ then the same artists and albums, then your favourites, with a little chance
 so it isn't the same run each time. Songs played in the last couple of hours
 and anything already queued are left out, and no artist plays twice in a row
 when it can be helped.
+
+The same picks seed the shelf's "Because you played" rows: what you've played
+most lately, an artist and an album, and what goes with each.
 """
 import math
 import random
 from collections import Counter
-from datetime import timedelta
+from datetime import date, timedelta
 
 from models import Play, Track, db, utcnow
 
 SESSION = timedelta(minutes=45)      # plays this close together count as one sitting
 RECENT = timedelta(hours=2)          # just heard: skip
+LATELY = timedelta(days=14)          # what "because you played" looks back over
 WEIGHTS = {"together": 2.0, "artist": 3.0, "album": 1.5, "favourite": 0.6, "chance": 1.0}
 
 
@@ -84,3 +88,27 @@ def _spread(tracks: list[Track], limit: int) -> list[Track]:
         i = next((k for k, t in enumerate(pool) if (t.artist or "").lower() != last), 0)
         out.append(pool.pop(i))
     return out
+
+
+def _most(names):
+    found = Counter(n for n in names if n).most_common(1)
+    return found[0][0] if found else None
+
+
+def because(user_id: int, limit: int = 8) -> list[dict]:
+    """Up to two rows: the artist played most in the last fortnight, and the album
+    most played by anyone else, each with songs that go with it but aren't its own.
+    The same all day."""
+    plays = (db.session.query(Track.id, Track.artist, Track.album).join(Play, Play.track_id == Track.id)
+             .filter(Play.user_id == user_id, Play.played_at >= utcnow() - LATELY).all())
+    artist = _most(p.artist for p in plays)
+    album = _most(p.album for p in plays if p.artist != artist)
+    rows, rng = [], random.Random(f"{user_id}:{date.today()}")
+    for column, seed in ((Track.artist, artist), (Track.album, album)):
+        if not seed:
+            continue
+        own = {i for (i,) in db.session.query(Track.id).filter(column == seed)}
+        picks = pick(user_id, list({p.id for p in plays} & own)[:5], list(own), limit, rng)
+        if len(picks) >= 3:
+            rows.append({"seed": seed, "tracks": picks})
+    return rows
