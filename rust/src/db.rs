@@ -1,4 +1,4 @@
-//! The database: the Python app's SQLite file and schema. Connections are pooled, so each
+//! The database: one SQLite file, its schema in schema.sql. Connections are pooled, so each
 //! keeps its prepared statements between requests, and every query goes through `rows` or
 //! `one`, which prepare through that cache.
 
@@ -18,6 +18,15 @@ pub fn open(path: &Path) -> Result<Connection> {
     conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;")?;
     conn.set_prepared_statement_cache_capacity(64);
     Ok(conn)
+}
+
+/// The database at `path`, made (folder, tables and indexes) where it isn't yet.
+pub fn create(path: &Path) -> Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    open(path)?.execute_batch(include_str!("schema.sql"))?;
+    Ok(())
 }
 
 pub struct Pool {

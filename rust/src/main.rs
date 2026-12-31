@@ -40,6 +40,7 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let config = config::Config::from_env();
     links::init(&config);
+    db::create(&config.db_path())?;
     match args.get(1).map(String::as_str) {
         Some("serve") => {
             let port = flag(&args, "--port").map(|p| p.parse()).transpose()?.unwrap_or(config.port);
