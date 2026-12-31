@@ -15,6 +15,8 @@ One Rust binary (`rust/`) serves the page, the API and the files, and runs the b
 
 The schema is `schema.sql`, made on first start where it isn't there yet. A schema change goes into the binary.
 
+`plays` holds every listen: Tapes' own, and the history from before it (a Spotify export, brought in by a script outside the app). A play links to its song in the library (`track_id`); one without (a song not in the library, or no longer, an episode) names what was played itself, and the app leaves it out. A song purged from the trash leaves its plays behind as history.
+
 ## Playing
 
 The aim is that nothing waits on the network that doesn't have to.

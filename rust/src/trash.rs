@@ -1,6 +1,7 @@
 //! The library trash: deleting a song moves its file to MUSIC_DIR/.trash/ and stamps the
-//! row, so the delete can be undone. After TRASH_DAYS the file, the row, its tape links and
-//! its play history go for good. Deleted tapes wait the same way, their track lists intact.
+//! row, so the delete can be undone. After TRASH_DAYS the file, the row and its tape links go
+//! for good; its plays stay, as history. Deleted tapes wait the same way, their track lists
+//! intact.
 
 use std::path::{Path, PathBuf};
 
@@ -69,10 +70,18 @@ pub fn purge(conn: &Connection, config: &Config, days: i64) -> anyhow::Result<us
     Ok(old.len())
 }
 
-/// Remove the songs `which` selects (SQL giving their ids), with their places on tapes and
-/// their plays.
+/// Remove the songs `which` selects (SQL giving their ids), with their places on tapes. Their
+/// plays stay, naming the song themselves now it's gone.
 pub fn forget_songs(conn: &Connection, which: &str, params: &[&dyn rusqlite::ToSql]) -> rusqlite::Result<()> {
-    for table in ["playlist_tracks WHERE track_id", "plays WHERE track_id", "tracks WHERE id"] {
+    conn.execute(
+        &format!(
+            "UPDATE plays SET title = coalesce(plays.title, t.title), artist = coalesce(plays.artist, t.artist), \
+             album = coalesce(plays.album, t.album), track_id = NULL FROM tracks t \
+             WHERE t.id = plays.track_id AND plays.track_id IN ({which})"
+        ),
+        params,
+    )?;
+    for table in ["playlist_tracks WHERE track_id", "tracks WHERE id"] {
         conn.execute(&format!("DELETE FROM {table} IN ({which})"), params)?;
     }
     Ok(())

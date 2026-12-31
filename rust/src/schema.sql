@@ -47,12 +47,24 @@ CREATE TABLE IF NOT EXISTS playlists (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(user_id) REFERENCES users (id)
 );
+-- Every listen: in Tapes, or before it elsewhere (a Spotify export, brought in by a script
+-- outside the app). track_id is the library song. A play without one (a song not in the
+-- library, or no longer, an episode, an audiobook chapter) names what was played itself, and
+-- gets its track_id if the song arrives. The app counts the plays with a track_id.
 CREATE TABLE IF NOT EXISTS plays (
 	id INTEGER NOT NULL, 
 	user_id INTEGER NOT NULL, 
-	track_id INTEGER NOT NULL, 
-	played_at DATETIME DEFAULT (CURRENT_TIMESTAMP), 
+	played_at DATETIME DEFAULT (CURRENT_TIMESTAMP) NOT NULL, 
+	track_id INTEGER, 
+	source VARCHAR DEFAULT 'tapes' NOT NULL, 
+	source_id VARCHAR, 
+	kind VARCHAR DEFAULT 'song' NOT NULL, 
+	title VARCHAR, 
+	artist VARCHAR, 
+	album VARCHAR, 
+	ms_played INTEGER, 
 	PRIMARY KEY (id), 
+	UNIQUE (user_id, source, source_id, played_at), 
 	FOREIGN KEY(user_id) REFERENCES users (id), 
 	FOREIGN KEY(track_id) REFERENCES tracks (id)
 );
@@ -127,8 +139,8 @@ CREATE INDEX IF NOT EXISTS ix_tracks_source_url ON tracks (source_url);
 CREATE INDEX IF NOT EXISTS ix_tracks_file_hash ON tracks (file_hash);
 CREATE INDEX IF NOT EXISTS ix_tracks_artist ON tracks (artist);
 CREATE INDEX IF NOT EXISTS ix_playlists_user_id ON playlists (user_id);
-CREATE INDEX IF NOT EXISTS ix_plays_played_at ON plays (played_at);
-CREATE INDEX IF NOT EXISTS ix_plays_user_id ON plays (user_id);
+CREATE INDEX IF NOT EXISTS ix_plays_user_id_played_at ON plays (user_id, played_at);
+CREATE INDEX IF NOT EXISTS ix_plays_track_id ON plays (track_id);
 CREATE INDEX IF NOT EXISTS ix_shows_user_id ON shows (user_id);
 CREATE INDEX IF NOT EXISTS ix_shows_channel_id ON shows (channel_id);
 CREATE INDEX IF NOT EXISTS ix_episodes_guid ON episodes (guid);

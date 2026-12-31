@@ -79,7 +79,8 @@ impl Listening {
         let since = db_stamp(now() - Duration::hours(RECENT_HOURS));
         let counts = rows(
             conn,
-            "SELECT track_id, count(*), max(played_at) >= ?2 FROM plays WHERE user_id = ?1 GROUP BY track_id",
+            "SELECT track_id, count(*), max(played_at) >= ?2 FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL \
+             GROUP BY track_id",
             params![uid, since],
             |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, Option<bool>>(2)?.unwrap_or(false))),
         )?;
@@ -99,8 +100,8 @@ fn together(conn: &Connection, uid: i64, seed_ids: &[i64]) -> rusqlite::Result<H
         &format!(
             "WITH seeds AS (SELECT played_at FROM plays WHERE user_id = ?1 AND played_at IS NOT NULL \
              AND track_id IN ({}) ORDER BY played_at DESC LIMIT 200) \
-             SELECT p.track_id, count(*) FROM seeds s JOIN plays p ON p.user_id = ?1 AND p.played_at \
-             BETWEEN strftime('%Y-%m-%d %H:%M:%f', s.played_at, '-' || ?2) \
+             SELECT p.track_id, count(*) FROM seeds s JOIN plays p ON p.user_id = ?1 AND p.track_id IS NOT NULL \
+             AND p.played_at BETWEEN strftime('%Y-%m-%d %H:%M:%f', s.played_at, '-' || ?2) \
              AND strftime('%Y-%m-%d %H:%M:%f', s.played_at, '+' || ?2) GROUP BY p.track_id",
             id_list(seed_ids)
         ),
@@ -192,10 +193,12 @@ fn most<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
 /// played by anyone else, each with songs that go with it but aren't its own.
 pub fn because(conn: &Connection, uid: i64, limit: usize) -> rusqlite::Result<Vec<(String, Vec<Value>)>> {
     let since = db_stamp(now() - Duration::days(LATELY_DAYS));
-    let plays: Vec<i64> =
-        rows(conn, "SELECT track_id FROM plays WHERE user_id = ?1 AND played_at >= ?2", params![uid, since], |r| {
-            r.get(0)
-        })?;
+    let plays: Vec<i64> = rows(
+        conn,
+        "SELECT track_id FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL AND played_at >= ?2",
+        params![uid, since],
+        |r| r.get(0),
+    )?;
     let heard = Listening::read(conn, uid)?;
     let by_id: HashMap<i64, &Song> = heard.songs.iter().map(|s| (s.id, s)).collect();
     let lately: Vec<&Song> = plays.iter().filter_map(|id| by_id.get(id).copied()).collect();

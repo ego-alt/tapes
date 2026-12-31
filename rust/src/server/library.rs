@@ -156,8 +156,8 @@ pub async fn plays_summary(s: Session, Query(args): Args) -> Result<Response, Ab
     let limit = int_arg(&args, "limit").filter(|n| *n != 0).unwrap_or(20).clamp(1, 100) as usize;
     let rows: Vec<(i64, i64, String)> = rows(
         &s.db,
-        "SELECT track_id, count(*), max(played_at) FROM plays WHERE user_id = ?1 AND played_at >= ?2 AND played_at < ?3 \
-         GROUP BY track_id",
+        "SELECT track_id, count(*), max(played_at) FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL \
+         AND played_at >= ?2 AND played_at < ?3 GROUP BY track_id",
         rusqlite::params![s.user.id, start, end],
         tuple,
     )?;
