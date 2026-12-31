@@ -1323,8 +1323,12 @@
     if (!t) { closeDeck(); return; }
     $("miniTitle").textContent = t.title;
     $("miniSub").textContent = subLine(t);
-    const art = artUrl(t);
-    if (art) $("miniArt").src = art; else $("miniArt").removeAttribute("src");
+    const art = artUrl(t) || "";
+    if ($("miniArt").dataset.src !== art) {
+      $("miniArt").dataset.src = art;
+      $("miniArt").innerHTML = coverHtml(art, t.kind === "episode" ? ICONS.podcast : ICONS.note);
+      coverFallback($("miniArt"), ICONS.note);
+    }
     const playing = !audio.paused;
     $("miniPlay").innerHTML = playing ? ICONS.pause : ICONS.play;
     $("miniPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
