@@ -152,9 +152,9 @@ def main():
         for step in session.STEPS:
             method, path = step["method"], step["path"]
             if "raw" in step:
-                resp = client.open(path, method=method, data=raw_body(step["raw"]), headers=step.get("headers"))
+                resp = client.open(path, method=method, data=raw_body(step["raw"]), headers=step.get("send_headers"))
             else:
-                resp = client.open(path, method=method, json=step.get("json"), headers=step.get("headers"))
+                resp = client.open(path, method=method, json=step.get("json"), headers=step.get("send_headers"))
             steps.append({
                 **step,
                 "status": resp.status_code,

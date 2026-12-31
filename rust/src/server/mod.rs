@@ -3,7 +3,9 @@
 //! Flask writes them (JSON under /api/, Werkzeug's page elsewhere).
 
 mod files;
+mod library;
 mod pages;
+mod stream;
 
 use std::sync::Arc;
 
@@ -54,6 +56,20 @@ fn router(app: Shared) -> Router {
         .route("/sw.js", get(pages::service_worker))
         .route("/favicon.ico", get(pages::favicon))
         .route("/static/{*path}", get(files::static_file))
+        .route("/api/playlists", get(library::shelf))
+        .route("/api/playlists/{key}/tracks", get(library::list_tracks))
+        .route("/api/albums", get(library::albums))
+        .route("/api/albums/tracks", get(library::album_tracks))
+        .route("/api/artists", get(library::artists))
+        .route("/api/artists/tracks", get(library::artist_tracks))
+        .route("/api/artists/rename-preview", get(library::rename_preview))
+        .route("/api/tracks", get(library::search_tracks))
+        .route("/api/search", get(library::search_library))
+        .route("/api/plays/summary", get(library::plays_summary))
+        .route("/api/because", get(library::because))
+        .route("/stream/{id}", get(stream::stream))
+        .route("/cover/{id}", get(stream::cover))
+        .route("/cassette/{id}/{key}", get(stream::cassette))
         .fallback(|| async { Abort::new(StatusCode::NOT_FOUND) })
         .layer(middleware::from_fn(errors))
         .with_state(app)

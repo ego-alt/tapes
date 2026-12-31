@@ -1,6 +1,6 @@
 {
  "now": "2026-12-01T12:00:00+00:00",
- "started": "2026-12-31 11:37:06",
+ "started": "2026-12-31 11:44:13",
  "steps": [
   {
    "body": {
@@ -489,6 +489,7 @@
     "content-length": "4082",
     "content-type": "application/json"
    },
+   "loose": true,
    "method": "GET",
    "path": "/api/because",
    "status": 200
@@ -5983,6 +5984,9 @@
    },
    "method": "GET",
    "path": "/stream/1",
+   "send_headers": {
+    "Range": "bytes=0-99"
+   },
    "status": 206
   },
   {
@@ -5999,6 +6003,9 @@
    },
    "method": "GET",
    "path": "/stream/1",
+   "send_headers": {
+    "Range": "bytes=2000-"
+   },
    "status": 206
   },
   {
@@ -8159,6 +8166,7 @@
     "content-length": "4174",
     "content-type": "application/json"
    },
+   "loose": true,
    "method": "GET",
    "path": "/api/because",
    "status": 200

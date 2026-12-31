@@ -18,7 +18,7 @@ def upload(method, path, raw):
     return {"method": method, "path": path, "raw": raw}
 
 
-SHELF = [get("/api/playlists"), get("/api/because")]
+SHELF = [get("/api/playlists"), get("/api/because", loose=True)]
 LISTS = [get(f"/api/playlists/{k}/tracks{q}") for k in ("all", "singles", "1", "2", "3")
          for q in ("", "?sort=title", "?sort=artist", "?sort=added", "?sort=plays", "?limit=3")]
 
@@ -64,8 +64,8 @@ READS = [
     get("/cover/1"),
     get("/cover/999"),
     get("/stream/1"),
-    get("/stream/1", headers={"Range": "bytes=0-99"}),
-    get("/stream/1", headers={"Range": "bytes=2000-"}),
+    get("/stream/1", send_headers={"Range": "bytes=0-99"}),
+    get("/stream/1", send_headers={"Range": "bytes=2000-"}),
     get("/stream/999"),
     get("/cassette/1/label"),
     get("/cassette/1/bad-key"),

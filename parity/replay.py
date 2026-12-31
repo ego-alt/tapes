@@ -52,7 +52,7 @@ def call(base, step):
     req = urllib.request.Request(base + step["path"], data=data, method=step["method"])
     if "json" in step and step["json"] is not None:
         req.add_header("Content-Type", "application/json")
-    for k, v in (step.get("headers") or {}).items():
+    for k, v in (step.get("send_headers") or {}).items():
         req.add_header(k, v)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
@@ -61,15 +61,27 @@ def call(base, step):
         return Answer(e.code, e.headers, e.read())
 
 
+def shape(x, library_ids):
+    """What chance can't change: lists of songs become how many there are (or "stranger"
+    when one isn't in the library), the rest stays."""
+    if isinstance(x, list) and x and all(isinstance(t, dict) and "duration" in t for t in x):
+        return f"{len(x)} songs" if all(t["id"] in library_ids for t in x) else "stranger"
+    if isinstance(x, list):
+        return [shape(v, library_ids) for v in x]
+    if isinstance(x, dict):
+        return {k: shape(v, library_ids) for k, v in x.items()}
+    return x
+
+
 def compare(ref, got, library_ids):
     """What differs between a recorded step and the Rust answer, as short lines."""
     out = []
     if ref["status"] != got["status"]:
         out.append(f"status {ref['status']} vs {got['status']}")
     if ref.get("loose"):
-        a, b = ref["body"].get("json"), got["body"].get("json")
-        if not isinstance(b, list) or len(a) != len(b) or any(t.get("id") not in library_ids for t in b):
-            out.append(f"loose: {len(a)} songs in the reference, got {str(b)[:80]}")
+        a, b = shape(ref["body"].get("json"), library_ids), shape(got["body"].get("json"), library_ids)
+        if a != b:
+            out.append(f"loose: {str(a)[:120]} vs {str(b)[:120]}")
         return out
     if ref.get("image"):
         if ref["body"].get("size") != got["body"].get("size"):
