@@ -42,7 +42,7 @@ On purpose, and small:
 
 ## Parity
 
-Python is the reference. `parity/dump.py` builds a fixed library (tracks with real tags, albums, artists, playlists, plays, podcasts with a local feed), freezes the clock, then plays a scripted session against the Python app: every GET route, and every write in a realistic order (make a tape, add, reorder, rename, delete and restore it; edit a track; record plays; save the play state; podcast progress). It records each request's status and body, and the database's rows after the session, in `parity/reference/`. The Rust binary replays the same script (`parity/replay.py`) and must match it exactly. `parity/compare.py` does the same against a copy of the Pi's database, read-only, before the cutover.
+Python is the reference. `parity/dump.py` builds a fixed library (tracks with real tags, albums, artists, playlists, plays, podcasts with a local feed), freezes the clock, then plays a scripted session against the Python app: every GET route, and every write in a realistic order (make a tape, add, reorder, rename, delete and restore it; edit a track; record plays; save the play state; podcast progress). It records each request's status and body, and the database's rows after the session, in `parity/reference/`. The Rust binary replays the same script (`parity/replay.py`) and must match it exactly.
 
 ## Phases
 
@@ -52,7 +52,7 @@ Python is the reference. `parity/dump.py` builds a fixed library (tracks with re
 3. **The library, written**: tapes, track edits, trash and restore, plays, play state, keep playing and radio.
 4. **Podcasts**: shows, episodes, feeds, progress, downloads.
 5. **Rips and imports**: the rip queue with yt-dlp, its progress stream, tags, fingerprints, loudness analysis, art lookup, the model's clean-up, Spotify import.
-6. **Shadow run, then cutover**: beside production on a copy of the database, compare, then one deploy. Rolling back is reverting that commit.
+6. **Cutover**: one deploy, the image built by CI like every app's. Rolling back is reverting that commit.
 
 ## After the cutover
 
