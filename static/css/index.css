@@ -734,12 +734,13 @@ body {
     .mini-art .browse-cover { width: 44px; height: 44px; background: var(--color-depth-1); }
     .mini-meta { display: flex; flex-direction: column; min-width: 0; }
     .mini-title, .mini-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .mini-sub { font-size: var(--text-sm); color: var(--color-text-muted); }
+    .mini-title { font-weight: 600; }
+    .mini-sub { font-family: var(--font-mono); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-accent); }
     .mini-keys { flex-shrink: 0; }
     .mini-keys > button { width: 44px; height: 36px; }
     .mini-keys .icn { width: 18px; height: 18px; }
-    /* How far into the song: a hairline along the mini player's top edge. */
-    .mini-progress { position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: var(--scrubber-track); }
+    /* How far into the song: an orange line along the mini player's top seam. */
+    .mini-progress { position: absolute; top: -1px; left: 0; right: 0; height: 3px; background: color-mix(in srgb, var(--color-accent) 22%, #000); }
     .mini-fill { height: 100%; width: 0; background: var(--scrubber-fill); }
 
     /* 44px touch targets */
