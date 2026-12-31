@@ -1,5 +1,5 @@
 //! Tapes' sizes come from static/css/tokens.css: no other stylesheet sets a raw font size,
-//! and there are at most five, so the type scale can't creep back to sizes a pixel apart.
+//! and there are at most four, so the type scale can't creep back to sizes a pixel apart.
 
 use std::path::Path;
 
@@ -53,5 +53,5 @@ fn font_sizes_come_from_tokens() {
 #[test]
 fn type_scale_is_small() {
     let count = Regex::new(r"--text-[\w-]+:").unwrap().find_iter(&css("tokens.css")).count();
-    assert!(count <= 5, "{count} type sizes in tokens.css; keep to five");
+    assert!(count <= 4, "{count} type sizes in tokens.css; keep to four");
 }

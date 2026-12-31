@@ -20,8 +20,7 @@
     --text-xs: 0.75rem;     /* 12: key hints, counts, badges */
     --text-sm: 0.875rem;    /* 14: secondary text, lists */
     --text-base: 1rem;      /* 16: body, inputs, transport icons */
-    --text-lg: 1.25rem;     /* 20: headings */
-    --text-xl: 1.375rem;    /* 22: the main menu */
+    --text-lg: 1.25rem;     /* 20: headings and the main menu */
     --font-sans: 'Inter', Arial, Helvetica, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --font-hand: 'Nothing You Could Do', 'Bradley Hand', cursive;   /* ballpoint on the cassette label */
