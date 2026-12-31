@@ -340,13 +340,13 @@ body {
 }
 .sidebar.loading::after { opacity: 1; animation: loading-bar 1s ease-in-out infinite; }
 .sidebar.loading .shelf, .sidebar.loading .tracks-view, .sidebar.loading .browse-view,
-.sidebar.loading .podcasts-view, .sidebar.loading .episodes-view { opacity: 0.55; transition: opacity 0.15s; }
+.sidebar.loading .podcasts-view, .sidebar.loading .episodes-view, .sidebar.loading .spotify-view { opacity: 0.55; transition: opacity 0.15s; }
 @keyframes loading-bar { from { left: -30%; } to { left: 100%; } }
 @media (prefers-reduced-motion: reduce) { .sidebar.loading::after { animation: none; left: 0; width: 100%; opacity: 0.6; } }
 .list-more { height: 1px; list-style: none; }
 
 /* ---- shelf ---- */
-.shelf, .tracks-view, .browse-view, .podcasts-view, .episodes-view {
+.shelf, .tracks-view, .browse-view, .podcasts-view, .episodes-view, .spotify-view {
     display: flex; flex-direction: column; min-height: 0; flex: 1;
 }
 
@@ -359,7 +359,9 @@ body {
 }
 .browse-row:hover, .hit-row:hover { background: var(--track-hover); }
 .sidebar.searching .shelf, .sidebar.searching .podcasts-view { display: none; }
-.hit-head { display: flex; justify-content: space-between; padding: var(--space-3) var(--space-3) var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+/* A heading inside a list: a search group's label, or a sentence ("Because you played SZA"). */
+.hit-head, .because-head { padding: var(--space-3) var(--space-3) var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); }
+.hit-head { display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 0.06em; }
 .hit-more { padding: var(--space-1) var(--space-3) var(--space-2); font-size: var(--text-sm); color: var(--color-accent); cursor: pointer; }
 .hit-more:hover { color: var(--color-accent-hover); }
 .browse-cover {
@@ -386,8 +388,18 @@ body {
 .shelf-sep { height: 1px; margin: var(--space-2) var(--space-3); background: var(--color-recess-rim-top); box-shadow: 0 1px 0 var(--color-recess-rim-bottom); list-style: none; }   /* engraved, like a menu's */
 .shelf-ico { width: 18px; text-align: center; color: var(--color-accent); }
 /* "Because you played": a row of picks per seed, scrolling sideways. */
+/* A Spotify import: the export to drop in, what matched, the tapes it made and what's wanted. */
+.sp-drop { list-style: none; margin: var(--space-2) var(--space-1) var(--space-3); }
+.sp-drop label { display: block; padding: var(--space-5) var(--space-4); border: 1px dashed var(--color-border); border-radius: var(--radius-md); text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); cursor: pointer; }
+.sp-drop label:hover, .sp-drop.over label { border-color: var(--color-accent); color: var(--color-text-secondary); }
+.sp-drop b { display: block; color: var(--color-text-primary); font-size: var(--text-base); margin-bottom: var(--space-1); }
+.sp-stats { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); padding: 0 var(--space-1) var(--space-3); }
+.sp-stat { background: var(--color-depth-1); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); box-shadow: inset 0 2px 4px var(--color-recess-shade); }
+.sp-stat b { display: block; font-size: var(--text-lg); }
+.sp-stat span { font-size: var(--text-xs); color: var(--color-text-muted); }
+.sp-tag { font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; margin-left: auto; }
+.sp-tag.ripping { color: var(--color-accent); }
 .because { list-style: none; padding-block: var(--space-1); }
-.because-head { padding: var(--space-2) var(--space-3) var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); }
 .because-head b { color: var(--color-text-secondary); font-weight: 600; }
 .because-cards { display: flex; gap: var(--space-2); overflow-x: auto; padding: 0 var(--space-3) var(--space-1); scrollbar-width: none; }
 .because-card { flex: 0 0 96px; width: 96px; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -587,9 +599,9 @@ body {
 .ep-played { opacity: 1; }
 .track-list li.played .ep-played { color: var(--color-accent); }
 
-.ep-filter { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-2); }
-/* Filters read like the library's tabs: words, the chosen one underlined. */
-.ep-filter-btn {
+.tabs { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-2); }
+/* Tabs within a list (an episode filter, an import's parts): words, the chosen one underlined. */
+.tab {
     position: relative;
     padding: var(--space-2);
     border: 0;
@@ -601,13 +613,13 @@ body {
     cursor: pointer;
     transition: color 0.12s ease;
 }
-.ep-filter-btn:hover { color: var(--color-text-secondary); }
-.ep-filter-btn.active { color: var(--color-text-primary); }
-.ep-filter-btn.active::after {
+.tab:hover { color: var(--color-text-secondary); }
+.tab.active { color: var(--color-text-primary); }
+.tab.active::after {
     content: ""; position: absolute; left: var(--space-2); right: var(--space-2); bottom: 1px;
     height: 2px; background: var(--color-accent);
 }
-.ep-filter-btn:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
+.tab:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
 
 /* A first-run note is plain text, like any empty list: a line in the primary
    colour, a quieter line under it, and its actions as words. */
@@ -757,7 +769,7 @@ body {
     .dl-summary { min-height: 44px; }
     .lib-tab { min-height: 44px; }
     .shelf-row, .browse-row, .hit-row { min-height: 48px; }
-    .ep-filter-btn { min-height: 44px; padding-inline: var(--space-3); }
+    .tab { min-height: 44px; padding-inline: var(--space-3); }
     .dl-act, .dl-dismiss { min-height: 44px; min-width: 44px; }
     .form-actions .btn { min-height: 44px; }
     .slot-choices, .slot-field { min-height: 44px; }

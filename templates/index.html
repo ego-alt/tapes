@@ -101,10 +101,10 @@
         <div class="search-wrap" hidden>
           <input class="input" id="epSearch" type="search" placeholder="Search episodes…" autocomplete="off">
         </div>
-        <div class="ep-filter">
-          <button class="ep-filter-btn active" data-f="all">All</button>
-          <button class="ep-filter-btn" data-f="unplayed">Unplayed</button>
-          <button class="ep-filter-btn" data-f="downloaded">Downloaded</button>
+        <div class="tabs" id="epFilter">
+          <button class="tab active" data-f="all">All</button>
+          <button class="tab" data-f="unplayed">Unplayed</button>
+          <button class="tab" data-f="downloaded">Downloaded</button>
         </div>
         <ul class="track-list" id="episodeList"></ul>
       </div>
@@ -122,6 +122,15 @@
         </div>
         <div class="meta-panel" id="metaPanel" hidden><span id="metaStatus"></span></div>
         <ul class="shelf-list" id="browseList"></ul>
+      </div>
+
+      <!-- a Spotify import: bring one in, and what it brought -->
+      <div class="spotify-view" id="spotifyView" hidden>
+        <div class="list-bar">
+          <button class="bar-btn back-btn" id="spotifyBack" type="button" aria-label="Back to Tapes"><span class="ico" data-icon="chevronLeft"></span></button>
+          <div class="tape-title" id="spotifyTitle">Spotify import</div>
+        </div>
+        <ul class="shelf-list" id="spotifyList"></ul>
       </div>
 
       <!-- Phones: what's playing, always in reach while browsing; tap (or swipe up) to open the deck. -->

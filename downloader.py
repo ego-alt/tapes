@@ -87,6 +87,10 @@ def start_worker(app):
         # Ask the model again about rips it missed, whenever it's answering.
         import metadata_ops
         threading.Thread(target=metadata_ops.retry_loop, args=(app,), daemon=True).start()
+    if not app.testing:
+        # Search for and rip the songs a Spotify import wanted, a couple at a time.
+        import spotify
+        threading.Thread(target=spotify.wanted_loop, args=(app,), daemon=True).start()
     if app.config.get("AUDIO_ANALYSIS", True):
         # Measure loudness + gapless info for the rest of the library, slowly.
         import audio_analysis

@@ -34,6 +34,7 @@ Eight designs, all in one palette of red, orange, mustard and brown on cream: th
 - **The deck**: scrubber, shuffle and repeat, an Up Next queue you can reorder (a queued song plays next), lock-screen controls that show the cassette, and your queue resumes across devices. The reels whir on a skip or seek, and a new tape ejects the old one.
 - **Keep playing**: when a tape or album runs out, related songs follow (ones you play together, the same artists, your favourites) and the tape turns over to side B.
 - **Radio and picks**: Radio on any artist or album keeps to it as it goes; the shelf's "Because you played" rows pick from what you've played most in the last fortnight.
+- **From Spotify**: + → From Spotify takes the export Spotify emails you. Its playlists and Liked Songs become tapes of what the library has, what's missing is searched for and ripped a couple at a time into its place on those tapes, and the listening history becomes plays. A newer export merges.
 - **Gapless and levelled**: songs join without a gap (each MP3's encoder delay and padding are trimmed, on one continuous stream), and every song plays at the same loudness: EBU R128, with album gain when an album plays in order and a clip-safe ceiling.
 - **Your library**: All Tracks (sortable), Singles, Albums, Artists, your own tapes, and one search across songs, albums, artists, shows and episodes that forgives typos.
 - **Rip** any link to MP3 with `yt-dlp` and `ffmpeg`; a playlist link becomes a new tape. Duplicates are caught by URL and by acoustic fingerprint.

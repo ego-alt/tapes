@@ -306,3 +306,32 @@ class DownloadJob(db.Model):
             "outcome": self.outcome,
             "track": track.to_dict() if track else None,
         }
+
+
+class SpotifySong(db.Model):
+    """A song from a Spotify export: the library track it matched or was ripped
+    into, or the rip fetching it, or that YouTube had nothing for it."""
+    __tablename__ = "spotify_songs"
+    __table_args__ = (db.UniqueConstraint("user_id", "key"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    key = db.Column(db.String, nullable=False)   # spotify.song_key(artist, title)
+    artist = db.Column(db.String, nullable=False)
+    title = db.Column(db.String, nullable=False)
+    album = db.Column(db.String)
+    track_id = db.Column(db.Integer, db.ForeignKey("tracks.id"))
+    job_id = db.Column(db.Integer, db.ForeignKey("download_jobs.id"), index=True)
+    missing = db.Column(db.Boolean, default=False, nullable=False)
+
+
+class SpotifyList(db.Model):
+    """A Spotify playlist (or Liked Songs) and the tape it fills, in Spotify's order."""
+    __tablename__ = "spotify_lists"
+    __table_args__ = (db.UniqueConstraint("user_id", "name"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    name = db.Column(db.String, nullable=False)
+    playlist_id = db.Column(db.Integer, db.ForeignKey("playlists.id"))
+    songs = db.Column(db.Text, nullable=False, default="[]")   # SpotifySong ids, in order

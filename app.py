@@ -20,6 +20,7 @@ from routes import (
     library_blueprint,
     podcasts_blueprint,
     pwa_blueprint,
+    spotify_blueprint,
     stream_blueprint,
 )
 from scan import register_cli
@@ -97,6 +98,7 @@ def create_app(config=None):
     app.register_blueprint(auth_blueprint)
     app.register_blueprint(index_blueprint)
     app.register_blueprint(stream_blueprint)
+    app.register_blueprint(spotify_blueprint)
     app.register_blueprint(library_blueprint)
     app.register_blueprint(downloads_blueprint)
     app.register_blueprint(podcasts_blueprint)
