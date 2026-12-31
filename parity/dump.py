@@ -163,8 +163,8 @@ def main():
             })
     out = ROOT / "parity" / "reference" / "session.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"now": NOW.isoformat(), "steps": steps, "tables": tables(tmp / "music.db", started)},
-                              indent=1, ensure_ascii=False, sort_keys=True) + "\n")
+    record = {"now": NOW.isoformat(), "started": started, "steps": steps, "tables": tables(tmp / "music.db", started)}
+    out.write_text(json.dumps(record, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
     print(f"{len(steps)} steps -> {out.relative_to(ROOT)}")
 
 
