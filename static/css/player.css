@@ -277,9 +277,9 @@
     .q-drag, .q-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     /* Just previous, play and next: big enough to hit without looking. */
     .tbtn { width: 58px; height: 58px; }
-    .tbtn.play { width: 76px; height: 76px; }
+    .tbtn.play { width: 68px; height: 68px; }
     .tbtn .icn { width: 26px; height: 26px; }
-    .tbtn.play .icn { width: 32px; height: 32px; }
+    .tbtn.play .icn { width: 28px; height: 28px; }
     .deck.is-episode .tbtn { width: 50px; height: 50px; }
 }
 
