@@ -243,12 +243,16 @@ pub async fn play(Id(eid): Id, s: Session) -> Result<Response, Abort> {
     let job_id = match running {
         Some(id) => id,
         None => {
-            s.db.execute(
-                "INSERT INTO download_jobs (user_id, url, kind, episode_id, status, progress, dismissed) \
-                 VALUES (?1, ?2, 'podcast', ?3, 'queued', 0, 0)",
-                params![s.user.id, ep.source_url, eid],
+            let id = crate::jobs::add(
+                &s.db,
+                &crate::jobs::NewJob {
+                    user_id: s.user.id,
+                    url: &ep.source_url,
+                    kind: "podcast",
+                    episode_id: Some(eid),
+                    ..Default::default()
+                },
             )?;
-            let id = s.db.last_insert_rowid();
             let _ = s.app.jobs.send(id);
             id
         }

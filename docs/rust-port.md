@@ -18,16 +18,27 @@ On the Pi (31 Dec 2026) Tapes sits at 95 MB, Situation's Rust binary at 36 MB. T
 
 | Python | Rust |
 |---|---|
-| Flask + gunicorn | axum + tokio, one binary; the rip queue, podcast refresh and analysis are tasks |
+| Flask + gunicorn | axum + tokio, one binary; the rip queue, podcast refresh, loudness backfill, the model's retries and Spotify's wanted songs are tasks |
 | Jinja | minijinja |
-| SQLAlchemy + Alembic | rusqlite on the existing schema; later migrations in the binary |
-| yt-dlp (the Python package) | yt-dlp's standalone build for the Pi, pinned, run as a program |
-| feedparser | feed-rs |
-| mutagen | lofty |
+| SQLAlchemy + Alembic | rusqlite on the existing schema, pooled connections with cached statements; later migrations in the binary |
+| yt-dlp (the Python package) | yt-dlp's standalone build for the Pi, pinned, run as a program behind the same home-network guard (a local proxy) |
+| feedparser | quick-xml, reading RSS, Atom and RDF as feedparser does |
+| mutagen | id3 for tags; `mp3.rs` reads length, bitrate and gapless figures from the first frame, as mutagen and `audio_analysis` do |
 | Pillow | image |
-| urllib, llm-caller | reqwest with rustls (the model's API is OpenAI's shape) |
-| `random.Random` in radio | the same Mersenne Twister and seeding, so a day's radio is the same |
-| server-sent events (rip progress) | axum's `Sse` |
+| urllib, llm-caller | reqwest with rustls; the model over its Messages API, with llm-caller's timeouts and cool-off |
+| `re` in the cleaning and album rules | fancy-regex, each pattern compiled once; checked against Python's answers on every title the tests know |
+| server-sent events (rip progress) | a streamed body, the same events |
+
+## Where it differs
+
+On purpose, and small:
+
+- Radio draws from its own seeded generator, so a day's radio is stable but not Python's sequence.
+- A rip lands at the end of its tape (last position + 1, as adding a song does); Python used the tape's length, which could repeat a position after removals.
+- A rip indexes only its own new file; Python rescanned the whole library each time.
+- `tapes scan --prune` also clears the removed songs' places on tapes and their plays, as the trash purge does.
+- Request bodies are capped at 512 MiB (Flask had no cap; axum's default of 2 MB would refuse a large export).
+- `SPOTIFY_WANTED=0` switches the background search for wanted songs off, as the other background work can be.
 
 ## Parity
 

@@ -122,7 +122,8 @@ def main():
     port = free_port()
     env = {**os.environ, "TAPES_ROOT": str(ROOT), "INSTANCE_DIR": str(tmp), "MUSIC_DIR": str(tmp / "music"),
            "PODCAST_DIR": str(tmp / "music" / "_podcasts"), "TAPES_NOW": ref["now"], "ART_LOOKUP": "0",
-           "FINGERPRINT_DEDUP": "0", "AUDIO_ANALYSIS": "0", "PODCAST_AUTO_REFRESH": "0", "PORT": str(port)}
+           "FINGERPRINT_DEDUP": "0", "AUDIO_ANALYSIS": "0", "PODCAST_AUTO_REFRESH": "0", "SPOTIFY_WANTED": "0",
+           "LLM_BASE_URL": "", "PORT": str(port)}
     env.pop("AUTH_PROXY_HEADER", None)
     started = ref["started"]   # anything the database's clock wrote since the reference began
     server = subprocess.Popen([str(ROOT / "rust" / "target" / "release" / "tapes"), "serve"], env=env)

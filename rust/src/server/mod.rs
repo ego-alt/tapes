@@ -4,6 +4,7 @@
 
 mod edits;
 mod files;
+mod imports;
 mod library;
 mod pages;
 mod plays;
@@ -26,7 +27,7 @@ use crate::config::Config;
 use crate::{db, json};
 
 pub struct App {
-    pub config: Config,
+    pub config: Arc<Config>,
     pub pool: Arc<db::Pool>,
     /// Download jobs to run (rips and podcast episodes), by id.
     pub jobs: tokio::sync::mpsc::UnboundedSender<i64>,
@@ -37,15 +38,29 @@ pub struct App {
 
 pub type Shared = Arc<App>;
 
+/// The largest request body taken: a Spotify export with years of history, or a cover.
+const UPLOAD_LIMIT: usize = 512 * 1024 * 1024;
+
 pub async fn serve(config: Config, port: u16) -> Result<()> {
     std::fs::create_dir_all(config.cover_dir())?;
     std::fs::create_dir_all(&config.podcast_dir)?;
     let static_version = files::static_version(&config.root.join("static"))?;
     let templates = pages::templates(&config.root.join("templates"))?;
-    let (jobs, _queued) = tokio::sync::mpsc::unbounded_channel();
+    let config = Arc::new(config);
+    let (jobs, queued) = tokio::sync::mpsc::unbounded_channel();
     let pool = db::Pool::new(config.db_path());
+    crate::jobs::start(config.clone(), pool.clone(), &jobs, queued)?;
     if config.podcast_auto_refresh {
         tokio::spawn(crate::podcasts::refresh_loop(pool.clone()));
+    }
+    if crate::llm::enabled() {
+        tokio::spawn(crate::jobs::retry_loop(config.clone(), pool.clone()));
+    }
+    if config.audio_analysis {
+        tokio::spawn(crate::audio::backfill(pool.clone(), config.clone()));
+    }
+    if config.spotify_wanted {
+        tokio::spawn(crate::spotify::wanted_loop(pool.clone(), jobs.clone()));
     }
     let app = Arc::new(App {
         pool,
@@ -128,10 +143,23 @@ fn router(app: Shared) -> Router {
         .route("/podcast/stream/{id}", get(podcasts::stream))
         .route("/podcast/cover/show/{id}", get(podcasts::show_cover))
         .route("/podcast/cover/episode/{id}", get(podcasts::episode_cover))
+        .route("/api/youtube/search", get(imports::youtube_search))
+        .route("/api/downloads", get(imports::list_jobs).post(imports::create_job))
+        .route("/api/downloads/stream", get(imports::stream_jobs))
+        .route("/api/downloads/{id}", delete(imports::dismiss_job))
+        .route(
+            "/api/spotify",
+            get(imports::spotify_summary).post(imports::spotify_import),
+        )
+        .route(
+            "/api/metadata/enrich",
+            get(imports::enrich_progress).post(imports::start_enrich),
+        )
         .route("/stream/{id}", get(stream::stream))
         .route("/cover/{id}", get(stream::cover))
         .route("/cassette/{id}/{key}", get(stream::cassette).put(stream::save_cassette))
         .fallback(|| async { Abort::new(StatusCode::NOT_FOUND) })
+        .layer(axum::extract::DefaultBodyLimit::max(UPLOAD_LIMIT))
         .layer(middleware::from_fn(errors))
         .with_state(app)
 }
@@ -533,15 +561,4 @@ pub fn int_list(data: &serde_json::Map<String, serde_json::Value>, key: &str) ->
         .unwrap_or_default()
 }
 
-/// A JSON value as Python's `bool()` takes it.
-pub fn truthy(v: &serde_json::Value) -> bool {
-    use serde_json::Value;
-    match v {
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Number(n) => n.as_f64() != Some(0.0),
-        Value::String(s) => !s.is_empty(),
-        Value::Array(a) => !a.is_empty(),
-        Value::Object(o) => !o.is_empty(),
-    }
-}
+pub use crate::json::truthy;

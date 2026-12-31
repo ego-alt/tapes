@@ -17,6 +17,7 @@ pub enum Field {
     TrackNumber,
     Date,
     Genre,
+    Disc,
 }
 
 impl Field {
@@ -29,6 +30,7 @@ impl Field {
             Field::TrackNumber => "track_no",
             Field::Date => "year",
             Field::Genre => "genre",
+            Field::Disc => "disc_no",
         }
     }
 
@@ -40,6 +42,7 @@ impl Field {
             Field::TrackNumber => "TRCK",
             Field::Date => "TDRC",
             Field::Genre => "TCON",
+            Field::Disc => "TPOS",
         }
     }
 }
@@ -52,6 +55,52 @@ fn read(path: &Path) -> Result<Tag> {
     }
 }
 
+/// What a file's tag says, read as the Python scan reads it: each frame's first value.
+#[derive(Default)]
+pub struct Tags {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub track_no: Option<i64>,
+    pub year: Option<i64>,
+    pub disc_no: Option<i64>,
+    pub genre: Option<String>,
+    pub cover: Option<Vec<u8>>,
+}
+
+/// The leading number of "3" or "3/12".
+fn number(text: &str) -> Option<i64> {
+    text.split('/').next()?.trim().parse().ok()
+}
+
+impl Tags {
+    /// The tag of the file at `path`; empty when it has none or can't be read.
+    pub fn read(path: &Path) -> Tags {
+        let Ok(tag) = Tag::read_from_path(path) else {
+            return Tags::default();
+        };
+        let first = |id: &str| {
+            let text = tag.get(id)?.content().text()?;
+            Some(text.split('\0').next().unwrap_or("").to_string())
+        };
+        let year = ["TDRC", "TYER"].iter().find_map(|id| {
+            let y = first(id)?;
+            let digits = y.get(..4).filter(|d| d.chars().all(|c| c.is_ascii_digit()))?;
+            digits.parse().ok()
+        });
+        Tags {
+            title: first("TIT2"),
+            artist: first("TPE1"),
+            album: first("TALB"),
+            track_no: first("TRCK").as_deref().and_then(number),
+            year,
+            disc_no: first("TPOS").as_deref().and_then(number),
+            genre: first("TCON"),
+            cover: tag.pictures().next().map(|p| p.data.clone()),
+        }
+    }
+}
+
 /// Set these fields on the file's tag (an empty value as an empty frame, as EasyID3 does).
 pub fn set(path: &Path, fields: &[(Field, &str)]) -> Result<()> {
     let mut tag = read(path)?;
@@ -60,6 +109,54 @@ pub fn set(path: &Path, fields: &[(Field, &str)]) -> Result<()> {
     }
     tag.write_to_path(path, Version::Id3v24)?;
     Ok(())
+}
+
+/// ReplayGain 2.0's reference level, which the gains are written against.
+pub const RG_REFERENCE_LUFS: f64 = -18.0;
+
+/// Standard ReplayGain 2.0 tags (TXXX frames, as foobar2000 and rsgain write them) for a
+/// song's (lufs, peak dB) and its album's. Tags only: the audio is untouched.
+pub fn replaygain(path: &Path, song: (f64, f64), album: Option<(f64, f64)>) -> Result<()> {
+    let mut tag = read(path)?;
+    let mut put = |key: &str, value: String| {
+        tag.add_frame(id3::frame::ExtendedText {
+            description: key.into(),
+            value,
+        });
+    };
+    let gain = |lufs: f64| format!("{:+.2} dB", RG_REFERENCE_LUFS - lufs);
+    let peak = |db: f64| format!("{:.6}", 10f64.powf(db / 20.0));
+    put("REPLAYGAIN_TRACK_GAIN", gain(song.0));
+    put("REPLAYGAIN_TRACK_PEAK", peak(song.1));
+    if let Some((lufs, db)) = album {
+        put("REPLAYGAIN_ALBUM_GAIN", gain(lufs));
+        put("REPLAYGAIN_ALBUM_PEAK", peak(db));
+    }
+    tag.write_to_path(path, Version::Id3v24)?;
+    Ok(())
+}
+
+/// Set each non-empty value that differs from the file's own (with `keep_filled`, only
+/// where the file has none), writing the tag only when something changed. Whether it did.
+pub fn update(path: &Path, fields: &[(Field, String)], keep_filled: bool) -> Result<bool> {
+    let mut tag = read(path)?;
+    let mut changed = false;
+    for (field, value) in fields.iter().filter(|(_, v)| !v.is_empty()) {
+        let current = tag
+            .get(field.frame())
+            .and_then(|f| f.content().text())
+            .map(|t| t.split('\0').next().unwrap_or(""));
+        let current = current.unwrap_or("");
+        if current == value || (keep_filled && !current.is_empty()) {
+            continue;
+        }
+        tag.set_text(field.frame(), value.as_str());
+        changed = true;
+    }
+    if changed {
+        tag.write_to_path(path, Version::Id3v24)?;
+    }
+    Ok(changed)
 }
 
 /// Replace the file's front cover with this JPEG.

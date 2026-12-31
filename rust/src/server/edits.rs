@@ -18,7 +18,7 @@ use crate::clock::{db_stamp, now};
 use crate::db::{id_list, one};
 use crate::library::{file, files, refresh_album, song, tape};
 use crate::tags::{self, Field};
-use crate::{images, trash};
+use crate::{images, library, trash};
 
 const RENAME_ARTIST: &str = "Only an admin can rename an artist across the library.";
 const EDIT_ALBUM: &str = "Only an admin can edit an album across the library.";
@@ -69,7 +69,7 @@ pub async fn delete_tape(Id(pid): Id, s: Session) -> Result<Response, Abort> {
         "UPDATE playlists SET deleted_at = ?1 WHERE id = ?2",
         params![db_stamp(now()), pid],
     )?;
-    trash::purge(&s.db, &s.app.config)?;
+    trash::purge(&s.db, &s.app.config, trash::TRASH_DAYS)?;
     Ok(no_content())
 }
 
@@ -82,26 +82,13 @@ pub async fn restore_tape(Id(pid): Id, s: Session) -> Result<Response, Abort> {
 pub async fn add_to_tape(Id(pid): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let name = tape(&s.db, s.user.id, pid, false)?.or_404()?;
     let track_id = json_body(&headers, &body)?.get("track_id").and_then(Value::as_i64);
-    match track_id {
-        Some(t) => file(&s.db, t)?,
+    let track_id = match track_id {
+        Some(t) => file(&s.db, t)?.map(|_| t),
         None => None,
     }
     .or_404_says("That song isn't in the library any more.")?;
-    let (on, last) = one(
-        &s.db,
-        "SELECT count(*) FILTER (WHERE track_id = ?2), max(position) FROM playlist_tracks WHERE playlist_id = ?1",
-        params![pid, track_id],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)),
-    )?
-    .unwrap_or_default();
-    if on > 0 {
-        return Ok(ok_json(&json!({"added": false, "tape": name})));
-    }
-    s.db.execute(
-        "INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)",
-        params![pid, track_id, last.unwrap_or(0) + 1],
-    )?;
-    Ok(ok_json(&json!({"added": true, "tape": name})))
+    let added = library::place_on_tape(&s.db, pid, track_id)?;
+    Ok(ok_json(&json!({"added": added, "tape": name})))
 }
 
 pub async fn remove_from_tape(Path((raw, raw_track)): Path<(String, String)>, s: Session) -> Result<Response, Abort> {
@@ -336,23 +323,6 @@ pub async fn edit_album(s: Session, headers: HeaderMap, body: Bytes) -> Result<R
     ))
 }
 
-/// Embed a cover in the song's file and key its thumbnail by the file's new hash.
-fn set_cover(app: &App, conn: &Connection, track_id: i64, file_path: &str, jpeg: &[u8]) -> anyhow::Result<()> {
-    let path = app.config.music_dir.join(file_path);
-    tags::embed_cover(&path, jpeg)?;
-    let (hash, size) = tags::file_hash(&path)?;
-    let mtime = std::fs::metadata(&path)?
-        .modified()?
-        .duration_since(std::time::UNIX_EPOCH)?
-        .as_secs_f64();
-    let has_cover = images::write_thumbnail(jpeg, &app.config.cover_dir(), &hash);
-    conn.execute(
-        "UPDATE tracks SET file_hash = ?1, size_bytes = ?2, mtime = ?3, has_cover = ?4 WHERE id = ?5",
-        params![hash, size as i64, mtime, has_cover, track_id],
-    )?;
-    Ok(())
-}
-
 /// One cover on every song of an album.
 pub async fn album_cover(s: Session, mut form: Multipart) -> Result<Response, Abort> {
     require_admin(&s.app, &s.user, EDIT_ALBUM)?;
@@ -384,7 +354,7 @@ pub async fn album_cover(s: Session, mut form: Multipart) -> Result<Response, Ab
         ));
     }
     for (track_id, file_path) in &songs {
-        set_cover(&s.app, &s.db, *track_id, file_path, &jpeg)?;
+        crate::metadata::set_cover(&s.db, &s.app.config, *track_id, file_path, &jpeg)?;
     }
     Ok(ok_json(
         &json!({"album": album, "updated": songs.len(), "cover_id": songs[0].0}),
@@ -396,7 +366,7 @@ pub async fn delete_track(Id(track_id): Id, s: Session) -> Result<Response, Abor
     require_admin(&s.app, &s.user, DELETE_SONGS)?;
     let file_path = file(&s.db, track_id)?.or_404()?;
     trash::trash_track(&s.db, &s.app.config, track_id, &file_path)?;
-    trash::purge(&s.db, &s.app.config)?;
+    trash::purge(&s.db, &s.app.config, trash::TRASH_DAYS)?;
     Ok(no_content())
 }
 

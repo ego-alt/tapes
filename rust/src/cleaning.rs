@@ -22,7 +22,8 @@ use crate::text::norm_artist;
 /// A regex compiled once.
 macro_rules! re {
     ($p:expr) => {{
-        static R: std::sync::LazyLock<fancy_regex::Regex> = std::sync::LazyLock::new(|| fancy_regex::Regex::new($p).expect("a valid pattern"));
+        static R: std::sync::LazyLock<fancy_regex::Regex> =
+            std::sync::LazyLock::new(|| fancy_regex::Regex::new($p).expect("a valid pattern"));
         &*R
     }};
 }
@@ -60,16 +61,67 @@ fn rstrip<'a>(s: &'a str, chars: &str) -> &'a str {
 
 /// Words that, on their own, are just YouTube noise.
 const CRUFT_WORDS: &[&str] = &[
-    "official", "offical", "music", "video", "videos", "audio", "lyric", "lyrics", "lyrical", "visualizer", "visualiser",
-    "hd", "hq", "uhd", "fhd", "4k", "8k", "mv", "explicit", "clean", "stereo", "mono", "pcm", "remaster", "remastered",
-    "only", "full", "album", "version", "vevo", "oficial", "officiel", "vídeo", "clip", "clipe", "animated", "vinyl",
-    "reimagined", "performance", "m/v",
+    "official",
+    "offical",
+    "music",
+    "video",
+    "videos",
+    "audio",
+    "lyric",
+    "lyrics",
+    "lyrical",
+    "visualizer",
+    "visualiser",
+    "hd",
+    "hq",
+    "uhd",
+    "fhd",
+    "4k",
+    "8k",
+    "mv",
+    "explicit",
+    "clean",
+    "stereo",
+    "mono",
+    "pcm",
+    "remaster",
+    "remastered",
+    "only",
+    "full",
+    "album",
+    "version",
+    "vevo",
+    "oficial",
+    "officiel",
+    "vídeo",
+    "clip",
+    "clipe",
+    "animated",
+    "vinyl",
+    "reimagined",
+    "performance",
+    "m/v",
 ];
 
 /// Single words safe to strip from the end of a title without brackets (not "music" or
 /// "video", which can be real titles).
-const TRAIL_SOLO: &[&str] =
-    &["lyric", "lyrics", "lyrical", "vevo", "hd", "hq", "uhd", "fhd", "4k", "8k", "mv", "visualizer", "visualiser", "remaster", "remastered"];
+const TRAIL_SOLO: &[&str] = &[
+    "lyric",
+    "lyrics",
+    "lyrical",
+    "vevo",
+    "hd",
+    "hq",
+    "uhd",
+    "fhd",
+    "4k",
+    "8k",
+    "mv",
+    "visualizer",
+    "visualiser",
+    "remaster",
+    "remastered",
+];
 
 fn topic() -> &'static Regex {
     re!(r"(?i)\s*-\s*topic$")
@@ -79,7 +131,7 @@ fn lead_num() -> &'static Regex {
     re!(r"^\s*\d+\s*[.)]\s+")
 }
 
-fn title_split() -> &'static Regex {
+pub(crate) fn title_split() -> &'static Regex {
     re!(r"^(.{1,60}?)(?:\s+[-–—_]\s+|(?<=\w)[-–—]\s+|\s+[-–—](?=\w))(.+)$")
 }
 
@@ -89,7 +141,7 @@ fn quoted() -> &'static Regex {
 
 const FEAT: &str = r"(?i)\s*[\(\[]?\b(?:ft|feat|featuring)\b\.?\s+([^()\[\]]+?)[\)\]]?\s*$";
 
-fn feat() -> &'static Regex {
+pub(crate) fn feat() -> &'static Regex {
     re!(FEAT)
 }
 
@@ -133,7 +185,13 @@ fn is_trailing_cruft(seg: &str) -> bool {
 }
 
 fn strip_bracket_cruft(s: &str) -> String {
-    sub_with(re!(r"\s*[\(\[]([^()\[\]]*)[\)\]]"), s, |c| if is_all_cruft(group(c, 1)) { String::new() } else { group(c, 0).to_string() })
+    sub_with(re!(r"\s*[\(\[]([^()\[\]]*)[\)\]]"), s, |c| {
+        if is_all_cruft(group(c, 1)) {
+            String::new()
+        } else {
+            group(c, 0).to_string()
+        }
+    })
 }
 
 fn strip_trailing_cruft(s: &str) -> String {
@@ -171,7 +229,10 @@ pub fn clean_title(title: &str) -> String {
 /// Monkeys"). Exact after normalising.
 pub(crate) fn same_artist(a: &str, b: &str) -> bool {
     let (na, nb) = (norm_artist(a), norm_artist(b));
-    let (na, nb) = (na.strip_prefix("official").unwrap_or(&na), nb.strip_prefix("official").unwrap_or(&nb));
+    let (na, nb) = (
+        na.strip_prefix("official").unwrap_or(&na),
+        nb.strip_prefix("official").unwrap_or(&nb),
+    );
     !na.is_empty() && na == nb
 }
 
@@ -179,24 +240,50 @@ pub(crate) fn same_artist(a: &str, b: &str) -> bool {
 fn is_note(inner: &str) -> bool {
     let note = is_all_cruft(inner)
         || hit(re!(r"^\s*(19|20)\d{2}\s*$"), inner)
-        || hit(re!(r"(?i)^\s*((19|20)\d{2}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*version)?(\s*(19|20)\d{2})?\s*$"), inner)
         || hit(
-            re!(r"(?i)^\s*(\d{3,4}p|hd|hq|4k|8k|high\s*quality|best\s*quality|audio(\s*only)?|official|explicit|clean|uncensored|dirty)(\s*(hd|hq|\d{3,4}p))?\s*$"),
+            re!(r"(?i)^\s*((19|20)\d{2}\s*)?(digital(ly)?\s*)?remaster(ed)?(\s*version)?(\s*(19|20)\d{2})?\s*$"),
             inner,
         )
-        || hit(re!(r"(?i)^\s*(deluxe|expanded|anniversary|bonus)(\s+(edition|version|track))?\s*$"), inner)
+        || hit(
+            re!(
+                r"(?i)^\s*(\d{3,4}p|hd|hq|4k|8k|high\s*quality|best\s*quality|audio(\s*only)?|official|explicit|clean|uncensored|dirty)(\s*(hd|hq|\d{3,4}p))?\s*$"
+            ),
+            inner,
+        )
+        || hit(
+            re!(r"(?i)^\s*(deluxe|expanded|anniversary|bonus)(\s+(edition|version|track))?\s*$"),
+            inner,
+        )
         || hit(re!(r"(?i)^\s*(prod\.?|produced)\s+(by\s+)?\S"), inner)
         || hit(
-            re!(r"(?i)(lyric|letra|legend|tradu|subt|sub\b|vietsub|thaisub|engsub|indo\s?sub|terjemah|lirik|가사|해석|번역|자막|한글|中字|中文|翻譯|翻译|歌詞|歌词|和訳|日本語|แปล|перевод|текст)"),
+            re!(
+                r"(?i)(lyric|letra|legend|tradu|subt|sub\b|vietsub|thaisub|engsub|indo\s?sub|terjemah|lirik|가사|해석|번역|자막|한글|中字|中文|翻譯|翻译|歌詞|歌词|和訳|日本語|แปล|перевод|текст)"
+            ),
             inner,
         )
         || hit(re!(r"(?i)^\s*(?:by|directed by|dir\.?)\s"), inner);
     if note {
         return true;
     }
-    const VIDEOISH: &[&str] =
-        &["official", "oficial", "officiel", "video", "vídeo", "visualizer", "visualiser", "audio", "mv", "m/v", "clip", "clipe", "lyric", "lyrics"];
-    const SONGISH: &[&str] = &["live", "remix", "edit", "mix", "version", "ver", "acoustic", "demo", "cover"];
+    const VIDEOISH: &[&str] = &[
+        "official",
+        "oficial",
+        "officiel",
+        "video",
+        "vídeo",
+        "visualizer",
+        "visualiser",
+        "audio",
+        "mv",
+        "m/v",
+        "clip",
+        "clipe",
+        "lyric",
+        "lyrics",
+    ];
+    const SONGISH: &[&str] = &[
+        "live", "remix", "edit", "mix", "version", "ver", "acoustic", "demo", "cover",
+    ];
     let toks = tokens(&inner.replace('°', ""));
     if !toks.is_empty()
         && toks.len() <= 6
@@ -207,15 +294,23 @@ fn is_note(inner: &str) -> bool {
     }
     let toks = tokens(inner);
     !toks.is_empty()
-        && toks.iter().all(|t| CRUFT_WORDS.contains(&t.as_str()) || ["lyric", "lyrics", "m/v", "m", "v", "official"].contains(&t.as_str()))
+        && toks.iter().all(|t| {
+            CRUFT_WORDS.contains(&t.as_str()) || ["lyric", "lyrics", "m/v", "m", "v", "official"].contains(&t.as_str())
+        })
 }
 
 /// "Digital Love video oficial HD", "Vampire 🧛‍♂️" → just the song: only words that never
 /// end a real title, and only with something left in front.
 fn strip_tail_words(s: &str) -> String {
-    let out = sub(re!(r"[\s\x{200d}\x{fe0f}\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]+$"), s, "");
     let out = sub(
-        re!(r"(?i)(?:\s+(?:official|oficial|original|music|lyrics?|video|vídeo|clip|audio|hd|hq|4k|1080p|remastered|full\s+song))+\s*$"),
+        re!(r"[\s\x{200d}\x{fe0f}\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}]+$"),
+        s,
+        "",
+    );
+    let out = sub(
+        re!(
+            r"(?i)(?:\s+(?:official|oficial|original|music|lyrics?|video|vídeo|clip|audio|hd|hq|4k|1080p|remastered|full\s+song))+\s*$"
+        ),
         &out,
         "",
     );
@@ -225,9 +320,17 @@ fn strip_tail_words(s: &str) -> String {
 fn strip_notes(s: &str) -> String {
     let mut s = s.to_string();
     loop {
-        let next = sub_with(re!(r"\s*([\(\[【〔（{])([^()\[\]【】〔〕（）{}]*)([\)\]】〕）}])"), &s, |c| {
-            if is_note(group(c, 2)) { String::new() } else { group(c, 0).to_string() }
-        });
+        let next = sub_with(
+            re!(r"\s*([\(\[【〔（{])([^()\[\]【】〔〕（）{}]*)([\)\]】〕）}])"),
+            &s,
+            |c| {
+                if is_note(group(c, 2)) {
+                    String::new()
+                } else {
+                    group(c, 0).to_string()
+                }
+            },
+        );
         if next == s {
             break;
         }
@@ -243,7 +346,11 @@ fn strip_notes(s: &str) -> String {
     if let Some(at) = tail.find(&s).ok().flatten().map(|m| m.start()).filter(|at| *at > 0) {
         s.truncate(at);
         if hit(latin(), &s) {
-            s = sub(re!(r"[\s\x{3040}-\x{30ff}\x{3400}-\x{9fff}\x{ac00}-\x{d7af}]+$"), &s, "");
+            s = sub(
+                re!(r"[\s\x{3040}-\x{30ff}\x{3400}-\x{9fff}\x{ac00}-\x{d7af}]+$"),
+                &s,
+                "",
+            );
         }
     }
     s
@@ -272,9 +379,18 @@ pub(crate) fn find_artist(side: &str, hints: &[String]) -> Option<String> {
         return None;
     }
     let side = sub(re!(r"\s*[\[【][^\]】]*[\]】]\s*$"), side, "").trim().to_string();
-    let side = sub(re!(r"(?i)\s*\((?:speed|sped|slowed|lyrics?|audio)[^)]*\)\s*$"), &side, "").trim().to_string();
+    let side = sub(
+        re!(r"(?i)\s*\((?:speed|sped|slowed|lyrics?|audio)[^)]*\)\s*$"),
+        &side,
+        "",
+    )
+    .trim()
+    .to_string();
     let alias = strip_alias(&side);
-    let latin_words: Vec<&str> = alias.split_whitespace().filter(|w| !hit(cjk(), w) && !hit(re!(r"^\W+$"), w)).collect();
+    let latin_words: Vec<&str> = alias
+        .split_whitespace()
+        .filter(|w| !hit(cjk(), w) && !hit(re!(r"^\W+$"), w))
+        .collect();
     let latin_name = latin_words.join(" ");
     if !latin_name.is_empty() && latin_name != alias && hit(latin(), &latin_name) && matches(&latin_name, hints) {
         return Some(latin_name);
@@ -310,7 +426,11 @@ fn tidy_artist(a: &str) -> String {
     let a = sub(topic(), a, "");
     let a = sub(lead_num(), a.trim(), "");
     let a = sub(re!(r"^@"), &a, "");
-    let a = if hit(re!(r"(?i)^vevo$"), &a) { a } else { sub(re!(r"(?i)\s*vevo$"), &a, "") };
+    let a = if hit(re!(r"(?i)^vevo$"), &a) {
+        a
+    } else {
+        sub(re!(r"(?i)\s*vevo$"), &a, "")
+    };
     let a = sub(re!(r"(?i)^(official)\s+|\s+(official)$"), &a, "");
     strip(&strip_alias(&a), " -–—|:").to_string()
 }
@@ -350,7 +470,12 @@ const LOOSE_SPLITS: [&str; 6] = [
 ];
 
 fn loose_splits() -> &'static [Regex] {
-    static R: LazyLock<Vec<Regex>> = LazyLock::new(|| LOOSE_SPLITS.iter().map(|p| Regex::new(p).expect("a valid pattern")).collect());
+    static R: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        LOOSE_SPLITS
+            .iter()
+            .map(|p| Regex::new(p).expect("a valid pattern"))
+            .collect()
+    });
     &R
 }
 
@@ -359,7 +484,10 @@ fn loose_splits() -> &'static [Regex] {
 /// Artist" from "Artist - Song" and see past leading noise.
 pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, String) {
     let mut channel = tidy_artist(artist);
-    let mut hints: Vec<String> = std::iter::once(channel.clone()).chain(known.iter().cloned()).filter(|h| !h.is_empty()).collect();
+    let mut hints: Vec<String> = std::iter::once(channel.clone())
+        .chain(known.iter().cloned())
+        .filter(|h| !h.is_empty())
+        .collect();
 
     let mut t = title.replace('\u{a0}', " ").trim().to_string();
     if let Some(m) = caps(re!(r"^[「『【]\s*(.+?)\s*[」』】]$"), &t) {
@@ -378,7 +506,10 @@ pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, Strin
         t = group(&m, 1).to_string();
     }
     t = sub(lead_num(), &t, "");
-    while let Some(end) = caps(re!(r"^\s*[\(\[【〔（]([^()\[\]【】〔〕（）]*)[\)\]】〕）]\s*"), &t).and_then(|m| m.get(0)).map(|m| m.end()) {
+    while let Some(end) = caps(re!(r"^\s*[\(\[【〔（]([^()\[\]【】〔〕（）]*)[\)\]】〕）]\s*"), &t)
+        .and_then(|m| m.get(0))
+        .map(|m| m.end())
+    {
         if t[end..].trim().is_empty() {
             break;
         }
@@ -408,16 +539,30 @@ pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, Strin
             t = o.to_string();
             hints.insert(0, channel.clone());
         } else if !keep.is_empty() {
-            let shaped: Vec<&&String> = keep.iter().filter(|p| hit(title_split(), p.trim()) || hit(quoted(), p.trim())).collect();
+            let shaped: Vec<&&String> = keep
+                .iter()
+                .filter(|p| hit(title_split(), p.trim()) || hit(quoted(), p.trim()))
+                .collect();
             t = shaped.first().map_or_else(|| keep[0].to_string(), |p| p.to_string());
         }
     }
 
     let mut new_artist = channel.clone();
-    let m = caps(title_split(), &t).map(|m| (group(&m, 1).to_string(), group(&m, 2).to_string(), m.get(1).map_or(0, |g| g.end())));
+    let m = caps(title_split(), &t).map(|m| {
+        (
+            group(&m, 1).to_string(),
+            group(&m, 2).to_string(),
+            m.get(1).map_or(0, |g| g.end()),
+        )
+    });
     let q = caps(quoted(), &t).map(|q| {
         let at = q.name("song").map_or(0, |g| g.start());
-        (q.name("pre").map_or("", |g| g.as_str()).to_string(), q.name("song").map_or("", |g| g.as_str()).to_string(), q.name("post").map_or("", |g| g.as_str()).to_string(), at)
+        (
+            q.name("pre").map_or("", |g| g.as_str()).to_string(),
+            q.name("song").map_or("", |g| g.as_str()).to_string(),
+            q.name("post").map_or("", |g| g.as_str()).to_string(),
+            at,
+        )
     });
     let quote_after_split = matches!((&m, &q), (Some(m), Some(q)) if q.3 > m.2);
     if let Some((pre, song, post, _)) = q.as_ref().filter(|q| !q.1.trim().is_empty() && !quote_after_split) {
@@ -427,10 +572,15 @@ pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, Strin
             new_artist = tidy_artist(&find_artist(&pre, &hints).unwrap_or(pre));
         }
         let with_feat = !post.is_empty() && hit(feat_at_start(), &format!(" {post}"));
-        t = if with_feat { format!("{song} {post}") } else { song.clone() };
+        t = if with_feat {
+            format!("{song} {post}")
+        } else {
+            song.clone()
+        };
     } else if let Some((left, right, _)) = &m {
         let (left, right) = (left.trim(), right.trim());
-        let balanced = left.matches('(').count() == left.matches(')').count() && left.matches('[').count() == left.matches(']').count();
+        let balanced = left.matches('(').count() == left.matches(')').count()
+            && left.matches('[').count() == left.matches(']').count();
         if !right.is_empty() && balanced {
             if hit(re!(r"^\d+[.)]?$"), left) {
                 t = right.to_string();
@@ -442,8 +592,16 @@ pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, Strin
         }
     } else {
         let base = if known.is_empty() { &hints } else { known };
-        let loose: Vec<String> = base.iter().filter(|h| norm_artist(h).chars().count() >= 4).cloned().collect();
-        let long: Vec<String> = loose.iter().filter(|h| norm_artist(h).chars().count() >= 6).cloned().collect();
+        let loose: Vec<String> = base
+            .iter()
+            .filter(|h| norm_artist(h).chars().count() >= 4)
+            .cloned()
+            .collect();
+        let long: Vec<String> = loose
+            .iter()
+            .filter(|h| norm_artist(h).chars().count() >= 6)
+            .cloned()
+            .collect();
         let mut split_found = false;
         for (i, pat) in loose_splits().iter().enumerate() {
             let Some(m) = caps(pat, &t) else { continue };
@@ -474,7 +632,10 @@ pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, Strin
         if !split_found {
             for h in &long {
                 let pattern = format!(r"(?i)^{}\s+(.+)$", fancy_regex::escape(h));
-                if let Some(rest) = Regex::new(&pattern).ok().and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string())) {
+                if let Some(rest) = Regex::new(&pattern)
+                    .ok()
+                    .and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string()))
+                {
                     new_artist = h.clone();
                     t = rest;
                     break;
@@ -511,16 +672,35 @@ mod tests {
         let mut wrong = Vec::new();
         for c in &cases {
             let s = |k: &str| c[k].as_str().unwrap_or("").to_string();
-            let known: Vec<String> = c["known"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect();
+            let known: Vec<String> = c["known"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|k| k.as_str().unwrap().to_string())
+                .collect();
             let got = clean_meta(&s("title"), &s("channel"), &known);
-            let want = (c["meta"][0].as_str().unwrap().to_string(), c["meta"][1].as_str().unwrap().to_string());
+            let want = (
+                c["meta"][0].as_str().unwrap().to_string(),
+                c["meta"][1].as_str().unwrap().to_string(),
+            );
             if got != want {
                 wrong.push(format!("{:?}\n    want {want:?}\n    got  {got:?}", s("title")));
             }
             if clean_title(&s("title")) != s("clean") {
-                wrong.push(format!("clean_title {:?}: want {:?} got {:?}", s("title"), s("clean"), clean_title(&s("title"))));
+                wrong.push(format!(
+                    "clean_title {:?}: want {:?} got {:?}",
+                    s("title"),
+                    s("clean"),
+                    clean_title(&s("title"))
+                ));
             }
         }
-        assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
+        assert!(
+            wrong.is_empty(),
+            "{} of {} differ:\n{}",
+            wrong.len(),
+            cases.len(),
+            wrong.join("\n")
+        );
     }
 }

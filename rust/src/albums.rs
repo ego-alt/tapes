@@ -49,26 +49,50 @@ fn generic(s: &str) -> bool {
 
 /// The title with its album-ness decorations off, and whether any said "album".
 fn strip_decor(title: &str) -> (String, bool) {
-    let marked = hit(re!(r"(?i)\b(?:full\s+album|album\s+completo|álbum\s+completo|album\s+complet|full\s+lp|álbum|album|lp|ep|mixtape|deluxe)\b"), title);
-    let mut t = sub(re!(r"[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{fe0f}\x{200d}]+"), title, "").trim().to_string();
+    let marked = hit(
+        re!(
+            r"(?i)\b(?:full\s+album|album\s+completo|álbum\s+completo|album\s+complet|full\s+lp|álbum|album|lp|ep|mixtape|deluxe)\b"
+        ),
+        title,
+    );
+    let mut t = sub(
+        re!(r"[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{fe0f}\x{200d}]+"),
+        title,
+        "",
+    )
+    .trim()
+    .to_string();
     if let Some(m) = caps(re!(r#"^['‘"“](.+?)['’"”]\s*(?:by\s+.+)?$"#), &t) {
         t = group(&m, 1).to_string();
     }
     t = sub(re!(r#"(?i)\s*["“']\s*(?:full\s+album|(?:19|20)\d{2})\s*["”']"#), &t, "");
-    t = sub(re!(r"(?i)^\s*(?:(?:album|álbum|full\s+album)\s*[-–—:]\s+|\d{1,2}\s*[-.]\s*(?=\D)|\[[\d.\s-]+\]\s*)"), &t, "");
+    t = sub(
+        re!(r"(?i)^\s*(?:(?:album|álbum|full\s+album)\s*[-–—:]\s+|\d{1,2}\s*[-.]\s*(?=\D)|\[[\d.\s-]+\]\s*)"),
+        &t,
+        "",
+    );
     let decor = |inner: &str| {
         inner.is_empty()
             || hit(re!(&format!("(?i)^(?:{})$", decor_tail())), &format!(" {inner}"))
             || hit(re!(&format!("(?i)^(?:{DECOR_WORDS})$")), inner)
-            || hit(re!(r"(?i)^(?:full\s+album|album)\s*[-–—]\s*(?:clean|explicit|(?:19|20)\d{2})$"), inner)
+            || hit(
+                re!(r"(?i)^(?:full\s+album|album)\s*[-–—]\s*(?:clean|explicit|(?:19|20)\d{2})$"),
+                inner,
+            )
             || hit(re!(r"(?i)^full\s+album\b"), inner)
     };
     loop {
         let next = sub_with(re!(r"(?i)\s*[\(\[]\s*(?:[^()\[\]]*?)\s*[\)\]]"), &t, |c| {
             let whole = group(c, 0);
-            if decor(strip(whole, " ()[]")) { String::new() } else { whole.to_string() }
+            if decor(strip(whole, " ()[]")) {
+                String::new()
+            } else {
+                whole.to_string()
+            }
         });
-        let next = sub(re!(&format!("(?i){}", decor_tail())), next.trim(), "").trim().to_string();
+        let next = sub(re!(&format!("(?i){}", decor_tail())), next.trim(), "")
+            .trim()
+            .to_string();
         if next == t {
             break;
         }
@@ -76,7 +100,11 @@ fn strip_decor(title: &str) -> (String, bool) {
     }
     let t = sub(re!(r"\s*@\S+"), &t, "");
     let t = sub(re!(r"\s*\*[\d/\s]*$"), &t, "");
-    let t = sub(re!(r"(?i)\b(?:\d+(?:st|nd|rd|th)\s+(?:mini\s+|full\s+|studio\s+)?(?:album|ep|lp)|vol\.?\s*\d+)\b"), &t, "");
+    let t = sub(
+        re!(r"(?i)\b(?:\d+(?:st|nd|rd|th)\s+(?:mini\s+|full\s+|studio\s+)?(?:album|ep|lp)|vol\.?\s*\d+)\b"),
+        &t,
+        "",
+    );
     let t = sub(re!(r"\s{2,}"), &t, " ");
     (strip(&t, " -–—|•·:/,").to_string(), marked)
 }
@@ -132,7 +160,11 @@ pub fn parse_playlist_title(title: &str, artist: &str) -> (Option<String>, bool,
     for quote in quotes {
         let Some(q) = caps(quote, &t) else { continue };
         let part = |name: &str| q.name(name).map_or("", |m| m.as_str());
-        let rest = [part("pre"), part("post")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
+        let rest = [part("pre"), part("post")]
+            .into_iter()
+            .filter(|x| !x.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
         let rest = sub(re!(r"['’]s$"), strip(rest.trim(), " -–—:|"), "").trim().to_string();
         if rest.is_empty() || named(&rest) || marked {
             return (Some(part("album").trim().to_string()), !rest.is_empty(), marked);
@@ -166,8 +198,15 @@ pub fn parse_playlist_title(title: &str, artist: &str) -> (Option<String>, bool,
         }
     }
     let head = format!(r"(?i)^{}\s+(.+)$", fancy_regex::escape(artist));
-    if let Some(rest) = Regex::new(&head).ok().and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string())) {
-        let rest = sub(re!(r"(?i)^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+"), &rest, "");
+    if let Some(rest) = Regex::new(&head)
+        .ok()
+        .and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string()))
+    {
+        let rest = sub(
+            re!(r"(?i)^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+"),
+            &rest,
+            "",
+        );
         return (Some(unquote(&rest)), true, marked);
     }
     let words: Vec<&str> = t.split_whitespace().collect();
@@ -185,19 +224,24 @@ pub fn same_album(a: &str, b: &str) -> bool {
     !na.is_empty() && na == n(b)
 }
 
-/// The album this rip belongs to, from its playlist, or None. `verify(artist, album)`
-/// confirms a guess the title alone can't settle and gives its canonical spelling.
-///
-/// Trust, strongest first: a YouTube Music album playlist; a title naming this song's
-/// artist; an owner who is the artist; a title saying it's an album; otherwise only what
-/// `verify` confirms.
-pub fn album_from_playlist(ctx: &Playlist, artist: &str, verify: &dyn Fn(&str, &str) -> Option<String>) -> Option<String> {
+/// The album a playlist suggests for a song, and whether the playlist alone settles it.
+pub struct Guess {
+    pub album: String,
+    pub trusted: bool,
+}
+
+/// What the playlist says of this song's album. Trust, strongest first: a YouTube Music
+/// album playlist; a title naming this song's artist; an owner who is the artist; a title
+/// saying it's an album. A guess not trusted counts only once MusicBrainz confirms it.
+pub fn guess(ctx: &Playlist, artist: &str) -> Option<Guess> {
     if ctx.title.is_empty() {
         return None;
     }
     if hit(ytm_album(), &ctx.id) {
-        let album = sub(re!(r"(?i)^(?:album|single|ep)\s*[-–—:]\s*"), &ctx.title, "").trim().to_string();
-        return (!album.is_empty()).then_some(album);
+        let album = sub(re!(r"(?i)^(?:album|single|ep)\s*[-–—:]\s*"), &ctx.title, "")
+            .trim()
+            .to_string();
+        return (!album.is_empty()).then_some(Guess { album, trusted: true });
     }
     if hit(re!(r"^(?:UU|RD|LL|FL|UL)"), &ctx.id) {
         return None;
@@ -207,23 +251,33 @@ pub fn album_from_playlist(ctx: &Playlist, artist: &str, verify: &dyn Fn(&str, &
     let owner_is_artist = !artist.is_empty()
         && !ctx.owner.is_empty()
         && (same_artist(&ctx.owner, artist) || find_artist(&ctx.owner, &[artist.to_string()]).is_some());
-    let confirmed = verify(artist, &album).filter(|c| same_album(c, &album));
-    match confirmed {
-        Some(c) => Some(c),
-        None => (named || owner_is_artist || marked).then_some(album),
-    }
+    Some(Guess {
+        album,
+        trusted: named || owner_is_artist || marked,
+    })
+}
+
+/// The album this rip belongs to, from its playlist alone, or None.
+pub fn album_from_playlist(ctx: &Playlist, artist: &str) -> Option<String> {
+    guess(ctx, artist).filter(|g| g.trusted).map(|g| g.album)
 }
 
 /// Whether the playlist's order is the album's track order: true when the playlist is
 /// that album, so its index can be the track number.
 pub fn is_album_order(ctx: &Playlist, artist: &str, album: Option<&str>) -> bool {
-    let Some(album) = album.filter(|a| !a.is_empty()) else { return false };
-    hit(ytm_album(), &ctx.id) || album_from_playlist(ctx, artist, &|_, _| None).is_some_and(|g| same_album(&g, album))
+    let Some(album) = album.filter(|a| !a.is_empty()) else {
+        return false;
+    };
+    hit(ytm_album(), &ctx.id) || album_from_playlist(ctx, artist).is_some_and(|g| same_album(&g, album))
 }
 
 /// `album` snapped onto a spelling the library already has, so one album doesn't split.
 pub fn reconcile_album(album: &str, existing: &[String]) -> String {
-    existing.iter().find(|e| !e.is_empty() && *e != album && same_album(e, album)).cloned().unwrap_or_else(|| album.to_string())
+    existing
+        .iter()
+        .find(|e| !e.is_empty() && *e != album && same_album(e, album))
+        .cloned()
+        .unwrap_or_else(|| album.to_string())
 }
 
 #[cfg(test)]
@@ -238,7 +292,7 @@ mod tests {
         for c in &cases {
             let ctx: Playlist = serde_json::from_value(c["playlist"].clone()).unwrap();
             let artist = c["artist"].as_str().unwrap_or("");
-            let album = album_from_playlist(&ctx, artist, &|_, _| None);
+            let album = album_from_playlist(&ctx, artist);
             let (parsed, named, marked) = parse_playlist_title(&ctx.title, artist);
             let got = serde_json::json!({
                 "album": album, "parsed": [parsed, named, marked], "in_order": is_album_order(&ctx, artist, album.as_deref()),
@@ -248,6 +302,12 @@ mod tests {
                 wrong.push(format!("{:?} / {artist:?}\n    want {want}\n    got  {got}", ctx.title));
             }
         }
-        assert!(wrong.is_empty(), "{} of {} differ:\n{}", wrong.len(), cases.len(), wrong.join("\n"));
+        assert!(
+            wrong.is_empty(),
+            "{} of {} differ:\n{}",
+            wrong.len(),
+            cases.len(),
+            wrong.join("\n")
+        );
     }
 }

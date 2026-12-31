@@ -38,18 +38,16 @@ pub fn ytdlp() -> String {
 /// yt-dlp's flat-playlist single-JSON dump, or None when it couldn't read the link.
 pub async fn flat_playlist_json(url: &str, end: usize, timeout: Duration) -> Option<Value> {
     let proxy = crate::net::proxy_url().await.ok()?;
-    let run = tokio::process::Command::new(ytdlp())
-        .args([
-            "--flat-playlist",
-            "--dump-single-json",
-            "--no-warnings",
-            "--playlist-end",
-            &end.to_string(),
-        ])
-        .args(["--proxy", &proxy, url])
-        .kill_on_drop(true)
-        .output();
-    let out = tokio::time::timeout(timeout, run).await.ok()?.ok()?;
+    let mut cmd = tokio::process::Command::new(ytdlp());
+    cmd.args([
+        "--flat-playlist",
+        "--dump-single-json",
+        "--no-warnings",
+        "--playlist-end",
+        &end.to_string(),
+    ])
+    .args(["--proxy", &proxy, url]);
+    let out = crate::run::output(&mut cmd, timeout).await?;
     if !out.status.success() {
         return None;
     }

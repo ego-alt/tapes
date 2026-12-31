@@ -119,10 +119,10 @@ pub fn album_loudness(songs: &[(Option<f64>, Option<f64>, Option<f64>)]) -> Opti
     ))
 }
 
-/// Copy an album's combined loudness onto each of its songs.
-pub fn refresh_album(conn: &Connection, album: Option<&str>) -> rusqlite::Result<()> {
+/// Copy an album's combined loudness onto each of its songs. The combined figures.
+pub fn refresh_album(conn: &Connection, album: Option<&str>) -> rusqlite::Result<Option<(f64, f64)>> {
     let Some(album) = album.filter(|a| !a.is_empty()) else {
-        return Ok(());
+        return Ok(None);
     };
     let songs = rows(
         conn,
@@ -138,7 +138,7 @@ pub fn refresh_album(conn: &Connection, album: Option<&str>) -> rusqlite::Result
         ),
         params![agg.map(|a| a.0), agg.map(|a| a.1), album],
     )?;
-    Ok(())
+    Ok(agg)
 }
 
 pub const SORTS: [&str; 4] = ["default", "added", "played", "most"];
@@ -273,6 +273,35 @@ pub fn distinct_artists(conn: &Connection) -> rusqlite::Result<Vec<String>> {
         [],
         |r| r.get(0),
     )
+}
+
+/// The albums this artist already has, to snap a new spelling onto.
+pub fn artist_albums(conn: &Connection, artist: Option<&str>) -> rusqlite::Result<Vec<String>> {
+    rows(
+        conn,
+        &format!("SELECT DISTINCT t.album FROM tracks t WHERE {LIVE} AND t.artist IS ?1 AND t.album IS NOT NULL"),
+        [artist],
+        |r| r.get(0),
+    )
+}
+
+/// Put a song at the end of a tape unless it's on it already. Whether it went on.
+pub fn place_on_tape(conn: &Connection, pid: i64, track_id: i64) -> rusqlite::Result<bool> {
+    let (on, last) = one(
+        conn,
+        "SELECT count(*) FILTER (WHERE track_id = ?2), max(position) FROM playlist_tracks WHERE playlist_id = ?1",
+        params![pid, track_id],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)),
+    )?
+    .unwrap_or_default();
+    if on > 0 {
+        return Ok(false);
+    }
+    conn.execute(
+        "INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)",
+        params![pid, track_id, last.unwrap_or(0) + 1],
+    )?;
+    Ok(true)
 }
 
 /// Your tape's name: yours, and in the trash or not as asked.
