@@ -172,7 +172,7 @@
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
     try {
       const shell = await loadImage(url);
-      const S = ART * 2, c = document.createElement("canvas");
+      const S = ART, c = document.createElement("canvas");
       c.width = c.height = S;
       const g = c.getContext("2d");
       g.fillStyle = "#1a1817"; g.fillRect(0, 0, S, S);
@@ -182,7 +182,7 @@
         g.globalAlpha = 0.35; g.fillStyle = rg; g.fillRect(0, 0, S, S); g.globalAlpha = 1;
       }
       const w = S * 0.92, h = w * 206 / 330, x = (S - w) / 2, y = (S - h) / 2;
-      g.save(); g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 40; g.shadowOffsetY = 24;
+      g.save(); g.shadowColor = "rgba(0,0,0,0.6)"; g.shadowBlur = 20; g.shadowOffsetY = 12;
       g.drawImage(shell, x, y, w, h); g.restore();
       // Screen boxes → canvas boxes (the label sits over the SVG in the same frame).
       const frame = deck.getBoundingClientRect(), k = w / frame.width;
@@ -211,10 +211,7 @@
         g.fillText(t, b.x + parseFloat(cs.paddingLeft) * k, b.y + b.h - parseFloat(cs.paddingBottom) * k - size * 0.22);
       }
       g.restore();
-      const out = document.createElement("canvas");
-      out.width = out.height = ART;
-      out.getContext("2d").drawImage(c, 0, 0, ART, ART);
-      return await new Promise((r) => out.toBlob(r, "image/jpeg", 0.88));
+      return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
     } finally { URL.revokeObjectURL(url); }
   }
   const djb2 = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
