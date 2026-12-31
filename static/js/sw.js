@@ -11,7 +11,8 @@
 // Served from the app root (see routes/pwa.py), so the scope is the whole
 // mount: "/" standalone, "/music/" behind the dashboard proxy.
 
-const SHELL_CACHE = 'tapes-shell-v23';
+const VERSION = '__VERSION__';   // the static files' version, filled in by routes/pwa.py
+const SHELL_CACHE = `tapes-shell-${VERSION}`;
 const AUDIO_CACHE = 'tapes-audio-v1';      // kept across updates: it's what you chose to keep
 const ROOT = new URL(self.registration.scope).pathname;   // always ends in "/"
 

@@ -10,6 +10,7 @@ from sqlalchemy import event
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+from assets import static_version
 from downloader import start_worker
 from models import User, db
 from proxy_auth import load_user_for_request
@@ -122,6 +123,23 @@ def create_app(config=None):
         if marker and not (pathlib.Path(app.config["MUSIC_DIR"]) / marker).is_file():
             return "the music disk isn't there", 503
         return "", 200
+
+    @app.after_request
+    def _cache_static(resp):
+        """A static file named with its version (?v=) is kept until it changes; fonts never do."""
+        if request.endpoint == "static":
+            if "v" in request.args or request.path.endswith(".woff2"):
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            else:
+                resp.cache_control.max_age = 60
+        return resp
+
+    @app.url_defaults
+    def _version_static(endpoint, values):
+        """Puts the version in a static file's address, so browsers keep it until
+        it changes. Fonts never do, and the stylesheets name them without one."""
+        if endpoint == "static" and not values.get("filename", "").endswith(".woff2"):
+            values["v"] = static_version(app.static_folder)
 
     @app.after_request
     def _gzip(resp):
