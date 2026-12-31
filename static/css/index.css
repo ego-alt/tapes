@@ -61,18 +61,18 @@ body {
 .lib-bar:has(+ .slot:not([hidden])), .list-bar:has(+ .search-wrap:not([hidden])) { box-shadow: none; transition: box-shadow 70ms ease; }
 .list-bar { padding-left: var(--space-1); }
 /* Recessed wells: the element is the rim, ::before the well. */
-.slot-well, .search-wrap {
+.slot-well, .search-wrap, .sp-drop {
     position: relative;
     background: linear-gradient(var(--color-recess-rim-top), var(--color-well-lip));
 }
-.slot-well::before, .search-wrap::before {
+.slot-well::before, .search-wrap::before, .sp-drop::before {
     content: "";
     position: absolute;
     inset: 0 0 1px;
     background: linear-gradient(var(--color-recess-shade), transparent 14px), var(--surface-inner);
     pointer-events: none;
 }
-.slot-well > *, .search-wrap > * { position: relative; z-index: 1; }
+.slot-well > *, .search-wrap > *, .sp-drop > * { position: relative; z-index: 1; }
 
 /* Drawers (the slot, list searches, menus) slide open from nothing and shut
    before they're hidden. Their contents are pinned to the moving bottom edge, so
@@ -388,18 +388,15 @@ body {
 .shelf-row:hover { background: var(--track-hover); }
 .shelf-sep { height: 1px; margin: var(--space-2) var(--space-3); background: var(--color-recess-rim-top); box-shadow: 0 1px 0 var(--color-recess-rim-bottom); list-style: none; }   /* engraved, like a menu's */
 .shelf-ico { width: 18px; text-align: center; color: var(--color-accent); }
-/* "Because you played": a row of picks per seed, scrolling sideways. */
-/* A Spotify import: the export to drop in, what matched, the tapes it made and what's wanted. */
-.sp-drop { list-style: none; margin: var(--space-2) var(--space-1) var(--space-3); }
-.sp-drop label { display: block; padding: var(--space-5) var(--space-4); border: 1px dashed var(--color-border); border-radius: var(--radius-md); text-align: center; color: var(--color-text-muted); font-size: var(--text-sm); cursor: pointer; }
-.sp-drop label:hover, .sp-drop.over label { border-color: var(--color-accent); color: var(--color-text-secondary); }
-.sp-drop b { display: block; color: var(--color-text-primary); font-size: var(--text-base); margin-bottom: var(--space-1); }
-.sp-stats { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); padding: 0 var(--space-1) var(--space-3); }
-.sp-stat { background: var(--color-depth-1); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); box-shadow: inset 0 2px 4px var(--color-recess-shade); }
-.sp-stat b { display: block; font-size: var(--text-lg); }
-.sp-stat span { font-size: var(--text-xs); color: var(--color-text-muted); }
+/* A Spotify import: the export goes into a well like the slot's; what came in is a readout under it. */
+.sp-drop { list-style: none; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2)) 0; }
+.sp-drop label { display: block; padding: var(--space-4) calc(var(--space-3) + var(--space-2)); color: var(--color-text-muted); font-size: var(--text-sm); cursor: pointer; transition: color 0.12s ease; }
+.sp-drop b { display: block; color: var(--color-text-secondary); font-weight: 600; transition: color 0.12s ease; }
+.sp-drop label:hover b, .sp-drop.over b { color: var(--color-text-primary); }
+.sp-stats { list-style: none; padding: var(--space-3) var(--space-3) var(--space-1); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); }
 .sp-tag { font-size: var(--text-xs); color: var(--color-text-muted); white-space: nowrap; margin-left: auto; }
 .sp-tag.ripping { color: var(--color-accent); }
+/* "Because you played": a row of picks per seed, scrolling sideways. */
 .because { list-style: none; padding-block: var(--space-1); }
 .because-head b { color: var(--color-text-secondary); font-weight: 600; }
 .because-cards { display: flex; gap: var(--space-2); overflow-x: auto; padding: 0 var(--space-3) var(--space-1); scrollbar-width: none; }
@@ -498,7 +495,7 @@ body {
 
 /* ---- album meta ---- */
 .tape-meta { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-3) var(--space-3) var(--space-2); }
-.tape-meta .browse-cover { width: 96px; height: 96px; border-radius: var(--radius-md); }
+.tape-meta .browse-cover { width: 96px; height: 96px; }
 .tape-meta .browse-cover--blank svg { width: 32px; height: 32px; }
 .tape-meta-name { font-size: var(--text-lg); font-weight: 600; line-height: 1.25; margin-bottom: var(--space-1); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tape-meta .browse-sub:empty { display: none; }

@@ -352,8 +352,8 @@
     if (!d.songs) return;
     const stats = document.createElement("li");
     stats.className = "sp-stats";
-    [[`${Math.round((100 * d.matched.length) / d.songs)}%`, "matched"], [d.tapes.length, "tapes"], [d.wanted.length, "wanted"]]
-      .forEach(([v, l]) => stats.insertAdjacentHTML("beforeend", `<div class="sp-stat"><b>${v}</b><span>${l}</span></div>`));
+    stats.textContent = `${Math.round((100 * d.matched.length) / d.songs)}% matched · ${plural(d.tapes.length, "tape")}`
+      + ` · ${d.wanted.length} wanted`;
     const tabs = document.createElement("li");
     tabs.className = "tabs";
     [["tapes", "Tapes"], ["wanted", "Wanted"], ["matched", "Matched"]].forEach(([k, label]) => {
