@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Tapes (rust/, docs/rust-port.md): one binary serving the pages, the streams and the rip
+# Tapes (rust/, docs/architecture.md): one binary serving the pages, the streams and the rip
 # queue. The Python beside it is the reference the parity harness checks against; none of
 # it is in the image.
 

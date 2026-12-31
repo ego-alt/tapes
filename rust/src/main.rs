@@ -1,4 +1,4 @@
-//! Tapes: a music and podcast player for the home stack, in Rust (docs/rust-port.md).
+//! Tapes: a music and podcast player for the home stack, in Rust (docs/architecture.md).
 //!
 //!   tapes serve [--port N]   the web server
 //!   tapes healthcheck        exit 0 when the server's /healthz answers 200 (the container's check)

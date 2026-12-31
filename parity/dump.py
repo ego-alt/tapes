@@ -1,4 +1,4 @@
-"""Record what the Python app answers, for the Rust port to match (docs/rust-port.md).
+"""Record what the Python app answers, for the Rust port to match (docs/architecture.md).
 
     uv run python parity/dump.py            # writes parity/reference/session.json
 

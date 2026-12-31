@@ -1,0 +1,32 @@
+# How Tapes works
+
+One Rust binary (`rust/`) serves the page, the API and the files, and runs the background work as tasks. The page is plain JavaScript (`static/`, `templates/index.html`).
+
+## The server
+
+| Part | What it does |
+|---|---|
+| `server/` | axum routes; the user comes from the stack's proxy header, or a local user on its own |
+| `db.rs`, `library.rs` | SQLite (`instance/music.db`), pooled connections with cached statements |
+| `jobs.rs` | the rip queue: yt-dlp (the standalone build) behind a local proxy that refuses the home network, then tags, art, fingerprints and loudness |
+| `cleaning.rs`, `albums.rs`, `correct.rs` | tag clean-up: the rules first, then the stack's model where it's sure |
+| `podcasts.rs`, `feeds.rs` | shows from RSS, Atom or YouTube, refreshed every six hours |
+| `spotify.rs` | an export's playlists as tapes, its history as plays, missing songs searched for and ripped |
+| `audio.rs`, `mp3.rs` | loudness (EBU R128 by ffmpeg) and gapless figures, written as ReplayGain tags |
+
+The schema is Alembic's last revision, `f7c2a9d1e384` (`migrations/`). The binary doesn't migrate: a schema change is built into it.
+
+## Playing
+
+The aim is that nothing waits on the network that doesn't have to.
+
+- **Songs** are sent by nginx from disk on a link Tapes signs (`/music/files/music/<file>?v=&s=`, `links.rs`, the dashboard's signed files), with no sign-in round trip. A link names its file's version, so the browser keeps the file for good. `/stream/<id>` redirects to it; Tapes answers the same links itself when it runs without nginx.
+- **Covers** are named by their hash (`/music/covers/<hash>`, or `/small` at 160 px for list rows), kept for good by the browser and the service worker.
+- **Lists** carry an ETag, so the page gets an empty 304 when nothing changed. The service worker shows the last copy when the network fails, or takes more than three seconds.
+- **Downloads resume**: a dropped connection asks again for the rest (`resume.js`), for the gapless player and the device cache alike.
+- **Ahead of time**: the next three songs in the queue come down to the device (`offline.js`), so a patch with no signal plays on. The 40 queued most recently are kept, besides what you keep on purpose; none come with data saver on.
+- **Gapless**: songs play as one MediaSource stream, trimmed by their encoder delay and padding, each at one loudness (`deck-audio.js`).
+
+## Checks
+
+`cargo test` and `cargo clippy` in `rust/`; CI runs them, then builds the image for the Pi. The Python app in the repo is the reference the Rust port was held to (`parity/`: `dump.py` records its answers, `replay.py` checks the binary against them). It no longer runs anywhere.
