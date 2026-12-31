@@ -3,6 +3,8 @@
 //!   tapes serve [--port N]   the web server
 //!   tapes healthcheck        exit 0 when the server's /healthz answers 200 (the container's check)
 
+mod albums;
+mod cleaning;
 mod clock;
 mod config;
 mod db;
