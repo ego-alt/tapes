@@ -10,8 +10,8 @@ use super::{Abort, Session, int_list, json_body, loose_json, no_content, ok_json
 use crate::clock::{db_stamp, iso_seconds, now, parse_db};
 use crate::db::{one, value};
 use crate::library::{by_ids, or_zero};
+use crate::podcasts;
 use crate::radio::{Chance, pick};
-use crate::{json, podcasts};
 
 pub async fn record_play(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     if let Some(track_id) = json_body(&headers, &body)?.get("track_id").filter(|v| truthy(v)) {
@@ -73,7 +73,7 @@ pub async fn save_playstate(s: Session, body: Bytes) -> Result<Response, Abort> 
         params![
             s.user.id,
             context,
-            json::dumps(&data.get("queue").cloned().unwrap_or(json!([]))),
+            data.get("queue").cloned().unwrap_or(json!([])).to_string(),
             value(&field("index")),
             value(&field("position")),
             db_stamp(now())

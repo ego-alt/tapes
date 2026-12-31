@@ -24,7 +24,7 @@ use minijinja::Environment;
 use rusqlite::{Connection, OptionalExtension};
 
 use crate::config::Config;
-use crate::{db, json};
+use crate::db;
 
 pub struct App {
     pub config: Arc<Config>,
@@ -334,9 +334,9 @@ async fn errors(req: Request, next: Next) -> Response {
 
 // ---------- replies ----------
 
-/// JSON as Flask's `jsonify` sends it.
 pub fn reply_json<T: serde::Serialize + ?Sized>(code: StatusCode, value: &T) -> Response {
-    (code, [(header::CONTENT_TYPE, "application/json")], json::bytes(value)).into_response()
+    let body = serde_json::to_vec(value).expect("JSON values always serialize");
+    (code, [(header::CONTENT_TYPE, "application/json")], body).into_response()
 }
 
 /// Flask's `return "", 204`.

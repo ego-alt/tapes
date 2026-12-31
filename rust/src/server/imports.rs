@@ -16,7 +16,7 @@ use super::{Abort, Found, Id, Session, json_body, no_content, ok_json, reply_jso
 use crate::clock::{db_stamp, now};
 use crate::db::{rows, tuple};
 use crate::library::{by_ids, new_tape, tape};
-use crate::{jobs, json, metadata, net, youtube};
+use crate::{jobs, metadata, net, youtube};
 
 /// How long a finished job stays in the panel (unless dismissed).
 const RECENT_MINUTES: i64 = 30;
@@ -105,7 +105,7 @@ pub async fn stream_jobs(s: Session) -> Result<Response, Abort> {
         for tick in 0u64.. {
             let read = app.pool.get().and_then(|db| Ok(panel(&db, &app.config, uid)?));
             let Ok((jobs, active)) = read else { break };
-            let payload = json::dumps(&Value::Array(jobs));
+            let payload = Value::Array(jobs).to_string();
             let event = if payload != last {
                 last = payload.clone();
                 Some(format!("data: {payload}\n\n"))

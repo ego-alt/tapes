@@ -98,7 +98,7 @@ pub struct NewJob<'a> {
 
 /// Record a queued job; it runs once its id is sent to the worker. Its id.
 pub fn add(conn: &Connection, job: &NewJob) -> rusqlite::Result<i64> {
-    let source = job.source_playlist.and_then(|p| serde_json::to_value(p).ok()).map(|v| crate::json::dumps(&v));
+    let source = job.source_playlist.and_then(|p| serde_json::to_value(p).ok()).map(|v| v.to_string());
     conn.prepare_cached(
         "INSERT INTO download_jobs (user_id, url, kind, playlist_id, episode_id, source_playlist, playlist_index, status, progress, dismissed) \
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'queued', 0, 0) RETURNING id",
