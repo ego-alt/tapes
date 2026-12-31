@@ -1324,8 +1324,16 @@
   // ---------- phone layout: library first, deck slides up ----------
   const phoneQuery = window.matchMedia("(max-width: 640px)");
   const isMobile = () => phoneQuery.matches;
-  const openDeck = () => app.classList.add("deck-open");
-  const closeDeck = () => app.classList.remove("deck-open");
+  // On a phone the deck is the tape, held on its side: its left to right runs
+  // down the screen, and its down is the screen's left.
+  const holding = () => isMobile() && app.classList.contains("deck-open");
+  const along = (r, e) => holding() ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+  const heldDelta = (dx, dy) => holding() ? [dy, -dx] : [dx, dy];
+  const openDeck = () => { app.classList.add("deck-open"); DeckFX.hold(true); };
+  const closeDeck = () => {
+    if (app.classList.contains("deck-open")) DeckFX.hold(false);
+    app.classList.remove("deck-open");
+  };
   function updateNavToggle() {
     const b = $("navToggle");
     b.innerHTML = isMobile() ? ICONS.chevronDown : ICONS.library;
@@ -2580,17 +2588,18 @@
   $("miniNext").addEventListener("click", key(() => next(true)));
   // Tap the tape: full screen, just the cassette (its gestures are below).
   const immersive = () => app.classList.contains("immersive");
+  const fullTape = () => immersive() || holding();
   let swiped = false;   // a swipe on the tape isn't also a tap
   cassette.addEventListener("click", (e) => {
     if (swiped) { swiped = false; return; }
-    if (immersive()) return;   // the full-screen gestures handle it
+    if (fullTape()) return;   // the full-screen gestures handle it
     e.stopPropagation();
     DeckFX.setImmersive(true);
   });
 
   // ---------- swipes ----------
-  // On the deck: down closes it (phones), and left or right on the tape skips
-  // to the next or previous song. On the mini player: up opens the deck.
+  // On the tape: left or right skips to the next or previous song, up opens
+  // Up Next, and down puts a held tape back. On the mini player: up lifts it.
   const main = document.querySelector(".main");
   const SWIPE = 60, CLOSE = 110;
   let touch = null;
@@ -2602,27 +2611,28 @@
   }, { passive: true });
   main.addEventListener("touchmove", (e) => {
     if (!touch) return;
-    const p = e.touches[0], dx = p.clientX - touch.x, dy = p.clientY - touch.y;
+    const p = e.touches[0], [dx, dy] = heldDelta(p.clientX - touch.x, p.clientY - touch.y);
     if (!touch.axis && Math.hypot(dx, dy) > 10) touch.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-    if (touch.axis === "y" && dy > 0 && isMobile() && app.classList.contains("deck-open") && !immersive()) {
+    if (touch.axis === "y" && dy > 0 && holding()) {
       main.classList.add("dragging");
-      main.style.transform = `translateY(${dy}px)`;   // the deck follows the finger down
+      main.style.setProperty("--drag", `${dy}px`);   // the tape follows the finger down
     }
   }, { passive: true });
   main.addEventListener("touchend", (e) => {
     if (!touch) return;
-    const p = e.changedTouches[0], dx = p.clientX - touch.x, dy = p.clientY - touch.y;
+    const p = e.changedTouches[0], [dx, dy] = heldDelta(p.clientX - touch.x, p.clientY - touch.y);
     const fast = Math.abs(dy) / (performance.now() - touch.t) > 0.6;
     if (main.classList.contains("dragging")) {
+      swiped = true;
       main.classList.remove("dragging");
-      main.style.transform = "";
+      main.style.removeProperty("--drag");
       if (dy > CLOSE || (dy > 40 && fast)) closeDeck();
+    } else if (touch.axis === "y" && dy < -SWIPE && fullTape()) {
+      swiped = true;
+      setUpNext(true);
     } else if (touch.axis === "y" && dy > SWIPE && immersive()) {
       swiped = true;
-      // Swipe down: on its side, the library slides out beside the tape (and
-      // back); upright, there's no room, so the deck returns.
-      if (isMobile()) DeckFX.setImmersive(false);
-      else app.classList.toggle("nav-collapsed");
+      app.classList.toggle("nav-collapsed");   // on its side, the library slides out beside the tape (and back)
     } else if (touch.axis === "x" && touch.onTape && Math.abs(dx) > SWIPE) {
       swiped = true;
       navigator.vibrate?.(12);
@@ -2631,13 +2641,13 @@
     touch = null;
   }, { passive: true });
   // ---------- full-screen tape: the tape is the control ----------
-  // With just the tape on screen (a phone on its side, or after tapping the
+  // With just the tape on screen (held, on its side, or after tapping the
   // tape) there are no buttons:
-  //   tap the left / right side   previous / next song
-  //   tap the middle              play / pause
-  //   double-tap a side           back / forward 10 seconds
+  //   tap it                      play / pause
+  //   swipe left / right          next / previous song (above)
   //   press and hold a side       rewind / fast-forward while held
-  //   swipe down                  the library beside the tape (above)
+  //   swipe up                    Up Next (above)
+  //   swipe down                  put it back, or the library beside it (above)
   //   shake the phone             shuffle (below; works whenever it's playing)
   // A small icon flashes over the tape to say what happened (the words are
   // for screen readers; full screen is about the tape, not labels).
@@ -2651,15 +2661,15 @@
     hintTimer = setTimeout(() => hint.classList.remove("show"), 800);
     navigator.vibrate?.(12);
   }
-  const DOUBLE_MS = 280, HOLD_MS = 450, WIND_STEP_S = 2.5, WIND_EVERY_MS = 120;
-  const zoneAt = (x) => {   // left, middle or right third of the tape's side of the screen
-    const r = main.getBoundingClientRect(), f = (x - r.left) / r.width;
+  const HOLD_MS = 450, WIND_STEP_S = 2.5, WIND_EVERY_MS = 120;
+  const zoneAt = (e) => {   // left, middle or right third of the tape's side of the screen
+    const f = along(main.getBoundingClientRect(), e);
     return f < 1 / 3 ? -1 : f > 2 / 3 ? 1 : 0;
   };
-  let lastTap = null, pendingTap = 0, hold = null, winding = false;
+  let hold = null, winding = false;
   main.addEventListener("pointerdown", (e) => {
-    if (!immersive() || e.target.closest(".controls, .nav-toggle")) return;
-    const zone = zoneAt(e.clientX);
+    if (!fullTape() || e.target.closest(".controls, .nav-toggle, .upnext")) return;
+    const zone = zoneAt(e);
     if (!zone) return;
     hold = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {   // held: wind the tape
       winding = true;
@@ -2673,29 +2683,13 @@
   const endHold = () => { if (hold) { clearTimeout(hold.timer); clearInterval(hold.wind); hold = null; } };
   main.addEventListener("pointerup", endHold);
   main.addEventListener("pointercancel", () => { endHold(); winding = false; });
-  main.addEventListener("contextmenu", (e) => { if (immersive()) e.preventDefault(); });   // a long press winds, no menu
+  main.addEventListener("contextmenu", (e) => { if (fullTape()) e.preventDefault(); });   // a long press winds, no menu
   main.addEventListener("click", (e) => {
-    if (!immersive() || e.target.closest(".controls, .nav-toggle")) return;
+    if (!fullTape() || e.target.closest(".controls, .nav-toggle, .upnext")) return;
     if (winding) { winding = false; return; }
     if (swiped) { swiped = false; return; }
-    const zone = zoneAt(e.clientX), now = performance.now();
-    if (!zone) {
-      togglePlay();
-      showHint(audio.paused ? ICONS.pause : ICONS.play, audio.paused ? "Paused" : "Playing");
-      return;
-    }
-    if (lastTap && lastTap.zone === zone && now - lastTap.t < DOUBLE_MS) {   // double tap: ±10 s
-      clearTimeout(pendingTap);
-      lastTap = null;
-      skipBy(zone * 10);
-      showHint(null, zone > 0 ? "+10" : "−10");
-      return;
-    }
-    lastTap = { zone, t: now };
-    pendingTap = setTimeout(() => {   // a single tap, once it's clearly not a double
-      lastTap = null;
-      if (zone > 0) { next(true); showHint(ICONS.next, "Next"); } else { prev(); showHint(ICONS.prev, "Previous"); }
-    }, DOUBLE_MS);
+    togglePlay();
+    showHint(audio.paused ? ICONS.pause : ICONS.play, audio.paused ? "Paused" : "Playing");
   });
 
   // Shake to shuffle: two hard jolts within a second while tapes is on
@@ -3042,8 +3036,7 @@
   // thumb and time follow the pointer; the seek happens on release.
   let scrubbing = false;
   const scrubFrac = (e) => {
-    const r = scrub.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    return Math.min(1, Math.max(0, along(scrub.getBoundingClientRect(), e)));
   };
   function paintScrub(frac) {
     scrubFill.style.width = frac * 100 + "%";

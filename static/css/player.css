@@ -228,18 +228,18 @@
 /* Phones: size the cassette by width so it never spills past the viewport
  * (height-driven sizing overflows horizontally on narrow screens). */
 @media (max-width: 640px) {
-    .cassette {
-        height: auto;
-        width: min(92vw, 440px);
-        max-width: 92vw;
-    }
-    /* Up Next: full width along the bottom; the queue opens up out of the bar. */
-    .upnext { left: 0; right: 0; bottom: 0; width: auto; padding-bottom: env(safe-area-inset-bottom); }
-    .upnext-bar { justify-content: center; min-height: 48px; }
-    .queue-list { max-height: 60dvh; }
+    /* Held, the tape is as large as the screen allows, with only the time
+       along its foot (an episode keeps its keys, for the speed). */
+    .deck { max-width: none; gap: var(--space-2); }
+    .cassette { max-width: none; height: min(calc(100vw - 64px), calc((100dvh - 48px) * 206 / 330)); }
+    .deck.is-episode .cassette { height: min(calc(100vw - 120px), calc((100dvh - 48px) * 206 / 330)); }
+    .controls { width: auto; align-self: stretch; gap: var(--space-1); }
+    .deck:not(.is-episode) .transport { display: none; }
+    .transport > button { width: 52px; height: 40px; }
+    /* Up Next comes up out of the foot with a swipe up, and only then shows. */
+    .upnext:not(.expanded) { opacity: 0; pointer-events: none; }
+    .queue-list { max-height: calc(100vw - 120px); }
     .q-drag, .q-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-    .transport > button { width: 64px; height: 44px; }
-    .deck.is-episode .transport > button { width: 52px; }
 }
 
 /* Short viewports (a phone on its side, on a stand or in the car): the tape

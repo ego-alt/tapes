@@ -248,17 +248,21 @@
       } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
     } catch (_) { /* not allowed now */ }
   }
-  function setImmersive(on) {
-    $("app").classList.toggle("immersive", on);
+  /** The whole screen, kept awake: for the tape full screen, or held. */
+  function hold(on) {
     holdScreen(on);
     const root = document.documentElement;
     if (on && root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
     if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  function setImmersive(on) {
+    $("app").classList.toggle("immersive", on);
+    hold(on);
   }
   const immersive = () => $("app").classList.contains("immersive");
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && immersive()) holdScreen(true); });
   // Leaving the browser's full screen (the back gesture) leaves ours too.
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && immersive()) setImmersive(false); });
 
-  window.DeckFX = { setLabel, meter, changeTape, flip, lockArt, setImmersive };
+  window.DeckFX = { setLabel, meter, changeTape, flip, lockArt, setImmersive, hold };
 })();

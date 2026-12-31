@@ -6,16 +6,17 @@ A personal music and podcast player for the home stack, built around a cassette:
 
 ## On the phone
 
-Install it from the browser. A mini player keeps what's playing in reach, and the deck has previous, play and next. Turn the phone sideways, or tap the tape, for the cassette alone, full screen.
+Install it from the browser. A mini player keeps what's playing in reach. Tap it and the tape lifts out and turns on its side to fill the screen, like holding a cassette. On a computer, or a phone turned sideways, tap the tape for it alone, full screen.
 
 ![Library, deck, full screen and full screen with the library](images/tapes-phone.jpg)
 
-| In full screen | Does |
+| Held, or full screen | Does |
 |---|---|
-| Tap a side / the middle | Previous or next / play or pause |
-| Double-tap a side | Back or forward 10 seconds |
+| Tap it | Play or pause |
+| Swipe left or right | Next or previous |
 | Hold a side | Rewind or fast-forward |
-| Swipe down | The library beside the tape |
+| Swipe up | Up Next |
+| Swipe down | Put it back (held), or the library beside it |
 | Shake the phone | Shuffle |
 
 ## Labels
