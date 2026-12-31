@@ -77,6 +77,7 @@
         <div class="search-wrap" hidden>
           <input class="input" id="search" type="search" placeholder="Search this list…" autocomplete="off">
         </div>
+        <div class="tape-meta" id="tapeMeta" hidden></div>
         <ul class="track-list" id="trackList"></ul>
       </div>
 
@@ -110,10 +111,12 @@
           <button class="bar-btn back-btn" id="browseBack" type="button" aria-label="Back to Tapes"><span class="ico" data-icon="chevronLeft"></span></button>
           <div class="tape-title" id="browseTitle"></div>
           <button class="bar-btn" type="button" data-search="browseSearch" aria-label="Search" aria-expanded="false"><span class="ico" data-icon="search"></span></button>
+          <button class="bar-btn" id="metaEnrichBtn" type="button" aria-label="Fill missing metadata" hidden><span class="ico" data-icon="disc"></span></button>
         </div>
         <div class="search-wrap" hidden>
           <input class="input" id="browseSearch" type="search" placeholder="Search…" autocomplete="off">
         </div>
+        <div class="meta-panel" id="metaPanel" hidden><span id="metaStatus"></span></div>
         <ul class="shelf-list" id="browseList"></ul>
       </div>
 

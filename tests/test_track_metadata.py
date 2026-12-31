@@ -2,11 +2,10 @@
 shipped to the client with the track."""
 import pathlib
 
-from mutagen.id3 import ID3, TDRC, TYER, TCON, TPOS
+from mutagen.id3 import ID3, TCON, TDRC, TPOS, TYER
 
 from models import Track, db
 from scan import scan_library
-
 
 FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "tone-1s.mp3"
 
@@ -48,3 +47,11 @@ def test_to_dict_ships_year_disc_and_genre(app, add_track):
     t = add_track(title="One", artist="A", year=2020, disc_no=1, genre="Rock")
     d = t.to_dict()
     assert (d["year"], d["disc"], d["genre"]) == (2020, 1, "Rock")
+
+
+def test_the_albums_list_carries_a_year_and_a_genre(app, add_track, client):
+    add_track(title="One", artist="A", album="Al", year=2005, genre="Pop")
+    add_track(title="Two", artist="A", album="Al", year=2003)
+    rows = client.get("/api/albums").get_json()
+    album = next(r for r in rows if r["name"] == "Al")
+    assert (album["year"], album["genre"]) == (2003, "Pop")

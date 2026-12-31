@@ -291,6 +291,7 @@
     if (tok !== navToken) return;   // a newer view opened while we waited
     currentTape = { key, name, kind, sortable };
     view = data;
+    setTapeMeta(null);
     const titleEl = $("tapeTitle");
     titleEl.textContent = name;
     titleEl.contentEditable = "false";
@@ -651,6 +652,8 @@
     if (tok !== navToken) return;
     currentBrowse = kind;
     browseRows = rows;
+    $("metaEnrichBtn").hidden = kind !== "albums";
+    if (!metaPolling) resetMetaPanel();
     $("browseTitle").textContent = kind === "albums" ? "Albums" : "Artists";
     closeSearch($("browseSearch"));
     renderBrowse(browseRows);
@@ -678,7 +681,7 @@
         li.innerHTML = `${art}<span class="browse-meta">
           <span class="browse-name"></span><span class="browse-sub"></span></span>
           <span class="shelf-count">${r.count}</span>`;
-        li.querySelector(".browse-sub").textContent = r.artist;
+        li.querySelector(".browse-sub").textContent = [r.artist, r.year, r.genre].filter(Boolean).join(" · ");
         li.addEventListener("click", () => openAlbumTracks(r.name));
       } else {
         li.innerHTML = `<span class="shelf-ico">${ICONS.artist}</span><span class="browse-meta">
@@ -692,14 +695,21 @@
   function applyBrowseSearch() {
     const q = $("browseSearch").value.toLowerCase().trim();
     renderBrowse(q ? browseRows.filter((r) =>
-      (r.name + " " + (r.artist || "")).toLowerCase().includes(q)) : browseRows);
+      (r.name + " " + (r.artist || "") + " " + (r.genre || "")).toLowerCase().includes(q)) : browseRows);
   }
   async function openAlbumTracks(album) {
     const tok = ++navToken;
     const data = await quickGet(`api/albums/tracks?album=${encodeURIComponent(album)}`, tok, (fresh) => { view = fresh; applySearch(); });
     if (tok !== navToken) return;
     view = data;
-    openTrackList(album, "albums", "Albums");
+    const years = data.map((t) => t.year).filter(Boolean);
+    const genres = [...new Set(data.map((t) => t.genre).filter(Boolean))];
+    const discs = new Set(data.map((t) => t.disc).filter(Boolean)).size;
+    const parts = [];
+    if (years.length) parts.push(String(Math.min(...years)));
+    if (genres.length) parts.push(genres.join(", "));
+    if (discs > 1) parts.push(`${discs} discs`);
+    openTrackList(album, "albums", "Albums", parts.join(" · "));
   }
   async function openArtistTracks(artist) {
     const tok = ++navToken;
@@ -708,9 +718,15 @@
     view = data;
     openTrackList(artist, "artists", "Artists");
   }
-  function openTrackList(title, parent, backLabel) {
+  function setTapeMeta(text) {
+    const el = $("tapeMeta");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function openTrackList(title, parent, backLabel, meta) {
     currentTape = null;
     trackParent = parent;
+    setTapeMeta(meta);
     const titleEl = $("tapeTitle");
     titleEl.textContent = title;
     titleEl.contentEditable = "false";
@@ -2569,6 +2585,34 @@
   });
   $("browseBack").addEventListener("click", () => showView("shelf"));
   $("browseSearch").addEventListener("input", debounce(applyBrowseSearch, 120));
+  let metaPolling = false, metaTimer = null;
+  function resetMetaPanel() {
+    if (metaTimer) { clearTimeout(metaTimer); metaTimer = null; }
+    metaPolling = false;
+    $("metaPanel").hidden = true;
+    $("metaEnrichBtn").disabled = false;
+  }
+  async function pollMetaProgress() {
+    let state;
+    try { state = await jget("api/metadata/enrich"); } catch (_) { return; }
+    $("metaStatus").textContent = state.running
+      ? (state.total ? `Filling metadata… ${state.done}/${state.total}` : "Filling metadata…")
+      : state.total ? `Filled ${state.total} track${state.total === 1 ? "" : "s"}.` : "Nothing to fill.";
+    if (state.running) { metaTimer = setTimeout(pollMetaProgress, 2000); return; }
+    metaPolling = false;
+    $("metaEnrichBtn").disabled = false;
+    if (currentBrowse === "albums") {
+      try { browseRows = await jget("api/albums"); applyBrowseSearch(); } catch (_) { /* keep the old list */ }
+    }
+  }
+  $("metaEnrichBtn").addEventListener("click", async () => {
+    $("metaEnrichBtn").disabled = true;
+    $("metaPanel").hidden = false;
+    try { await jsend("api/metadata/enrich", "POST", {}); }
+    catch (e) { console.error(e); toast(errText(e, "Couldn't start the metadata pass.")); resetMetaPanel(); return; }
+    metaPolling = true;
+    pollMetaProgress();
+  });
   // Library-wide search from the shelf: typing jumps into All Tracks with the
   // query, keeping the cursor in the search field.
   // Keys typed while All Tracks loads stay in this field, then move across.

@@ -231,6 +231,7 @@ def albums():
                 db.func.count(Track.id),
                 db.func.count(db.func.distinct(Track.artist)),
                 db.func.min(Track.artist),
+                db.func.min(Track.year),
             )
             .filter(Track.album.isnot(None), Track.album != "")
             .group_by(Track.album).order_by(Track.album).all())
@@ -240,12 +241,18 @@ def albums():
         .filter(Track.has_cover.is_(True), Track.album.isnot(None), Track.album != "")
         .group_by(Track.album).all()
     )
+    genres = {}
+    for album, genre in db.session.query(Track.album, Track.genre).filter(
+            Track.album.isnot(None), Track.album != "",
+            Track.genre.isnot(None), Track.genre != "").order_by(Track.album, Track.id).all():
+        genres.setdefault(album, genre)
     out = []
-    for album, count, n_artists, rep_artist in rows:
+    for album, count, n_artists, rep_artist, year in rows:
         artist = "Various Artists" if n_artists > 1 else (rep_artist or "")
         out.append({
             "name": album, "artist": artist,
             "count": count, "cover_id": covers.get(album),
+            "year": year, "genre": genres.get(album),
         })
     return jsonify(out)
 
