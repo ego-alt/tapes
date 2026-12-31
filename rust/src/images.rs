@@ -30,10 +30,15 @@ pub fn square(raw: &[u8], size: u32) -> Option<Vec<u8>> {
     jpeg(&DynamicImage::ImageRgb8(img.to_rgb8()).resize_exact(size, size, FilterType::CatmullRom), 88).ok()
 }
 
+/// The picture as a JPEG at most `max` across, never enlarged.
+pub fn shrink(raw: &[u8], max: u32) -> Option<Vec<u8>> {
+    let img = open(raw)?;
+    let img = if img.width() > max || img.height() > max { img.thumbnail(max, max) } else { img };
+    jpeg(&img, 85).ok()
+}
+
 /// A cover's thumbnail, at most 500 across, kept under the covers folder by the file's hash.
 pub fn write_thumbnail(raw: &[u8], cover_dir: &Path, hash: &str) -> bool {
-    let Some(img) = open(raw) else { return false };
-    let thumb = if img.width() > 500 || img.height() > 500 { img.thumbnail(500, 500) } else { img };
     std::fs::create_dir_all(cover_dir).is_ok()
-        && jpeg(&thumb, 85).is_ok_and(|data| std::fs::write(cover_dir.join(format!("{hash}.jpg")), data).is_ok())
+        && shrink(raw, 500).is_some_and(|data| std::fs::write(cover_dir.join(format!("{hash}.jpg")), data).is_ok())
 }

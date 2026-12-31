@@ -3,69 +3,98 @@
 use std::path::{Path, PathBuf};
 
 use axum::body::Bytes;
-use axum::extract::Path as Address;
+use axum::extract::{Path as Address, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
-use super::files::send_file;
-use super::{Abort, App, Found, Id, Session, id, no_content, with_header};
-use crate::db::one;
+use super::files::{FOREVER, guess_type, send_file, under};
+use super::{Abort, App, Found, Id, Session, Shared, id, no_content, with_header};
+use crate::db::{one, tuple};
 use crate::library::{LIVE, file};
+use crate::links;
 
-/// Python's `urllib.parse.quote` (with "/" kept).
-fn quote(path: &str) -> String {
-    let mut out = String::with_capacity(path.len());
-    for b in path.bytes() {
-        if b.is_ascii_alphanumeric() || b"_.-~/".contains(&b) {
-            out.push(b as char);
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
+/// An audio file under the music folder: a redirect to its signed link, which nginx sends
+/// straight from disk (links.rs), or 404 when it isn't there.
+pub fn audio(app: &App, rel: &str, version: &str) -> Result<Response, Abort> {
+    if !app.config.music_dir.join(rel).exists() {
+        return Err(Abort::new(StatusCode::NOT_FOUND));
     }
-    out
+    let resp = (StatusCode::FOUND, [(header::LOCATION, links::music(rel, version))]).into_response();
+    Ok(with_header(resp, header::CACHE_CONTROL, "no-cache"))
 }
 
-/// An audio file under the music folder, or 404 when it isn't there. nginx sends it when it
-/// can (X-Accel), so seeking never goes through here; otherwise sent here, with ranges.
-pub fn audio(app: &App, rel: &str, mimetype: &str, headers: &HeaderMap) -> Result<Response, Abort> {
-    let path = app.config.music_dir.join(rel);
+#[derive(serde::Deserialize)]
+pub struct Signed {
+    v: String,
+    s: String,
+}
+
+/// A signed link answered here, when Tapes runs without nginx in front: the same file, kept
+/// for good, and nothing on a signature that isn't ours.
+pub async fn signed_file(
+    State(app): State<Shared>,
+    Address(rel): Address<String>,
+    Query(q): Query<Signed>,
+    headers: HeaderMap,
+) -> Response {
+    let Some(path) = under(&app.config.music_dir, &rel).filter(|_| links::valid(&rel, &q.v, &q.s)) else {
+        return Abort::new(StatusCode::FORBIDDEN).into_response();
+    };
+    send_file(&path, guess_type(&path), Some(FOREVER), &headers)
+}
+
+/// A JPEG: kept for good when the link names its version (?v=), else for a week.
+pub fn cached_jpeg(path: &Path, versioned: bool, headers: &HeaderMap) -> Result<Response, Abort> {
     if !path.exists() {
         return Err(Abort::new(StatusCode::NOT_FOUND));
     }
-    if app.config.use_x_accel {
-        let resp = ([(header::CONTENT_TYPE, mimetype), (header::ACCEPT_RANGES, "bytes")], "").into_response();
-        return Ok(with_header(
-            resp,
-            header::HeaderName::from_static("x-accel-redirect"),
-            &format!("/_audio/{}", quote(rel)),
-        ));
-    }
-    Ok(send_file(&path, mimetype, Some("no-cache"), headers))
+    Ok(send_file(path, "image/jpeg", Some(if versioned { FOREVER } else { "public, max-age=604800" }), headers))
 }
 
-/// A JPEG kept a week (covers don't change for a file), or 404 when it isn't there.
-pub fn cached_jpeg(path: &Path, headers: &HeaderMap) -> Result<Response, Abort> {
-    if !path.exists() {
-        return Err(Abort::new(StatusCode::NOT_FOUND));
-    }
-    Ok(send_file(path, "image/jpeg", Some("public, max-age=604800"), headers))
-}
-
-pub async fn stream(Id(track_id): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {
-    audio(&s.app, &file(&s.db, track_id)?.or_404()?, "audio/mpeg", &headers)
+pub async fn stream(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
+    let sql = format!("SELECT t.file_path, t.mtime FROM tracks t WHERE {LIVE} AND t.id = ?1");
+    let (rel, mtime): (String, Option<f64>) = one(&s.db, &sql, [track_id], tuple)?.or_404()?;
+    audio(&s.app, &rel, &links::version(mtime))
 }
 
 pub async fn cover(Id(track_id): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {
-    let hash: String = one(
-        &s.db,
-        &format!(
-            "SELECT t.file_hash FROM tracks t WHERE {LIVE} AND t.id = ?1 AND t.has_cover AND t.file_hash IS NOT NULL"
-        ),
-        [track_id],
-        |r| r.get(0),
-    )?
-    .or_404()?;
-    cached_jpeg(&s.app.config.cover_dir().join(format!("{hash}.jpg")), &headers)
+    let sql = format!(
+        "SELECT t.file_hash FROM tracks t WHERE {LIVE} AND t.id = ?1 AND t.has_cover AND t.file_hash IS NOT NULL"
+    );
+    let hash: String = one(&s.db, &sql, [track_id], |r| r.get(0))?.or_404()?;
+    cached_jpeg(&s.app.config.cover_dir().join(format!("{hash}.jpg")), false, &headers)
+}
+
+/// The side, in pixels, of the covers lists show.
+const SMALL_COVER: u32 = 160;
+
+/// A cover by its hash, kept for good: at its full size, or small for lists (made from the
+/// full one the first time it's asked for).
+pub async fn cover_by_hash(
+    State(app): State<Shared>,
+    Address(parts): Address<String>,
+    headers: HeaderMap,
+) -> Result<Response, Abort> {
+    let (hash, small) = parts.strip_suffix("/small").map_or((parts.as_str(), false), |h| (h, true));
+    if hash.is_empty() || !hash.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return Err(Abort::new(StatusCode::NOT_FOUND));
+    }
+    let full = app.config.cover_dir().join(format!("{hash}.jpg"));
+    if !small {
+        return cached_jpeg(&full, true, &headers);
+    }
+    let path = app.config.cover_dir().join("small").join(format!("{hash}.jpg"));
+    if !path.exists() {
+        let (from, to) = (full.clone(), path.clone());
+        let made = tokio::task::spawn_blocking(move || {
+            let raw = std::fs::read(&from).ok()?;
+            let jpeg = crate::images::shrink(&raw, SMALL_COVER)?;
+            std::fs::create_dir_all(to.parent()?).ok()?;
+            std::fs::write(&to, jpeg).ok()
+        });
+        made.await.ok().flatten().or_404()?;
+    }
+    cached_jpeg(&path, true, &headers)
 }
 
 /// Where the lock screen's picture of a song's cassette is kept, for this label.
@@ -81,7 +110,7 @@ pub async fn cassette(
     s: Session,
     headers: HeaderMap,
 ) -> Result<Response, Abort> {
-    cached_jpeg(&cassette_path(&s.app, id(&raw)?, &key)?, &headers)
+    cached_jpeg(&cassette_path(&s.app, id(&raw)?, &key)?, false, &headers)
 }
 
 const CASSETTE_SIZE: u32 = 512;

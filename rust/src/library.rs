@@ -10,7 +10,7 @@ use crate::db::{id_list, in_order, one, rows, tuple};
 /// The columns `track` reads, from `tracks t`.
 pub const TRACK_COLS: &str = "t.id, t.title, t.artist, t.album, t.track_no, t.year, t.disc_no, t.genre, t.duration_s, \
      t.has_cover, t.source_url, t.loudness_lufs, t.true_peak_db, t.album_loudness_lufs, t.album_peak_db, \
-     t.sample_rate, t.enc_delay, t.enc_padding, t.audio_samples";
+     t.sample_rate, t.enc_delay, t.enc_padding, t.audio_samples, t.file_path, t.mtime, t.file_hash";
 
 /// The library's own order: by artist (none last), album, track number, title.
 pub const LIBRARY_ORDER: &str = "t.artist IS NULL, t.artist, t.album, t.track_no, t.title";
@@ -27,6 +27,11 @@ pub fn or_zero(v: Option<f64>) -> Value {
         Some(x) if x != 0.0 => json!(x),
         _ => json!(0),
     }
+}
+
+/// Where a cover is kept for good: named by its hash, so it never changes under its link.
+pub fn cover_link(has_cover: bool, hash: Option<String>) -> Value {
+    hash.filter(|_| has_cover).map_or(Value::Null, |h| json!(format!("{}/covers/{h}", crate::links::root())))
 }
 
 /// A song as the page gets it (Track.to_dict), from a row of TRACK_COLS.
@@ -57,6 +62,8 @@ pub fn track(r: &Row) -> rusqlite::Result<Value> {
         "album_lufs": r.get::<_, Option<f64>>(13)?,
         "album_peak": r.get::<_, Option<f64>>(14)?,
         "gapless": gapless,
+        "src": crate::links::music(&r.get::<_, String>(19)?, &crate::links::version(r.get(20)?)),
+        "cover": cover_link(r.get::<_, Option<bool>>(9)?.unwrap_or(false), r.get(21)?),
     }))
 }
 
@@ -201,9 +208,10 @@ pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
     rows(
         conn,
         &format!(
-            "SELECT t.album, count(t.id), count(DISTINCT t.artist), min(t.artist), min(t.year), \
-         max(nullif(t.genre, '')), min(CASE WHEN t.has_cover IS 1 THEN t.id END) \
-         FROM tracks t WHERE {LIVE} AND t.album IS NOT NULL AND t.album != '' GROUP BY t.album ORDER BY t.album"
+            "SELECT a.*, c.file_hash FROM (SELECT t.album, count(t.id), count(DISTINCT t.artist), min(t.artist), \
+         min(t.year), max(nullif(t.genre, '')), min(CASE WHEN t.has_cover IS 1 THEN t.id END) AS cover_id \
+         FROM tracks t WHERE {LIVE} AND t.album IS NOT NULL AND t.album != '' GROUP BY t.album) a \
+         LEFT JOIN tracks c ON c.id = a.cover_id ORDER BY a.album"
         ),
         [],
         |r| {
@@ -211,7 +219,7 @@ pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
             let artist =
                 if artists > 1 { "Various Artists".into() } else { r.get::<_, Option<String>>(3)?.unwrap_or_default() };
             Ok(json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
-                  "cover_id": r.get::<_, Option<i64>>(6)?, "year": r.get::<_, Option<i64>>(4)?,
+                  "cover_id": r.get::<_, Option<i64>>(6)?, "cover": cover_link(true, r.get(7)?), "year": r.get::<_, Option<i64>>(4)?,
                   "genre": r.get::<_, Option<String>>(5)?}))
         },
     )

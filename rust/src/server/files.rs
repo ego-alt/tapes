@@ -4,6 +4,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::Result;
+use axum::body::Body;
 use axum::extract::{Path as UrlPath, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -77,33 +78,53 @@ pub fn with_charset(mimetype: &str) -> String {
     if texty { format!("{mimetype}; charset=utf-8") } else { mimetype.to_string() }
 }
 
+/// The cache rule for what never changes under its address.
+pub const FOREVER: &str = "public, max-age=31536000, immutable";
+
 /// A file as `send_file` sends it: its type, ranges honoured, and the cache rule given.
 pub fn send_file(path: &Path, mimetype: &str, cache_control: Option<&str>, headers: &HeaderMap) -> Response {
-    let Ok(data) = std::fs::read(path) else {
+    let opened = std::fs::File::open(path).and_then(|f| Ok((f.metadata()?.len(), f)));
+    let Ok((total, file)) = opened else {
         return Abort::new(StatusCode::NOT_FOUND).into_response();
     };
-    let total = data.len() as u64;
     let ctype = with_charset(mimetype);
     let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok()).and_then(|r| parse_range(r, total));
-    let mut resp = match range {
-        Some(Ok((start, end))) => (
-            StatusCode::PARTIAL_CONTENT,
-            [(header::CONTENT_TYPE, ctype), (header::CONTENT_RANGE, format!("bytes {start}-{end}/{total}"))],
-            data[start as usize..=end as usize].to_vec(),
-        )
-            .into_response(),
+    let (status, start, end) = match range {
+        Some(Ok((start, end))) => (StatusCode::PARTIAL_CONTENT, start, end),
         Some(Err(())) => {
             let resp = Abort::new(StatusCode::RANGE_NOT_SATISFIABLE).into_response();
-            with_header(resp, header::CONTENT_RANGE, &format!("bytes */{total}"))
+            return with_header(resp, header::CONTENT_RANGE, &format!("bytes */{total}"));
         }
-        None => ([(header::CONTENT_TYPE, ctype)], data).into_response(),
+        None => (StatusCode::OK, 0, total.saturating_sub(1)),
     };
+    let len = if total == 0 { 0 } else { end - start + 1 };
+    let mut resp = (
+        status,
+        [(header::CONTENT_TYPE, ctype), (header::CONTENT_LENGTH, len.to_string())],
+        read_from(file, start, len),
+    )
+        .into_response();
+    if status == StatusCode::PARTIAL_CONTENT {
+        resp = with_header(resp, header::CONTENT_RANGE, &format!("bytes {start}-{end}/{total}"));
+    }
     resp = with_header(resp, header::ACCEPT_RANGES, "bytes");
     if let Some(rule) = cache_control {
         resp = with_header(resp, header::CACHE_CONTROL, rule);
     }
     resp.extensions_mut().insert(Passthrough);
     resp
+}
+
+/// `len` bytes of a file from `start`, read as they're sent.
+fn read_from(mut file: std::fs::File, start: u64, len: u64) -> Body {
+    use std::io::{Seek, SeekFrom};
+    if file.seek(SeekFrom::Start(start)).is_err() {
+        return Body::empty();
+    }
+    Body::from_stream(tokio_util::io::ReaderStream::new(tokio::io::AsyncReadExt::take(
+        tokio::fs::File::from_std(file),
+        len,
+    )))
 }
 
 /// Marks a file sent as it is on disk, which is never compressed (Flask's direct_passthrough).
@@ -154,10 +175,6 @@ pub async fn static_file(
     let Some(path) = under(&app.config.root.join("static"), &rel).filter(|p| p.is_file()) else {
         return Abort::new(StatusCode::NOT_FOUND).into_response();
     };
-    let rule = if q.v.is_some() || rel.ends_with(".woff2") {
-        "public, max-age=31536000, immutable"
-    } else {
-        "no-cache, max-age=60"
-    };
+    let rule = if q.v.is_some() || rel.ends_with(".woff2") { FOREVER } else { "no-cache, max-age=60" };
     send_file(&path, guess_type(&path), Some(rule), &headers)
 }

@@ -11,7 +11,8 @@ pub struct Config {
     pub music_dir: PathBuf,
     pub podcast_dir: PathBuf,
     pub media_marker: Option<String>,
-    pub use_x_accel: bool,
+    /// Where the stack serves the app ("/music"), or "" on its own.
+    pub application_root: String,
     pub auth_proxy_header: Option<String>,
     pub internal_secret: Option<String>,
     pub local_user: String,
@@ -58,7 +59,7 @@ impl Config {
             music_dir,
             podcast_dir,
             media_marker: var("MEDIA_MARKER"),
-            use_x_accel: on("USE_X_ACCEL", false),
+            application_root: var("APPLICATION_ROOT").map_or_else(String::new, |r| r.trim_end_matches('/').to_string()),
             auth_proxy_header: var("AUTH_PROXY_HEADER"),
             internal_secret: var("INTERNAL_AUTH_SECRET"),
             local_user: var("MUSIC_LOCAL_USER").unwrap_or_else(|| "local".into()),

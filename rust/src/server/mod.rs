@@ -123,11 +123,13 @@ fn router(app: Shared) -> Router {
         .route("/api/metadata/enrich", get(imports::enrich_progress).post(imports::start_enrich))
         .route("/stream/{id}", get(stream::stream))
         .route("/cover/{id}", get(stream::cover))
+        .route("/covers/{*hash}", get(stream::cover_by_hash))
+        .route("/files/music/{*path}", get(stream::signed_file))
         .route("/cassette/{id}/{key}", get(stream::cassette).put(stream::save_cassette))
         .fallback(|| async { Abort::new(StatusCode::NOT_FOUND) })
         .layer(axum::extract::DefaultBodyLimit::max(UPLOAD_LIMIT))
         .layer(middleware::from_fn(errors))
-        .layer(middleware::from_fn(gzip))
+        .layer(middleware::from_fn(text_replies))
         .with_state(app)
 }
 
@@ -262,23 +264,41 @@ fn wants_json(headers: &HeaderMap) -> bool {
     best.is_some_and(|(_, kind)| kind == "application/json")
 }
 
-/// Compress text replies of 1 KiB or more (the song lists above all) for clients that take
-/// gzip, as the Python app does: never files, event streams or anything but a 200.
-async fn gzip(req: Request, next: Next) -> Response {
-    let accepts =
-        req.headers().get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok()).is_some_and(|v| v.contains("gzip"));
+/// Text replies (the song lists above all): each GET's 200 carries an ETag, so a client
+/// that has it already gets an empty 304, and those of 1 KiB or more are gzipped for
+/// clients that take it. Never files or event streams.
+async fn text_replies(req: Request, next: Next) -> Response {
+    let (accepts, get, known) = {
+        let h = |name| req.headers().get(name).and_then(|v: &header::HeaderValue| v.to_str().ok()).map(str::to_string);
+        (
+            h(header::ACCEPT_ENCODING).is_some_and(|v| v.contains("gzip")),
+            req.method() == axum::http::Method::GET,
+            h(header::IF_NONE_MATCH),
+        )
+    };
     let resp = next.run(req).await;
     let ctype = resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
     let text = !ctype.contains("event-stream")
         && (ctype.contains("application/json") || ctype.starts_with("text/") || ctype.contains("javascript"));
-    if !accepts || !text || resp.status() != StatusCode::OK || resp.extensions().get::<files::Passthrough>().is_some() {
+    if !text || resp.status() != StatusCode::OK || resp.extensions().get::<files::Passthrough>().is_some() {
         return resp;
     }
     let (mut parts, body) = resp.into_parts();
     let Ok(data) = axum::body::to_bytes(body, UPLOAD_LIMIT).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    let Some(packed) = (data.len() >= 1024).then(|| compressed(&data)).flatten() else {
+    if get {
+        let tag = format!("W/\"{}\"", &hex::encode(<sha1::Sha1 as sha1::Digest>::digest(&data))[..20]);
+        parts.headers.entry(header::CACHE_CONTROL).or_insert(header::HeaderValue::from_static("no-cache"));
+        if known.as_deref() == Some(tag.as_str()) {
+            let mut unchanged = Response::new(axum::body::Body::empty());
+            *unchanged.status_mut() = StatusCode::NOT_MODIFIED;
+            unchanged.headers_mut().insert(header::ETAG, tag.parse().expect("an etag"));
+            return unchanged;
+        }
+        parts.headers.insert(header::ETAG, tag.parse().expect("an etag"));
+    }
+    let Some(packed) = (accepts && data.len() >= 1024).then(|| compressed(&data)).flatten() else {
         return Response::from_parts(parts, axum::body::Body::from(data));
     };
     parts.headers.remove(header::CONTENT_LENGTH);

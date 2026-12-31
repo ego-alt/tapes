@@ -332,22 +332,13 @@ pub async fn delete_episode(Id(eid): Id, s: Session) -> Result<Response, Abort> 
     Ok(no_content())
 }
 
-fn audio_type(rel: &str) -> &'static str {
-    match std::path::Path::new(rel).extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
-        Some("m4a" | "aac") => "audio/mp4",
-        Some("ogg" | "opus") => "audio/ogg",
-        Some("wav") => "audio/wav",
-        _ => "audio/mpeg",
-    }
-}
-
-pub async fn stream(Id(eid): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {
+pub async fn stream(Id(eid): Id, s: Session) -> Result<Response, Abort> {
     let rel = episode(&s.db, s.user.id, eid)?.file_path.or_404()?;
-    audio(&s.app, &rel, audio_type(&rel), &headers)
+    audio(&s.app, &rel, podcasts::EPISODE_VERSION)
 }
 
 fn show_cover_file(s: &Session, sid: i64, headers: &HeaderMap) -> Result<Response, Abort> {
-    cached_jpeg(&s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")), headers)
+    cached_jpeg(&s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")), false, headers)
 }
 
 pub async fn show_cover(Id(sid): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {
