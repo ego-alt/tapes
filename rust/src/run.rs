@@ -51,13 +51,8 @@ pub async fn follow(
                 return Ok(None);
             }
             Ok((_, Ok(Some(line)))) => on_line(&line),
-            Ok((from_out, _)) => {
-                if from_out {
-                    out_open = false;
-                } else {
-                    err_open = false;
-                }
-            }
+            Ok((true, _)) => out_open = false,
+            Ok((false, _)) => err_open = false,
         }
     }
     Ok(Some(child.wait().await?))

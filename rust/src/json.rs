@@ -6,6 +6,11 @@ use serde_json::Value;
 use serde_json::ser::{CharEscape, Formatter, Serializer};
 use std::io::{self, Write};
 
+/// A non-empty string at `key`.
+pub fn text(v: &Value, key: &str) -> Option<String> {
+    v[key].as_str().filter(|s| !s.is_empty()).map(String::from)
+}
+
 struct Ascii;
 
 /// A float as Python's `repr` writes it: the shortest digits that read back the same,

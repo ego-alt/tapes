@@ -92,6 +92,11 @@ pub fn id_list(ids: &[i64]) -> String {
     ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
 }
 
+/// A row as a tuple of its columns.
+pub fn tuple<T: for<'a> TryFrom<&'a Row<'a>, Error = rusqlite::Error>>(r: &Row) -> rusqlite::Result<T> {
+    T::try_from(r)
+}
+
 /// Rows put in the order of `ids` (by their "id"), any not found left out.
 pub fn in_order(ids: &[i64], found: Vec<Value>) -> Vec<Value> {
     let by_id: HashMap<i64, Value> = found.into_iter().filter_map(|v| Some((v["id"].as_i64()?, v))).collect();

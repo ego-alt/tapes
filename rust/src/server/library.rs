@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::{Abort, Found, Session, ok_json};
 use crate::clock::{db_stamp, parse_db};
-use crate::db::{id_list, one, rows};
+use crate::db::{id_list, one, rows, tuple};
 use crate::library::{self, LIVE, SINGLE, SORTS, by_ids, sorted, tracks};
 use crate::{radio, search, text};
 
@@ -159,7 +159,7 @@ pub async fn plays_summary(s: Session, Query(args): Args) -> Result<Response, Ab
         "SELECT track_id, count(*), max(played_at) FROM plays WHERE user_id = ?1 AND played_at >= ?2 AND played_at < ?3 \
          GROUP BY track_id",
         rusqlite::params![s.user.id, start, end],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        tuple,
     )?;
     let ids: Vec<i64> = rows.iter().map(|r| r.0).collect();
     let songs = by_ids(&s.db, &ids)?;

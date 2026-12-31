@@ -17,37 +17,22 @@ use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::albums::{self, Playlist};
-use crate::cleaning::{caps, clean_meta, clean_title, group, re, sub};
+use crate::cleaning::{clean_meta, clean_title};
 use crate::clock::{db_stamp, now};
 use crate::config::Config;
-use crate::correct::{self, Correction, Meta};
-use crate::db::{Pool, one, rows};
+use crate::correct::{self, Correction, Meta, Source};
+use crate::db::{Pool, one, rows, tuple};
+use crate::json::text;
 use crate::library::{LIVE, artist_albums, distinct_artists, place_on_tape};
 use crate::llm;
 use crate::tags::{self, Field, Tags};
-use crate::text::reconcile_artist;
+use crate::text::{Shown, caps, filled, group, re, reconcile_artist, shown, stem, sub};
 use crate::{art, audio, fingerprint, mp3, net, podcasts, run, scan, youtube};
 
 const RIP_STALL: Duration = Duration::from_secs(600);
 const PAUSE_RETRY: Duration = Duration::from_secs(60);
 const RIP_GENERIC: &str = "Couldn't rip that link. It may be private, region-locked or not a video.";
 const RIP_STALLED: &str = "That download stopped making progress, so it was cancelled. Try again later.";
-
-/// A failure whose message is already fit to show.
-#[derive(Debug)]
-struct RipError(String);
-
-impl std::fmt::Display for RipError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for RipError {}
-
-fn rip_error(message: &str) -> anyhow::Error {
-    RipError(message.to_string()).into()
-}
 
 const RIP_ERRORS: &[(&[&str], &str)] = &[
     (&["inside the home network"], "That link leads inside the home network, so Tapes won't fetch it."),
@@ -157,10 +142,8 @@ async fn work(w: Worker, mut queued: UnboundedReceiver<i64>) {
     while let Some(id) = queued.recv().await {
         if let Err(e) = w.process(id).await {
             eprintln!("job {id} failed: {e:#}");
-            let message = match e.downcast_ref::<RipError>() {
-                Some(r) => r.0.clone(),
-                None => friendly_rip_error(&format!("{e:#}")).to_string(),
-            };
+            let message =
+                e.downcast_ref::<Shown>().map_or_else(|| friendly_rip_error(&format!("{e:#}")).into(), |s| s.0.clone());
             if let Ok(db) = w.pool.get() {
                 let _ = finish(&db, id, "error", &message, None);
                 let _ = db.execute(
@@ -204,12 +187,9 @@ fn link(conn: &Connection, job: &Job, track_id: i64) -> rusqlite::Result<()> {
 
 /// A song already ripped from this link (the same video, however the link is written).
 fn find_existing(conn: &Connection, url: &str) -> rusqlite::Result<Option<(i64, String)>> {
-    let song = |r: &rusqlite::Row| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?));
-    let exact = format!(
-        "SELECT t.id, t.title, t.source_url FROM tracks t WHERE {LIVE} AND t.source_url = ?1 ORDER BY t.id LIMIT 1"
-    );
-    if let Some((id, title, _)) = one(conn, &exact, [url], song)? {
-        return Ok(Some((id, title)));
+    let exact = format!("SELECT t.id, t.title FROM tracks t WHERE {LIVE} AND t.source_url = ?1 ORDER BY t.id LIMIT 1");
+    if let Some(song) = one(conn, &exact, [url], tuple)? {
+        return Ok(Some(song));
     }
     let Some(vid) = youtube::video_id(url) else {
         return Ok(None);
@@ -217,7 +197,7 @@ fn find_existing(conn: &Connection, url: &str) -> rusqlite::Result<Option<(i64, 
     let near = format!(
         "SELECT t.id, t.title, t.source_url FROM tracks t WHERE {LIVE} AND instr(t.source_url, ?1) > 0 ORDER BY t.id"
     );
-    Ok(rows(conn, &near, [&vid], song)?
+    Ok(rows(conn, &near, [&vid], tuple::<(i64, String, String)>)?
         .into_iter()
         .find(|(_, _, source)| youtube::video_id(source).as_deref() == Some(vid.as_str()))
         .map(|(id, title, _)| (id, title)))
@@ -236,14 +216,12 @@ fn safe_part(text: &str) -> String {
 /// Where a finished rip lives: Artist/Album/NN Title.mp3, or Artist/Title.mp3 without an album.
 fn library_path(music_dir: &Path, mp3: &Path) -> PathBuf {
     let tags = Tags::read(mp3);
-    let stem = mp3.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let album = tags.album.filter(|a| !a.is_empty());
-    let mut name = safe_part(tags.title.as_deref().filter(|t| !t.is_empty()).unwrap_or(&stem));
+    let album = filled(tags.album);
+    let mut name = safe_part(&filled(tags.title).unwrap_or_else(|| stem(mp3)));
     if let (Some(_), Some(n)) = (&album, tags.track_no.filter(|n| *n != 0)) {
         name = format!("{n:02} {name}");
     }
-    let mut folder =
-        music_dir.join(safe_part(tags.artist.as_deref().filter(|a| !a.is_empty()).unwrap_or("Unknown artist")));
+    let mut folder = music_dir.join(safe_part(&filled(tags.artist).unwrap_or_else(|| "Unknown artist".into())));
     if let Some(album) = album {
         folder = folder.join(safe_part(&album));
     }
@@ -254,7 +232,7 @@ fn library_path(music_dir: &Path, mp3: &Path) -> PathBuf {
 /// an exclusive create, so two rips finishing together never land on one file.
 fn move_into_library(src: &Path, dest: &Path) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dest.parent().unwrap_or(Path::new(".")))?;
-    let stem = dest.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = stem(dest);
     for n in 1.. {
         let cand = if n == 1 { dest.to_path_buf() } else { dest.with_file_name(format!("{stem} ({n}).mp3")) };
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&cand) {
@@ -269,38 +247,14 @@ fn move_into_library(src: &Path, dest: &Path) -> std::io::Result<PathBuf> {
     unreachable!()
 }
 
-/// What yt-dlp's .info.json says of the video, and the playlist it came from.
-#[derive(Default)]
-pub struct Source {
-    pub url: String,
-    pub channel: Option<String>,
-    pub yt_track: Option<String>,
-    pub yt_artist: Option<String>,
-    pub yt_album: Option<String>,
-    pub year: Option<i64>,
-    pub playlist: Option<String>,
-    pub ctx: Option<Playlist>,
-    pub playlist_index: Option<i64>,
-}
-
 /// The high-signal fields of the .info.json yt-dlp wrote beside the mp3 (then removed).
 fn read_source(mp3: &Path, fallback_url: &str) -> Source {
     let mut source = Source { url: fallback_url.into(), ..Default::default() };
     let beside = mp3.with_extension("info.json");
-    let info = if beside.exists() {
-        Some(beside)
-    } else {
-        let stem = mp3.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        std::fs::read_dir(mp3.parent().unwrap_or(Path::new("."))).ok().and_then(|d| {
-            d.flatten().map(|e| e.path()).find(|p| {
-                p.to_string_lossy().ends_with(".info.json")
-                    && p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&stem))
-            })
-        })
-    };
+    let info = if beside.exists() { Some(beside) } else { sibling(mp3, &stem(mp3), ".info.json") };
     let Some(info) = info else { return source };
     if let Some(data) = std::fs::read(&info).ok().and_then(|raw| serde_json::from_slice::<Value>(&raw).ok()) {
-        let s = |key: &str| data[key].as_str().filter(|v| !v.is_empty()).map(String::from);
+        let s = |key| text(&data, key);
         source.url = s("webpage_url").unwrap_or(source.url);
         source.channel = s("channel").or_else(|| s("uploader"));
         source.yt_track = s("track");
@@ -311,6 +265,13 @@ fn read_source(mp3: &Path, fallback_url: &str) -> Source {
     }
     let _ = std::fs::remove_file(info);
     source
+}
+
+/// The last file (by name) beside `path` named `prefix`…`suffix`.
+fn sibling(path: &Path, prefix: &str, suffix: &str) -> Option<PathBuf> {
+    let dir = std::fs::read_dir(path.parent().unwrap_or(Path::new("."))).ok()?;
+    let fits = |n: &str| n.starts_with(prefix) && n.ends_with(suffix);
+    dir.flatten().map(|e| e.path()).filter(|p| p.file_name().is_some_and(|n| fits(&n.to_string_lossy()))).max()
 }
 
 fn discard(mp3: &Path) {
@@ -387,7 +348,7 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
         let known = { distinct_artists(&*pool.get()?)? };
         let (mut title, mut artist) =
             clean_meta(tags.title.as_deref().unwrap_or(""), tags.artist.as_deref().unwrap_or(""), &known);
-        let current_artist = Some(artist.clone()).filter(|a| !a.is_empty()).or(tags.artist.clone());
+        let current_artist = filled(Some(artist.clone())).or(tags.artist.clone());
         let ctx = source.ctx.as_ref();
         let playlist_album = if tags.album.is_some() {
             None
@@ -399,21 +360,12 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
             missed = true;
         } else {
             let meta = Meta {
-                filename: path.file_stem().map(|s| s.to_string_lossy().into_owned()),
-                title: Some(title.clone()).filter(|t| !t.is_empty()).or(tags.title.clone()),
+                filename: Some(stem(path)),
+                title: filled(Some(title.clone())).or(tags.title.clone()),
                 artist: current_artist.clone(),
                 album: tags.album.clone(),
-                url: Some(source.url.clone()),
-                channel: source.channel.clone(),
-                yt_track: source.yt_track.clone(),
-                yt_artist: source.yt_artist.clone(),
-                yt_album: source.yt_album.clone(),
-                year: source.year,
-                playlist: source.playlist.clone(),
-                playlist_index: source.playlist_index,
-                playlist_id: ctx.map(|c| c.id.clone()),
-                playlist_owner: ctx.map(|c| c.owner.clone()),
                 playlist_album,
+                source,
             };
             match correct::correct_track(&meta).await {
                 Err(e) => {
@@ -431,7 +383,7 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
         if !artist.is_empty() {
             artist = reconcile_artist(&artist, &known);
         }
-        let who = Some(artist.clone()).filter(|a| !a.is_empty()).or(tags.artist.clone());
+        let who = filled(Some(artist.clone())).or(tags.artist.clone());
         let extra = album_tags(pool, tags.album.clone(), who.as_deref(), source, model.as_ref(), verify_album).await?;
         let mut fields = vec![(Field::Title, title), (Field::Artist, artist)];
         fields.extend(extra);
@@ -445,17 +397,10 @@ pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_a
     missed
 }
 
-/// Real cover art in place of the video's thumbnail, when MusicBrainz knows the album.
-pub async fn fetch_art(path: &Path) -> bool {
-    let tags = Tags::read(path);
-    let (Some(artist), Some(album)) = (tags.artist.filter(|a| !a.is_empty()), tags.album.filter(|a| !a.is_empty()))
-    else {
-        return false;
-    };
-    match art::fetch_cover(&artist, &album).await {
-        Some(jpeg) => tags::embed_cover(path, &jpeg).is_ok(),
-        None => false,
-    }
+/// MusicBrainz's cover for a file's album, when its tags name one it knows.
+async fn cover_for(tags: &Tags) -> Option<Vec<u8>> {
+    let (artist, album) = (filled(tags.artist.clone())?, filled(tags.album.clone())?);
+    art::fetch_cover(&artist, &album).await
 }
 
 fn ytdlp_audio(proxy: &str) -> tokio::process::Command {
@@ -540,8 +485,7 @@ impl Worker {
                     mp3 = Some(path.clone());
                 }
                 if title.is_none() {
-                    let name =
-                        clean_title(&path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+                    let name = clean_title(&stem(&path));
                     progress(&self.pool, job.id, last.max(0) as f64, Some(&name));
                     title = Some(name);
                 }
@@ -550,12 +494,12 @@ impl Worker {
         .await
         .map_err(|e| anyhow::anyhow!("yt-dlp couldn't start: {e}"))?;
         match status {
-            None => return Err(rip_error(RIP_STALLED)),
+            None => return Err(shown(RIP_STALLED)),
             Some(s) if !s.success() => {
                 let detail = if errors.is_empty() { tail.into_iter().collect::<Vec<_>>() } else { errors };
                 let detail = if detail.is_empty() { "no output".to_string() } else { detail.join(" | ") };
                 eprintln!("yt-dlp failed for {}: {detail}", job.url);
-                return Err(rip_error(friendly_rip_error(&detail)));
+                return Err(shown(friendly_rip_error(&detail)));
             }
             Some(_) => {}
         }
@@ -565,7 +509,7 @@ impl Worker {
                 .flatten()
                 .map(|e| e.path())
                 .find(|p| p.extension().is_some_and(|e| e == "mp3"))
-                .ok_or_else(|| rip_error(RIP_GENERIC))?,
+                .ok_or_else(|| shown(RIP_GENERIC))?,
         };
         let mut frames = None;
         if self.config.fingerprint_dedup
@@ -591,8 +535,10 @@ impl Worker {
             source.playlist = source.ctx.as_ref().map(|c| c.title.clone()).filter(|t| !t.is_empty());
         }
         let missed = clean_tags(&self.pool, &mp3, &source, self.config.art_lookup).await;
-        if self.config.art_lookup {
-            fetch_art(&mp3).await;
+        if self.config.art_lookup
+            && let Some(jpeg) = cover_for(&Tags::read(&mp3)).await
+        {
+            let _ = tags::embed_cover(&mp3, &jpeg);
         }
         let dest = move_into_library(&mp3, &library_path(&self.config.music_dir, &mp3))?;
         let (music_dir, cover_dir, pool) = (self.config.music_dir.clone(), self.config.cover_dir(), self.pool.clone());
@@ -624,7 +570,7 @@ impl Worker {
             db.query_row(
                 "SELECT show_id, title, source_url, source_type, status, file_path, hidden_at IS NOT NULL FROM episodes WHERE id = ?1",
                 [job.episode_id.unwrap_or(0)],
-                |r| Ok((r.get::<_, Option<i64>>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?, r.get::<_, String>(4)?, r.get::<_, Option<String>>(5)?, r.get::<_, bool>(6)?)),
+                tuple::<(Option<i64>, String, String, String, String, Option<String>, bool)>,
             )
             .optional()
         };
@@ -708,21 +654,14 @@ impl Worker {
         })
         .await?;
         match status {
-            None => return Err(rip_error(RIP_STALLED)),
+            None => return Err(shown(RIP_STALLED)),
             Some(s) if !s.success() => anyhow::bail!("yt-dlp failed"),
             Some(_) => {}
         }
         if target.exists() {
             return Ok(target.to_path_buf());
         }
-        let stem = target.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-        let mut found: Vec<PathBuf> = std::fs::read_dir(target.parent().unwrap_or(Path::new(".")))?
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with(&format!("{stem}."))))
-            .collect();
-        found.sort();
-        found.pop().ok_or_else(|| rip_error("Couldn't download that episode."))
+        sibling(target, &format!("{}.", stem(target)), "").ok_or_else(|| shown("Couldn't download that episode."))
     }
 }
 
@@ -743,7 +682,7 @@ pub async fn expand_playlist(url: &str) -> (Vec<String>, Option<String>, Option<
     if data["_type"] != "playlist" {
         return alone;
     }
-    let s = |key: &str| data[key].as_str().filter(|v| !v.is_empty()).map(String::from);
+    let s = |key| text(&data, key);
     let title = s("title").unwrap_or_else(|| "Playlist".into());
     let urls: Vec<String> = data["entries"]
         .as_array()
@@ -766,16 +705,12 @@ pub async fn expand_playlist(url: &str) -> (Vec<String>, Option<String>, Option<
 /// The model's word, if it couldn't be had at rip time: rips marked needs_llm, oldest
 /// first, while it answers, with a MusicBrainz cover once an album turns up.
 pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
-    let marked = rows(
-        &*pool.get()?,
-        &format!(
-            "SELECT t.id, t.file_path, t.source_url FROM tracks t WHERE {LIVE} AND t.needs_llm = 1 ORDER BY t.id LIMIT 20"
-        ),
-        [],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?)),
-    )?;
+    let sql = format!(
+        "SELECT t.id, t.file_path, t.source_url, coalesce(t.has_cover, 0) FROM tracks t WHERE {LIVE} AND t.needs_llm = 1 ORDER BY t.id LIMIT 20"
+    );
+    let marked = rows(&*pool.get()?, &sql, [], tuple::<(i64, String, Option<String>, bool)>)?;
     let mut done = 0;
-    for (id, file, url) in marked {
+    for (id, file, url, has_cover) in marked {
         if !llm::available() {
             break;
         }
@@ -785,19 +720,15 @@ pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
         let tags = Tags::read(&path);
         pool.get()?.execute(
             "UPDATE tracks SET title = coalesce(?2, title), artist = ?3, album = ?4, needs_llm = ?5 WHERE id = ?1",
-            params![id, tags.title.filter(|t| !t.is_empty()), tags.artist, tags.album, missed],
+            params![id, filled(tags.title.clone()), tags.artist, tags.album, missed],
         )?;
         if missed {
             break;
         }
         done += 1;
-        let has_cover: bool =
-            pool.get()?.query_row("SELECT coalesce(has_cover, 0) FROM tracks WHERE id = ?1", [id], |r| r.get(0))?;
         if config.art_lookup
             && !has_cover
-            && let (Some(artist), Some(album)) =
-                (tags.artist.filter(|a| !a.is_empty()), tags.album.filter(|a| !a.is_empty()))
-            && let Some(jpeg) = art::fetch_cover(&artist, &album).await
+            && let Some(jpeg) = cover_for(&tags).await
         {
             crate::metadata::set_cover(&*pool.get()?, config, id, &file, &jpeg)?;
         }

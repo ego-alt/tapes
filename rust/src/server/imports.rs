@@ -7,15 +7,15 @@ use std::time::Duration;
 use axum::body::{Body, Bytes};
 use axum::extract::{Multipart, Query};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
 use super::library::int_arg;
 use super::{Abort, Found, Id, Session, json_body, no_content, ok_json, reply_json, require_admin};
 use crate::clock::{db_stamp, now};
-use crate::db::rows;
-use crate::library::{song, tape};
+use crate::db::{rows, tuple};
+use crate::library::{by_ids, new_tape, tape};
 use crate::{jobs, json, metadata, net, spotify, youtube};
 
 /// How long a finished job stays in the panel (unless dismissed).
@@ -34,39 +34,35 @@ fn panel(conn: &Connection, config: &crate::config::Config, uid: i64) -> rusqlit
              AND finished_at >= ?2 AND dismissed IS NOT 1 \
          ) ORDER BY part, at DESC, id",
         params![uid, recent],
-        |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, Option<f64>>(3)?,
-                r.get::<_, Option<String>>(4)?,
-                r.get::<_, String>(5)?,
-                r.get::<_, Option<i64>>(6)?,
-                r.get::<_, Option<i64>>(7)?,
-                r.get::<_, Option<i64>>(8)?,
-                r.get::<_, Option<String>>(9)?,
-            ))
-        },
+        tuple::<(
+            i64,
+            String,
+            String,
+            Option<f64>,
+            Option<String>,
+            String,
+            Option<i64>,
+            Option<i64>,
+            Option<i64>,
+            Option<String>,
+        )>,
     )?;
     let paused = jobs::pause_message(config);
     let active = found.iter().any(|j| j.2 == "queued" || j.2 == "running");
-    let mut out = Vec::with_capacity(found.len());
-    for (id, url, status, progress, message, kind, track_id, playlist_id, episode_id, outcome) in found {
-        let track = match track_id {
-            Some(t) => song(conn, t)?,
-            None => None,
-        };
-        let message = match &paused {
-            Some(p) if status == "queued" => p.clone(),
-            _ => message.unwrap_or_default(),
-        };
-        out.push(json!({
-            "id": id, "url": url, "status": status, "progress": (progress.unwrap_or(0.0) * 10.0).round_ties_even() / 10.0,
-            "message": message, "kind": kind, "track_id": track_id, "playlist_id": playlist_id,
-            "episode_id": episode_id, "outcome": outcome, "track": track,
-        }));
-    }
+    let ids: Vec<i64> = found.iter().filter_map(|j| j.6).collect();
+    let songs: HashMap<i64, Value> =
+        by_ids(conn, &ids)?.into_iter().filter_map(|v| Some((v["id"].as_i64()?, v))).collect();
+    let out = found
+        .into_iter()
+        .map(|(id, url, status, progress, message, kind, track_id, playlist_id, episode_id, outcome)| {
+            let message = paused.clone().filter(|_| status == "queued").or(message).unwrap_or_default();
+            json!({
+                "id": id, "url": url, "status": status, "progress": (progress.unwrap_or(0.0) * 10.0).round_ties_even() / 10.0,
+                "message": message, "kind": kind, "track_id": track_id, "playlist_id": playlist_id,
+                "episode_id": episode_id, "outcome": outcome, "track": track_id.and_then(|t| songs.get(&t)),
+            })
+        })
+        .collect();
     Ok((out, active))
 }
 
@@ -129,12 +125,12 @@ pub async fn stream_jobs(s: Session) -> Result<Response, Abort> {
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
     });
-    let mut resp = Response::new(Body::from_stream(tokio_stream::wrappers::ReceiverStream::new(rx)));
-    let h = resp.headers_mut();
-    h.insert(header::CONTENT_TYPE, "text/event-stream; charset=utf-8".parse().expect("a header"));
-    h.insert(header::CACHE_CONTROL, "no-cache".parse().expect("a header"));
-    h.insert("x-accel-buffering", "no".parse().expect("a header"));
-    Ok(resp)
+    let headers = [
+        (header::CONTENT_TYPE, "text/event-stream; charset=utf-8"),
+        (header::CACHE_CONTROL, "no-cache"),
+        (header::HeaderName::from_static("x-accel-buffering"), "no"),
+    ];
+    Ok((headers, Body::from_stream(tokio_stream::wrappers::ReceiverStream::new(rx))).into_response())
 }
 
 /// Rip a link. A playlist link queues every song and collects them on a new tape named
@@ -155,11 +151,7 @@ pub async fn create_job(s: Session, headers: HeaderMap, body: Bytes) -> Result<R
     let (urls, title, source) = jobs::expand_playlist(&url).await;
     let tx = s.db.unchecked_transaction()?;
     if let (None, Some(title)) = (&target, &title) {
-        let pid: i64 = tx.query_row(
-            "INSERT INTO playlists (user_id, name) VALUES (?1, ?2) RETURNING id",
-            params![s.user.id, title],
-            |r| r.get(0),
-        )?;
+        let pid = new_tape(&tx, s.user.id, title)?;
         target = Some((pid, title.clone()));
     }
     let playlist_id = target.as_ref().map(|t| t.0);

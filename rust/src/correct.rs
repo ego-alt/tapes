@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::albums::Playlist;
 use crate::llm::{self, LlmError};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -16,46 +17,51 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 static PROMPTS: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_str(include_str!("prompts.json")).expect("prompts.json"));
 
-/// What's known of a song when the model is asked about it; empty fields aren't sent.
+/// What yt-dlp's .info.json says of the video, and the playlist it came from.
 #[derive(Default)]
-pub struct Meta {
-    pub filename: Option<String>,
-    pub url: Option<String>,
+pub struct Source {
+    pub url: String,
     pub channel: Option<String>,
-    pub playlist: Option<String>,
-    pub playlist_id: Option<String>,
-    pub playlist_owner: Option<String>,
-    pub playlist_index: Option<i64>,
-    pub playlist_album: Option<String>,
-    pub title: Option<String>,
-    pub artist: Option<String>,
-    pub album: Option<String>,
     pub yt_track: Option<String>,
     pub yt_artist: Option<String>,
     pub yt_album: Option<String>,
     pub year: Option<i64>,
+    pub playlist: Option<String>,
+    pub ctx: Option<Playlist>,
+    pub playlist_index: Option<i64>,
 }
 
-impl Meta {
+/// What's known of a song when the model is asked about it; empty fields aren't sent.
+pub struct Meta<'a> {
+    pub filename: Option<String>,
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub playlist_album: Option<String>,
+    pub source: &'a Source,
+}
+
+impl Meta<'_> {
     fn text(&self) -> String {
         let s = |v: &Option<String>| v.clone().filter(|v| !v.is_empty());
         let n = |v: &Option<i64>| v.filter(|v| *v != 0).map(|v| v.to_string());
+        let (src, ctx) = (self.source, self.source.ctx.as_ref());
         [
             ("Filename", s(&self.filename)),
-            ("Source URL", s(&self.url)),
-            ("Source channel/uploader", s(&self.channel)),
-            ("Source playlist", s(&self.playlist)),
-            ("Playlist id", s(&self.playlist_id)),
-            ("Playlist owner", s(&self.playlist_owner)),
-            ("Position in playlist", n(&self.playlist_index)),
+            ("Source URL", s(&Some(src.url.clone()))),
+            ("Source channel/uploader", s(&src.channel)),
+            ("Source playlist", s(&src.playlist)),
+            ("Playlist id", s(&ctx.map(|c| c.id.clone()))),
+            ("Playlist owner", s(&ctx.map(|c| c.owner.clone()))),
+            ("Position in playlist", n(&src.playlist_index)),
             ("Album parsed from the playlist", s(&self.playlist_album)),
             ("Current title", s(&self.title)),
             ("Current artist", s(&self.artist)),
             ("Current album", s(&self.album)),
-            ("yt-dlp track", s(&self.yt_track)),
-            ("yt-dlp artist", s(&self.yt_artist)),
-            ("yt-dlp album", s(&self.yt_album)),
-            ("yt-dlp release year", n(&self.year)),
+            ("yt-dlp track", s(&src.yt_track)),
+            ("yt-dlp artist", s(&src.yt_artist)),
+            ("yt-dlp album", s(&src.yt_album)),
+            ("yt-dlp release year", n(&src.year)),
         ]
         .into_iter()
         .filter_map(|(label, v)| Some(format!("{label}: {}", v?)))
@@ -125,7 +131,7 @@ async fn ask(tool: &str, system: &str, text: &str, max_tokens: u32) -> Result<Op
 }
 
 /// The model's correction of one song, or None when it answered with nothing usable.
-pub async fn correct_track(meta: &Meta) -> Result<Option<Correction>, LlmError> {
+pub async fn correct_track(meta: &Meta<'_>) -> Result<Option<Correction>, LlmError> {
     Ok(ask("track_tool", "track_system", &meta.text(), 512).await?.map(|raw| normalize(&raw)))
 }
 

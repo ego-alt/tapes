@@ -8,11 +8,11 @@ use std::time::Duration;
 
 use rusqlite::{Connection, params};
 
-use crate::cleaning::{group, re, sub};
 use crate::clock::{db_stamp, now};
 use crate::config::Config;
-use crate::db::{Pool, one, rows};
+use crate::db::{Pool, one, rows, tuple};
 use crate::library::{LIVE, refresh_album};
+use crate::text::{group, re, sub};
 use crate::{mp3, run, tags};
 
 /// (integrated loudness LUFS, true peak dBTP) of a file, or None when ffmpeg fails or it's silent.
@@ -79,7 +79,7 @@ pub fn settle_album(conn: &Connection, config: &Config, album: &str) -> rusqlite
             "SELECT t.file_path, t.loudness_lufs, t.true_peak_db FROM tracks t WHERE {LIVE} AND t.album = ?1 AND t.loudness_lufs IS NOT NULL"
         ),
         [album],
-        |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?, r.get::<_, Option<f64>>(2)?)),
+        tuple::<(String, f64, Option<f64>)>,
     )?;
     for (file, lufs, peak) in songs {
         let _ = tags::replaygain(&config.music_dir.join(file), (lufs, peak.unwrap_or(f64::NAN)), agg);
@@ -102,7 +102,7 @@ fn claim_next(conn: &Connection) -> rusqlite::Result<Option<(i64, String)>> {
             conn,
             "SELECT t.id, t.file_path FROM tracks t WHERE t.deleted_at IS NULL AND t.audio_analyzed_at IS NULL ORDER BY t.id LIMIT 1",
             [],
-            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+            tuple::<(i64, String)>,
         )?
         else {
             return Ok(None);

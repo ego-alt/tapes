@@ -16,11 +16,11 @@ use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 use tokio::sync::mpsc::UnboundedSender;
 
-use crate::cleaning::{feat, re, sub, title_split};
+use crate::cleaning::{feat, title_split};
 use crate::clock::{db_stamp, parse_db};
-use crate::db::{Pool, id_list, one, rows};
-use crate::library::{LIBRARY_ORDER, LIVE, tracks};
-use crate::text::norm_artist;
+use crate::db::{Pool, id_list, one, rows, tuple};
+use crate::library::{LIBRARY_ORDER, LIVE, new_tape, tracks};
+use crate::text::{caps, group, norm_artist, re, sub};
 use crate::{jobs, json, search, youtube};
 
 const PART_LIMIT: u64 = 256 * 1024 * 1024;
@@ -35,7 +35,7 @@ fn artist_key(artist: &str) -> String {
 
 fn title_key(title: &str) -> String {
     let t = sub(feat(), &sub(re!(r"\s*[(\[].*?[)\]]"), title, ""), "");
-    let split = crate::cleaning::caps(title_split(), &t).map(|m| crate::cleaning::group(&m, 1).to_string());
+    let split = caps(title_split(), &t).map(|m| group(&m, 1).to_string());
     let w = search::words(split.as_deref().unwrap_or(&t));
     if w.is_empty() { search::words(title) } else { w }.join(" ")
 }
@@ -161,7 +161,7 @@ impl Library {
                 "SELECT t.id, t.artist, t.title FROM tracks t WHERE {LIVE} AND t.artist IS NOT NULL ORDER BY t.id"
             ),
             [],
-            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
+            tuple::<(i64, String, String)>,
         )?;
         for (id, artist, title) in all {
             by_artist.entry(artist_key(&artist)).or_default().entry(title_key(&title)).or_insert(id);
@@ -178,11 +178,11 @@ impl Library {
         let songs = self.by_artist.get(&artist_key(artist)).unwrap_or(&empty);
         let base = title_key(title);
         let query: Vec<String> = base.split_whitespace().map(String::from).collect();
-        let best =
-            songs.iter().map(|(t, id)| (search::score(&query, &[t]), *id)).fold((0.0, None::<i64>), |best, (s, id)| {
-                if (s, Some(id)) > (best.0, best.1) { (s, Some(id)) } else { best }
-            });
-        let hit = songs.get(&base).copied().or(if best.0 >= NEAR { best.1 } else { None });
+        let best = songs
+            .iter()
+            .map(|(t, id)| (search::score(&query, &[t]), *id))
+            .max_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let hit = songs.get(&base).copied().or(best.filter(|b| b.0 >= NEAR).map(|b| b.1));
         self.found.insert(key, hit);
         hit
     }
@@ -191,9 +191,7 @@ impl Library {
 /// The list's tape, made when it has none: its name, with "(Spotify)" when you have a tape by that name.
 fn list_tape(conn: &Connection, list_id: i64) -> rusqlite::Result<i64> {
     let (uid, name, pid): (i64, String, Option<i64>) =
-        conn.query_row("SELECT user_id, name, playlist_id FROM spotify_lists WHERE id = ?1", [list_id], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })?;
+        conn.query_row("SELECT user_id, name, playlist_id FROM spotify_lists WHERE id = ?1", [list_id], tuple)?;
     if let Some(pid) = pid
         && one(conn, "SELECT id FROM playlists WHERE id = ?1 AND deleted_at IS NULL", [pid], |r| r.get::<_, i64>(0))?
             .is_some()
@@ -208,11 +206,7 @@ fn list_tape(conn: &Connection, list_id: i64) -> rusqlite::Result<i64> {
     )?
     .is_some();
     let tape_name = if taken { format!("{name} (Spotify)") } else { name };
-    let pid: i64 = conn.query_row(
-        "INSERT INTO playlists (user_id, name) VALUES (?1, ?2) RETURNING id",
-        params![uid, tape_name],
-        |r| r.get(0),
-    )?;
+    let pid = new_tape(conn, uid, &tape_name)?;
     conn.execute("UPDATE spotify_lists SET playlist_id = ?1 WHERE id = ?2", params![pid, list_id])?;
     Ok(pid)
 }
@@ -228,7 +222,7 @@ fn fill(conn: &Connection, list_id: i64, ids: &[i64]) -> rusqlite::Result<()> {
         conn,
         &format!("SELECT id, track_id FROM spotify_songs WHERE id IN ({}) AND track_id IS NOT NULL", id_list(ids)),
         [],
-        |r| Ok((r.get(0)?, r.get(1)?)),
+        tuple,
     )?
     .into_iter()
     .collect();
@@ -304,7 +298,7 @@ pub fn import_export(conn: &Connection, uid: i64, upload: &[u8]) -> Result<(), S
                 &tx,
                 "SELECT track_id, played_at FROM plays WHERE user_id = ?1 AND played_at >= ?2",
                 params![uid, db_stamp(first)],
-                |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+                tuple::<(i64, String)>,
             )?
             .into_iter()
             .filter_map(|(t, at)| Some((t, parse_db(&at)?)))
@@ -333,9 +327,7 @@ fn place(conn: &Connection, uid: i64, song_id: i64, track_id: i64) -> rusqlite::
         rows(conn, "SELECT id FROM spotify_songs WHERE user_id = ?1 AND track_id IS NOT NULL", [uid], |r| r.get(0))?
             .into_iter()
             .collect();
-    let lists = rows(conn, "SELECT id, songs FROM spotify_lists WHERE user_id = ?1", [uid], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-    })?;
+    let lists = rows(conn, "SELECT id, songs FROM spotify_lists WHERE user_id = ?1", [uid], tuple::<(i64, String)>)?;
     for (list_id, text) in lists {
         let ids = list_songs(&text);
         let Some(at) = ids.iter().position(|i| *i == song_id) else {
@@ -365,7 +357,7 @@ pub async fn wanted_pass(pool: &Arc<Pool>, send: &UnboundedSender<i64>) -> anyho
             "SELECT s.id, s.user_id, j.track_id FROM spotify_songs s JOIN download_jobs j ON s.job_id = j.id \
              WHERE s.track_id IS NULL AND j.track_id IS NOT NULL",
             [],
-            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?)),
+            tuple::<(i64, i64, i64)>,
         )?;
         let tx = db.unchecked_transaction()?;
         for (song, uid, track) in landed {
@@ -381,7 +373,7 @@ pub async fn wanted_pass(pool: &Arc<Pool>, send: &UnboundedSender<i64>) -> anyho
             "SELECT s.user_id, count(*) FROM spotify_songs s JOIN download_jobs j ON s.job_id = j.id \
              WHERE j.status IN ('queued', 'running') GROUP BY s.user_id",
             [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+            tuple,
         )?
         .into_iter()
         .collect();
@@ -389,7 +381,7 @@ pub async fn wanted_pass(pool: &Arc<Pool>, send: &UnboundedSender<i64>) -> anyho
             &db,
             "SELECT id, user_id, artist, title FROM spotify_songs WHERE track_id IS NULL AND job_id IS NULL AND missing = 0 ORDER BY id",
             [],
-            |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?, r.get::<_, String>(3)?)),
+            tuple::<(i64, i64, String, String)>,
         )?;
         (ripping, wanted)
     };
@@ -436,23 +428,14 @@ pub fn summary(conn: &Connection, uid: i64) -> rusqlite::Result<Value> {
         "SELECT s.id, s.artist, s.title, s.track_id, s.missing, j.status FROM spotify_songs s \
          LEFT JOIN download_jobs j ON s.job_id = j.id WHERE s.user_id = ?1 ORDER BY s.id",
         [uid],
-        |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                r.get::<_, String>(1)?,
-                r.get::<_, String>(2)?,
-                r.get::<_, Option<i64>>(3)?,
-                r.get::<_, bool>(4)?,
-                r.get::<_, Option<String>>(5)?,
-            ))
-        },
+        tuple::<(i64, String, String, Option<i64>, bool, Option<String>)>,
     )?;
     let found: HashSet<i64> = songs.iter().filter(|s| s.3.is_some_and(|t| t != 0)).map(|s| s.0).collect();
     let tapes: Vec<Value> = rows(
         conn,
         "SELECT name, playlist_id, songs FROM spotify_lists WHERE user_id = ?1 ORDER BY name",
         [uid],
-        |r| Ok((r.get::<_, String>(0)?, r.get::<_, Option<i64>>(1)?, r.get::<_, String>(2)?)),
+        tuple::<(String, Option<i64>, String)>,
     )?
     .into_iter()
     .map(|(name, pid, text)| {

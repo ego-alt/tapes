@@ -5,7 +5,7 @@
 use rusqlite::{Connection, Row, ToSql, params};
 use serde_json::{Value, json};
 
-use crate::db::{id_list, in_order, one, rows};
+use crate::db::{id_list, in_order, one, rows, tuple};
 
 /// The columns `track` reads, from `tracks t`.
 pub const TRACK_COLS: &str = "t.id, t.title, t.artist, t.album, t.track_no, t.year, t.disc_no, t.genre, t.duration_s, \
@@ -80,9 +80,7 @@ pub fn song(conn: &Connection, id: i64) -> rusqlite::Result<Option<Value>> {
 
 /// The songs matching `filter` (SQL over `t`), as (id, file path).
 pub fn files(conn: &Connection, filter: &str, params: &[&dyn ToSql]) -> rusqlite::Result<Vec<(i64, String)>> {
-    rows(conn, &format!("SELECT t.id, t.file_path FROM tracks t WHERE {LIVE} AND {filter}"), params, |r| {
-        Ok((r.get(0)?, r.get(1)?))
-    })
+    rows(conn, &format!("SELECT t.id, t.file_path FROM tracks t WHERE {LIVE} AND {filter}"), params, tuple)
 }
 
 /// A song's file, if the song isn't in the trash.
@@ -112,7 +110,7 @@ pub fn refresh_album(conn: &Connection, album: Option<&str>) -> rusqlite::Result
         conn,
         &format!("SELECT t.loudness_lufs, t.true_peak_db, t.duration_s FROM tracks t WHERE {LIVE} AND t.album = ?1"),
         [album],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        tuple,
     )?;
     let agg = album_loudness(&songs);
     conn.execute(
@@ -255,13 +253,19 @@ pub fn artist_albums(conn: &Connection, artist: Option<&str>) -> rusqlite::Resul
     )
 }
 
+/// A new, empty tape. Its id.
+pub fn new_tape(conn: &Connection, uid: i64, name: &str) -> rusqlite::Result<i64> {
+    conn.prepare_cached("INSERT INTO playlists (user_id, name) VALUES (?1, ?2) RETURNING id")?
+        .query_row(params![uid, name], |r| r.get(0))
+}
+
 /// Put a song at the end of a tape unless it's on it already. Whether it went on.
 pub fn place_on_tape(conn: &Connection, pid: i64, track_id: i64) -> rusqlite::Result<bool> {
     let (on, last) = one(
         conn,
         "SELECT count(*) FILTER (WHERE track_id = ?2), max(position) FROM playlist_tracks WHERE playlist_id = ?1",
         params![pid, track_id],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)),
+        tuple::<(i64, Option<i64>)>,
     )?
     .unwrap_or_default();
     if on > 0 {

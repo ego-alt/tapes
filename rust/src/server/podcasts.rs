@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::stream::{audio, cached_jpeg};
 use super::{Abort, Found, Id, Session, json_body, loose_json, no_content, ok_json, reply_json, text_field, truthy};
 use crate::clock::{db_stamp, now};
-use crate::db::{one, value};
+use crate::db::{one, tuple, value};
 use crate::feeds::{self, FeedError};
 use crate::{podcasts, youtube};
 
@@ -153,7 +153,7 @@ pub async fn shows(s: Session) -> Result<Response, Abort> {
         &s.db,
         "SELECT count(*), count(*) FILTER (WHERE played = 0) FROM episodes WHERE user_id = ?1 AND show_id IS NULL",
         [s.user.id],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)),
+        tuple::<(i64, i64)>,
     )?
     .unwrap_or_default();
     Ok(ok_json(&json!({

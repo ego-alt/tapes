@@ -15,49 +15,9 @@
 
 use std::sync::LazyLock;
 
-use fancy_regex::{Captures, Regex};
+use fancy_regex::Regex;
 
-use crate::text::norm_artist;
-
-/// A regex compiled once.
-macro_rules! re {
-    ($p:expr) => {{
-        static R: std::sync::LazyLock<fancy_regex::Regex> =
-            std::sync::LazyLock::new(|| fancy_regex::Regex::new($p).expect("a valid pattern"));
-        &*R
-    }};
-}
-pub(crate) use re;
-
-pub(crate) fn hit(r: &Regex, s: &str) -> bool {
-    r.is_match(s).unwrap_or(false)
-}
-
-pub(crate) fn caps<'t>(r: &Regex, s: &'t str) -> Option<Captures<'t, str>> {
-    r.captures(s).ok().flatten()
-}
-
-pub(crate) fn group<'t>(c: &Captures<'t, str>, i: usize) -> &'t str {
-    c.get(i).map_or("", |m| m.as_str())
-}
-
-pub(crate) fn sub(r: &Regex, s: &str, with: &str) -> String {
-    r.replace_all(s, with).into_owned()
-}
-
-pub(crate) fn sub_with(r: &Regex, s: &str, f: impl Fn(&Captures<str>) -> String) -> String {
-    r.replace_all(s, |c: &Captures<str>| f(c)).into_owned()
-}
-
-/// Python's `str.strip(chars)`.
-pub(crate) fn strip<'a>(s: &'a str, chars: &str) -> &'a str {
-    s.trim_matches(|c| chars.contains(c))
-}
-
-/// Python's `str.rstrip(chars)`.
-fn rstrip<'a>(s: &'a str, chars: &str) -> &'a str {
-    s.trim_end_matches(|c| chars.contains(c))
-}
+use crate::text::{after_prefix, caps, group, hit, norm_artist, re, rstrip, split, strip, sub, sub_with};
 
 /// Words that, on their own, are just YouTube noise.
 const CRUFT_WORDS: &[&str] = &[
@@ -503,35 +463,15 @@ pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, Strin
                 break;
             }
         }
-        if !split_found {
-            for h in &long {
-                let pattern = format!(r"(?i)^{}\s+(.+)$", fancy_regex::escape(h));
-                if let Some(rest) =
-                    Regex::new(&pattern).ok().and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string()))
-                {
-                    new_artist = h.clone();
-                    t = rest;
-                    break;
-                }
-            }
+        if !split_found && let Some((h, rest)) = long.iter().find_map(|h| Some((h, after_prefix(&t, h)?.to_string()))) {
+            new_artist = h.clone();
+            t = rest;
         }
     }
 
     let t = tidy_title(&strip_tail_words(&strip_trailing_cruft(&strip_notes(&t))));
     let t = if hit(word(), &t) { t } else { tidy_title(title) };
     (t, new_artist.trim().to_string())
-}
-
-/// Python's `re.split`: the pieces between the matches.
-fn split(r: &Regex, s: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut at = 0;
-    for m in r.find_iter(s).flatten() {
-        out.push(s[at..m.start()].to_string());
-        at = m.end();
-    }
-    out.push(s[at..].to_string());
-    out
 }
 
 #[cfg(test)]

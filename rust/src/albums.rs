@@ -6,8 +6,8 @@
 
 use fancy_regex::Regex;
 
-use crate::cleaning::{caps, find_artist, group, hit, re, same_artist, strip, sub, sub_with};
-use crate::text::norm_artist;
+use crate::cleaning::{find_artist, same_artist};
+use crate::text::{after_prefix, caps, group, hit, norm_artist, re, strip, sub, sub_with};
 
 /// What the rip knew of the playlist when it was queued.
 #[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
@@ -178,9 +178,8 @@ pub fn parse_playlist_title(title: &str, artist: &str) -> (Option<String>, bool,
             return (Some(unquote(if bare.is_empty() { album } else { &bare })), true, marked);
         }
     }
-    let head = format!(r"(?i)^{}\s+(.+)$", fancy_regex::escape(artist));
-    if let Some(rest) = Regex::new(&head).ok().and_then(|r| caps(&r, &t).map(|m| group(&m, 1).to_string())) {
-        let rest = sub(re!(r"(?i)^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+"), &rest, "");
+    if let Some(rest) = after_prefix(&t, artist) {
+        let rest = sub(re!(r"(?i)^(?:album\s+completo|álbum\s+completo|full\s+album|album)\s+"), rest, "");
         return (Some(unquote(&rest)), true, marked);
     }
     let words: Vec<&str> = t.split_whitespace().collect();

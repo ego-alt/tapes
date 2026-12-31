@@ -10,11 +10,11 @@ use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
 use crate::config::Config;
-use crate::correct::{self, Meta};
+use crate::correct::{self, Meta, Source};
 use crate::db::{Pool, rows};
 use crate::library::{LIVE, artist_albums};
 use crate::tags::{self, Field, Tags};
-use crate::text::norm_artist;
+use crate::text::{norm_artist, stem};
 use crate::{albums, art, images, llm, scan};
 
 /// Embed a cover in the song's file and key its thumbnail by the file's new hash. Whether
@@ -62,25 +62,23 @@ pub fn enrich_state() -> Value {
 }
 
 /// Start the library pass in the background unless it's running already.
-pub fn start_enrich(config: Arc<Config>, pool: Arc<Pool>) -> bool {
-    let Ok(mut p) = PASS.lock() else { return false };
+pub fn start_enrich(config: Arc<Config>, pool: Arc<Pool>) {
+    let Ok(mut p) = PASS.lock() else { return };
     if p.running {
-        return false;
+        return;
     }
     *p = Progress { running: true, ..Default::default() };
     drop(p);
     tokio::spawn(async move {
-        if let Err(e) = enrich(&config, &pool).await {
+        let pass = async {
+            reconcile_artists(&*pool.get()?, &config)?;
+            fill_missing(&config, &pool).await
+        };
+        if let Err(e) = pass.await {
             eprintln!("the library metadata pass failed: {e:#}");
         }
         note(|p| p.running = false);
     });
-    true
-}
-
-async fn enrich(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
-    reconcile_artists(&*pool.get()?, config)?;
-    fill_missing(config, pool).await
 }
 
 /// Snap artist spellings onto the library's first-seen one when they normalise alike
@@ -240,12 +238,14 @@ async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
     for i in loose {
         if model {
             let s = &songs[i];
+            let source = Source { year: s.year, ..Default::default() };
             let meta = Meta {
-                filename: Path::new(&s.file).file_stem().map(|f| f.to_string_lossy().into_owned()),
+                filename: Some(stem(Path::new(&s.file))),
                 title: Some(s.title.clone()),
                 artist: s.artist.clone(),
-                year: s.year,
-                ..Default::default()
+                album: None,
+                playlist_album: None,
+                source: &source,
             };
             match correct::correct_track(&meta).await {
                 Ok(Some(found)) => {

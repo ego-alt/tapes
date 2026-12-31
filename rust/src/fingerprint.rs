@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use rusqlite::Connection;
 
-use crate::db::rows;
+use crate::db::{rows, tuple};
 use crate::library::LIVE;
 
 const BIT_THRESH: u32 = 3;
@@ -66,7 +66,7 @@ pub fn find_dup(conn: &Connection, duration: i64, frames: &[u32]) -> rusqlite::R
         conn,
         &format!("SELECT t.id, t.title, t.fingerprint FROM tracks t WHERE {LIVE} AND t.fingerprint IS NOT NULL {near}"),
         [duration],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
+        tuple::<(i64, String, String)>,
     )?;
     Ok(songs
         .into_iter()

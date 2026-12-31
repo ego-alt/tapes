@@ -9,7 +9,7 @@ use rusqlite::{Connection, Row, ToSql, params};
 use serde_json::{Value, json};
 
 use crate::clock::{db_stamp, iso_seconds, now, parse_db};
-use crate::db::{Pool, id_list, in_order, one, rows};
+use crate::db::{Pool, id_list, in_order, one, rows, tuple};
 use crate::feeds::{self, EpisodeMeta, FeedError};
 use crate::library::or_zero;
 use crate::{images, net};
@@ -158,10 +158,8 @@ pub async fn download_show_image(image_url: &str, cover_dir: &Path, show_id: i64
 /// Read a followed show's feed again and add its new episodes. How many were new.
 pub async fn refresh_show(pool: &std::sync::Arc<Pool>, sid: i64) -> Result<usize, FeedError> {
     let (uid, url, kind): (i64, String, String) =
-        one(&*pool.get()?, "SELECT user_id, source_url, source_type FROM shows WHERE id = ?1", [sid], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })?
-        .ok_or_else(|| FeedError::Unreadable("no such show".into()))?;
+        one(&*pool.get()?, "SELECT user_id, source_url, source_type FROM shows WHERE id = ?1", [sid], tuple)?
+            .ok_or_else(|| FeedError::Unreadable("no such show".into()))?;
     let (_, metas) = feeds::parse_feed(&url, &kind).await?;
     let db = pool.get()?;
     let added = upsert_episodes(&db, uid, Some(sid), &metas)?;

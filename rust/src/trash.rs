@@ -9,7 +9,7 @@ use rusqlite::{Connection, params};
 
 use crate::clock::{db_stamp, now};
 use crate::config::Config;
-use crate::db::rows;
+use crate::db::{rows, tuple};
 
 pub const TRASH_DAYS: i64 = 30;
 
@@ -58,7 +58,7 @@ pub fn purge(conn: &Connection, config: &Config, days: i64) -> anyhow::Result<us
         conn,
         "SELECT id, file_path FROM tracks WHERE deleted_at IS NOT NULL AND deleted_at < ?1",
         [&cutoff],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+        tuple::<(i64, String)>,
     )?;
     for (id, file_path) in &old {
         let _ = std::fs::remove_file(trash_path(config, *id, file_path));

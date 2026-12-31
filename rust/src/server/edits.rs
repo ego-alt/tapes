@@ -16,7 +16,7 @@ use super::{
 };
 use crate::clock::{db_stamp, now};
 use crate::db::{id_list, one};
-use crate::library::{file, files, refresh_album, song, tape};
+use crate::library::{file, files, new_tape, refresh_album, song, tape};
 use crate::tags::{self, Field};
 use crate::{images, library, trash};
 
@@ -46,8 +46,8 @@ fn tape_name(conn: &Connection, user: &User, data: &Map<String, Value>, pid: Opt
 
 pub async fn create_tape(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let name = tape_name(&s.db, &s.user, &json_body(&headers, &body)?, None)?;
-    s.db.execute("INSERT INTO playlists (user_id, name) VALUES (?1, ?2)", params![s.user.id, name])?;
-    Ok(ok_json(&json!({"key": s.db.last_insert_rowid().to_string(), "name": name, "kind": "user", "count": 0})))
+    let pid = new_tape(&s.db, s.user.id, &name)?;
+    Ok(ok_json(&json!({"key": pid.to_string(), "name": name, "kind": "user", "count": 0})))
 }
 
 pub async fn rename_tape(Id(pid): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
