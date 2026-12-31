@@ -108,7 +108,7 @@ impl Formatter for Spaced {
 }
 
 /// `value` as Flask's `jsonify` writes it.
-pub fn bytes(value: &Value) -> Vec<u8> {
+pub fn bytes<T: Serialize + ?Sized>(value: &T) -> Vec<u8> {
     let mut out = Vec::new();
     value
         .serialize(&mut Serializer::with_formatter(&mut out, Ascii))

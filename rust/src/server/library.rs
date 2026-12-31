@@ -3,14 +3,15 @@
 
 use std::collections::HashMap;
 
-use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::extract::{Path, Query};
+use axum::http::StatusCode;
 use axum::response::Response;
 use chrono::{NaiveDate, TimeZone, Utc};
 use serde_json::{Value, json};
 
-use super::{Abort, Shared, conn, ok_json, signed_in};
+use super::{Abort, Found, Session, ok_json};
 use crate::clock::{db_stamp, parse_db};
+use crate::db::{id_list, one, rows};
 use crate::library::{self, LIVE, SINGLE, SORTS, by_ids, sorted, tracks};
 use crate::{radio, search, text};
 
@@ -21,28 +22,11 @@ pub fn int_arg(args: &HashMap<String, String>, name: &str) -> Option<i64> {
     args.get(name).and_then(|v| v.trim().parse().ok())
 }
 
-/// An id from the address, as Flask's `<int:…>` takes it (digits only), else 404.
-pub fn id(raw: &str) -> Result<i64, Abort> {
-    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(Abort::new(StatusCode::NOT_FOUND));
-    }
-    raw.parse().map_err(|_| Abort::new(StatusCode::NOT_FOUND))
+pub async fn shelf(s: Session) -> Result<Response, Abort> {
+    Ok(ok_json(&library::shelf(&s.db, s.user.id)?))
 }
 
-pub async fn shelf(State(app): State<Shared>, headers: HeaderMap) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    Ok(ok_json(&json!(library::shelf(&conn, user.id)?)))
-}
-
-pub async fn list_tracks(
-    State(app): State<Shared>,
-    Path(key): Path<String>,
-    Query(args): Args,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
+pub async fn list_tracks(s: Session, Path(key): Path<String>, Query(args): Args) -> Result<Response, Abort> {
     let sort = args
         .get("sort")
         .map(String::as_str)
@@ -50,19 +34,14 @@ pub async fn list_tracks(
         .unwrap_or("default");
     let limit = int_arg(&args, "limit").filter(|n| *n != 0).map(|n| n.max(1));
     let found = match key.as_str() {
-        "all" => sorted(&conn, "1", sort, user.id, limit)?,
-        "singles" => sorted(&conn, SINGLE, sort, user.id, limit)?,
+        "all" => sorted(&s.db, "1", sort, s.user.id, limit)?,
+        "singles" => sorted(&s.db, SINGLE, sort, s.user.id, limit)?,
         other => {
             let pid: i64 = other.parse().map_err(|_| anyhow::anyhow!("not a tape: {other}"))?;
-            let mine: Option<i64> = rusqlite::OptionalExtension::optional(conn.query_row(
-                "SELECT id FROM playlists WHERE id = ?1 AND user_id = ?2 AND deleted_at IS NULL",
-                [pid, user.id],
-                |r| r.get(0),
-            ))?;
-            mine.ok_or(Abort::new(StatusCode::NOT_FOUND))?;
+            library::tape(&s.db, s.user.id, pid, false)?.or_404()?;
             let cap = limit.map(|n| format!(" LIMIT {n}")).unwrap_or_default();
             tracks(
-                &conn,
+                &s.db,
                 &format!(
                     "JOIN playlist_tracks pt ON pt.track_id = t.id WHERE {LIVE} AND pt.playlist_id = ?1 ORDER BY pt.position{cap}"
                 ),
@@ -70,47 +49,35 @@ pub async fn list_tracks(
             )?
         }
     };
-    Ok(ok_json(&json!(found)))
+    Ok(ok_json(&found))
 }
 
-pub async fn albums(State(app): State<Shared>, headers: HeaderMap) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    signed_in(&app, &headers, &conn)?;
-    Ok(ok_json(&json!(library::album_rows(&conn)?)))
+pub async fn albums(s: Session) -> Result<Response, Abort> {
+    Ok(ok_json(&library::album_rows(&s.db)?))
 }
 
-pub async fn artists(State(app): State<Shared>, headers: HeaderMap) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    signed_in(&app, &headers, &conn)?;
-    Ok(ok_json(&json!(library::artist_rows(&conn)?)))
+pub async fn artists(s: Session) -> Result<Response, Abort> {
+    Ok(ok_json(&library::artist_rows(&s.db)?))
 }
 
-pub async fn album_tracks(State(app): State<Shared>, Query(args): Args, headers: HeaderMap) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    signed_in(&app, &headers, &conn)?;
+pub async fn album_tracks(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let album = args.get("album").cloned().unwrap_or_default();
     let found = tracks(
-        &conn,
+        &s.db,
         &format!("WHERE {LIVE} AND t.album = ?1 ORDER BY t.track_no, t.title"),
         &[&album],
     )?;
-    Ok(ok_json(&json!(found)))
+    Ok(ok_json(&found))
 }
 
-pub async fn artist_tracks(
-    State(app): State<Shared>,
-    Query(args): Args,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    signed_in(&app, &headers, &conn)?;
+pub async fn artist_tracks(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let artist = args.get("artist").cloned().unwrap_or_default();
     let found = tracks(
-        &conn,
+        &s.db,
         &format!("WHERE {LIVE} AND t.artist = ?1 ORDER BY t.album, t.track_no, t.title"),
         &[&artist],
     )?;
-    Ok(ok_json(&json!(found)))
+    Ok(ok_json(&found))
 }
 
 /// The name a rename will use: snapped onto an existing spelling, the old one aside.
@@ -123,30 +90,26 @@ pub fn resolve_artist(conn: &rusqlite::Connection, old: &str, new: &str) -> rusq
 }
 
 fn count_artist(conn: &rusqlite::Connection, name: &str) -> rusqlite::Result<i64> {
-    conn.query_row(
+    Ok(one(
+        conn,
         &format!("SELECT count(*) FROM tracks t WHERE {LIVE} AND t.artist = ?1"),
         [name],
         |r| r.get(0),
-    )
+    )?
+    .unwrap_or(0))
 }
 
 /// What a rename would do, so the page can ask before merging two artists.
-pub async fn rename_preview(
-    State(app): State<Shared>,
-    Query(args): Args,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    signed_in(&app, &headers, &conn)?;
+pub async fn rename_preview(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let old = args.get("old").map(|s| s.trim()).unwrap_or_default();
     let new = args.get("new").map(|s| s.trim()).unwrap_or_default();
     if old.is_empty() || new.is_empty() {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Type the artist's new name."));
     }
-    let name = resolve_artist(&conn, old, new)?;
-    let merges = if name != old { count_artist(&conn, &name)? } else { 0 };
+    let name = resolve_artist(&s.db, old, new)?;
+    let merges = if name != old { count_artist(&s.db, &name)? } else { 0 };
     Ok(ok_json(
-        &json!({"name": name, "tracks": count_artist(&conn, old)?, "merges_into": merges}),
+        &json!({"name": name, "tracks": count_artist(&s.db, old)?, "merges_into": merges}),
     ))
 }
 
@@ -154,13 +117,7 @@ const MAX_SEARCH_RESULTS: i64 = 100;
 
 /// Songs matching every word of `q`, best first, or by `sort` (added, played, most), when
 /// `q` may be empty. For programmatic clients (the MCP server).
-pub async fn search_tracks(
-    State(app): State<Shared>,
-    Query(args): Args,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
+pub async fn search_tracks(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let q = args.get("q").map(|s| s.trim()).unwrap_or_default();
     let sort = args
         .get("sort")
@@ -178,28 +135,19 @@ pub async fn search_tracks(
         .unwrap_or(25)
         .clamp(1, MAX_SEARCH_RESULTS);
     if sort == "default" {
-        let ids = search::song_ids(&conn, q)?;
-        return Ok(ok_json(&json!(by_ids(&conn, &ids[..ids.len().min(limit as usize)])?)));
+        let ids = search::song_ids(&s.db, q)?;
+        return Ok(ok_json(&by_ids(&s.db, &ids[..ids.len().min(limit as usize)])?));
     }
     let filter = if q.is_empty() {
         "1".to_string()
     } else {
-        let ids = search::song_ids(&conn, q)?;
-        format!(
-            "t.id IN ({})",
-            ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
-        )
+        let ids = search::song_ids(&s.db, q)?;
+        format!("t.id IN ({})", id_list(&ids))
     };
-    Ok(ok_json(&json!(sorted(&conn, &filter, sort, user.id, Some(limit))?)))
+    Ok(ok_json(&sorted(&s.db, &filter, sort, s.user.id, Some(limit))?))
 }
 
-pub async fn search_library(
-    State(app): State<Shared>,
-    Query(args): Args,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
+pub async fn search_library(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let kind = args.get("kind").map(String::as_str).filter(|k| !k.is_empty());
     if kind.is_some_and(|k| !search::KINDS.contains(&k)) {
         return Err(Abort::says(
@@ -209,7 +157,7 @@ pub async fn search_library(
     }
     let offset = int_arg(&args, "offset").unwrap_or(0).max(0) as usize;
     let q = args.get("q").cloned().unwrap_or_default();
-    Ok(ok_json(&search::search(&conn, &q, user.id, kind, offset)?))
+    Ok(ok_json(&search::search(&s.db, &q, s.user.id, kind, offset)?))
 }
 
 /// `from` and `to` (ISO dates, both inclusive, days in `tz`, else UTC) as stored moments.
@@ -243,26 +191,18 @@ fn date_range(args: &HashMap<String, String>) -> Result<(String, String), Abort>
 
 /// What you listened to between `from` and `to`: plays, time, and your top songs, artists
 /// and albums. For the MCP server; songs since deleted don't count.
-pub async fn plays_summary(
-    State(app): State<Shared>,
-    Query(args): Args,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
+pub async fn plays_summary(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let (start, end) = date_range(&args)?;
     let limit = int_arg(&args, "limit").filter(|n| *n != 0).unwrap_or(20).clamp(1, 100) as usize;
-    let mut stmt = conn.prepare(
+    let rows: Vec<(i64, i64, String)> = rows(
+        &s.db,
         "SELECT track_id, count(*), max(played_at) FROM plays WHERE user_id = ?1 AND played_at >= ?2 AND played_at < ?3 \
          GROUP BY track_id",
+        rusqlite::params![s.user.id, start, end],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
     )?;
-    let rows: Vec<(i64, i64, String)> = stmt
-        .query_map(rusqlite::params![user.id, start, end], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-        })?
-        .collect::<Result<_, _>>()?;
     let ids: Vec<i64> = rows.iter().map(|r| r.0).collect();
-    let songs = by_ids(&conn, &ids)?;
+    let songs = by_ids(&s.db, &ids)?;
     let by_id: HashMap<i64, Value> = songs
         .into_iter()
         .map(|t| (t["id"].as_i64().unwrap_or_default(), t))
@@ -313,12 +253,10 @@ pub async fn plays_summary(
 }
 
 /// The shelf's "Because you played" rows.
-pub async fn because(State(app): State<Shared>, headers: HeaderMap) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let rows: Vec<Value> = radio::because(&conn, user.id, 8)?
+pub async fn because(s: Session) -> Result<Response, Abort> {
+    let rows: Vec<Value> = radio::because(&s.db, s.user.id, 8)?
         .into_iter()
         .map(|(seed, tracks)| json!({"seed": seed, "tracks": tracks}))
         .collect();
-    Ok(ok_json(&json!(rows)))
+    Ok(ok_json(&rows))
 }

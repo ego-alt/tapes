@@ -7,6 +7,7 @@ mod files;
 mod library;
 mod pages;
 mod plays;
+mod podcasts;
 mod stream;
 
 use std::sync::Arc;
@@ -26,6 +27,9 @@ use crate::{db, json};
 
 pub struct App {
     pub config: Config,
+    pub pool: Arc<db::Pool>,
+    /// Download jobs to run (rips and podcast episodes), by id.
+    pub jobs: tokio::sync::mpsc::UnboundedSender<i64>,
     pub templates: Environment<'static>,
     /// A short hash of every static file, which their addresses carry (?v=).
     pub static_version: String,
@@ -38,7 +42,14 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     std::fs::create_dir_all(&config.podcast_dir)?;
     let static_version = files::static_version(&config.root.join("static"))?;
     let templates = pages::templates(&config.root.join("templates"))?;
+    let (jobs, _queued) = tokio::sync::mpsc::unbounded_channel();
+    let pool = db::Pool::new(config.db_path());
+    if config.podcast_auto_refresh {
+        tokio::spawn(crate::podcasts::refresh_loop(pool.clone()));
+    }
     let app = Arc::new(App {
+        pool,
+        jobs,
         config,
         templates,
         static_version,
@@ -94,6 +105,29 @@ fn router(app: Shared) -> Router {
         .route("/api/search", get(library::search_library))
         .route("/api/plays/summary", get(library::plays_summary))
         .route("/api/because", get(library::because))
+        .route("/api/podcast/add", post(podcasts::add))
+        .route("/api/podcast/shows", get(podcasts::shows).post(podcasts::create_show))
+        .route("/api/podcast/shows/{id}", delete(podcasts::delete_show))
+        .route("/api/podcast/shows/{id}/episodes", get(podcasts::show_episodes))
+        .route("/api/podcast/shows/{id}/refresh", post(podcasts::refresh))
+        .route("/api/podcast/episodes/loose", get(podcasts::loose_episodes))
+        .route("/api/podcast/episodes/{id}", delete(podcasts::delete_episode))
+        .route("/api/podcast/episodes/{id}/play", post(podcasts::play))
+        .route(
+            "/api/podcast/episodes/{id}/progress",
+            put(podcasts::progress).post(podcasts::progress),
+        )
+        .route("/api/podcast/episodes/{id}/played", post(podcasts::set_played))
+        .route("/api/podcast/episodes/{id}/assign", post(podcasts::assign))
+        .route(
+            "/api/podcast/episodes/{id}/remove-download",
+            post(podcasts::remove_download),
+        )
+        .route("/api/podcast/episodes/{id}/hide", post(podcasts::hide))
+        .route("/api/podcast/episodes/{id}/unhide", post(podcasts::unhide))
+        .route("/podcast/stream/{id}", get(podcasts::stream))
+        .route("/podcast/cover/show/{id}", get(podcasts::show_cover))
+        .route("/podcast/cover/episode/{id}", get(podcasts::episode_cover))
         .route("/stream/{id}", get(stream::stream))
         .route("/cover/{id}", get(stream::cover))
         .route("/cassette/{id}/{key}", get(stream::cassette).put(stream::save_cassette))
@@ -160,6 +194,12 @@ impl From<anyhow::Error> for Abort {
     fn from(e: anyhow::Error) -> Abort {
         eprintln!("error: {e:#}");
         Abort::new(StatusCode::INTERNAL_SERVER_ERROR)
+    }
+}
+
+impl From<std::io::Error> for Abort {
+    fn from(e: std::io::Error) -> Abort {
+        anyhow::Error::from(e).into()
     }
 }
 
@@ -274,7 +314,7 @@ async fn errors(req: Request, next: Next) -> Response {
 // ---------- replies ----------
 
 /// JSON as Flask's `jsonify` sends it.
-pub fn reply_json(code: StatusCode, value: &serde_json::Value) -> Response {
+pub fn reply_json<T: serde::Serialize + ?Sized>(code: StatusCode, value: &T) -> Response {
     (code, [(header::CONTENT_TYPE, "application/json")], json::bytes(value)).into_response()
 }
 
@@ -288,7 +328,7 @@ pub fn no_content() -> Response {
         .into_response()
 }
 
-pub fn ok_json(value: &serde_json::Value) -> Response {
+pub fn ok_json<T: serde::Serialize + ?Sized>(value: &T) -> Response {
     reply_json(StatusCode::OK, value)
 }
 
@@ -364,8 +404,26 @@ pub fn signed_in(app: &App, headers: &HeaderMap, conn: &Connection) -> Result<Us
 }
 
 /// A connection to the database, for one request.
-pub fn conn(app: &App) -> Result<Connection, Abort> {
-    Ok(db::open(&app.config.db_path())?)
+/// Who is asking, with a connection to answer from: what every route but the page's own
+/// files starts with.
+pub struct Session {
+    pub app: Shared,
+    pub db: db::Db,
+    pub user: User,
+}
+
+impl axum::extract::FromRequestParts<Shared> for Session {
+    type Rejection = Abort;
+
+    async fn from_request_parts(parts: &mut axum::http::request::Parts, app: &Shared) -> Result<Session, Abort> {
+        let db = app.pool.get()?;
+        let user = signed_in(app, &parts.headers, &db)?;
+        Ok(Session {
+            app: app.clone(),
+            db,
+            user,
+        })
+    }
 }
 
 /// The body as Flask's `request.json` reads it: JSON when the request says so (else 415),
@@ -427,4 +485,63 @@ pub fn py_int(v: &serde_json::Value) -> Option<i64> {
 /// A string field, trimmed, or None when it isn't a string.
 pub fn text_field(data: &serde_json::Map<String, serde_json::Value>, key: &str) -> Option<String> {
     data.get(key).and_then(|v| v.as_str()).map(|s| s.trim().to_string())
+}
+
+/// A whole-number id from the address, as Flask's `<int:…>` takes it (digits only), else 404.
+pub fn id(raw: &str) -> Result<i64, Abort> {
+    if raw.is_empty() || !raw.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Abort::new(StatusCode::NOT_FOUND));
+    }
+    raw.parse().map_err(|_| Abort::new(StatusCode::NOT_FOUND))
+}
+
+/// The address's one id. Taken before the Session, so a bad one is a 404 before sign-in,
+/// as Flask's routing has it.
+pub struct Id(pub i64);
+
+impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Id {
+    type Rejection = Abort;
+
+    async fn from_request_parts(parts: &mut axum::http::request::Parts, state: &S) -> Result<Id, Abort> {
+        let axum::extract::Path(raw) = axum::extract::Path::<String>::from_request_parts(parts, state)
+            .await
+            .map_err(|_| Abort::new(StatusCode::NOT_FOUND))?;
+        id(&raw).map(Id)
+    }
+}
+
+/// What a lookup found, or the 404 to answer with.
+pub trait Found<T> {
+    fn or_404(self) -> Result<T, Abort>;
+    fn or_404_says(self, message: &str) -> Result<T, Abort>;
+}
+
+impl<T> Found<T> for Option<T> {
+    fn or_404(self) -> Result<T, Abort> {
+        self.ok_or(Abort::new(StatusCode::NOT_FOUND))
+    }
+    fn or_404_says(self, message: &str) -> Result<T, Abort> {
+        self.ok_or_else(|| Abort::says(StatusCode::NOT_FOUND, message))
+    }
+}
+
+/// A list field's whole numbers, as `[i for i in data.get(key, []) if isinstance(i, int)]`.
+pub fn int_list(data: &serde_json::Map<String, serde_json::Value>, key: &str) -> Vec<i64> {
+    data.get(key)
+        .and_then(serde_json::Value::as_array)
+        .map(|a| a.iter().filter_map(serde_json::Value::as_i64).collect())
+        .unwrap_or_default()
+}
+
+/// A JSON value as Python's `bool()` takes it.
+pub fn truthy(v: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::String(s) => !s.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
 }

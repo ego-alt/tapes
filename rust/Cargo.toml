@@ -9,6 +9,8 @@ caseless = "0.2.2"
 chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
 chrono-tz = "0.10.4"
 axum = { version = "0.8", features = ["multipart"] }
+quick-xml = { version = "0.43.0", features = ["encoding"] }
+reqwest = { version = "0.13.6", default-features = false, features = ["rustls", "http2", "charset"] }
 minijinja = "3.1.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -19,7 +21,7 @@ hex = "0.4.3"
 id3 = "1.16.3"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp"] }
 unicode-normalization = "0.1.26"
-tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "fs", "signal"] }
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "net", "fs", "signal", "process", "io-util", "time", "sync"] }
 
 [profile.release]
 strip = true

@@ -5,6 +5,7 @@
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
+use crate::db::rows;
 use crate::library::{LIBRARY_ORDER, LIVE, album_rows, artist_rows, by_ids};
 use crate::podcasts;
 use crate::text::{casefold, fold};
@@ -119,47 +120,72 @@ pub fn score(query: &[String], fields: &[&str]) -> f64 {
     }
 }
 
-/// The rows that match, best first, ties in the order given.
-fn rank<T: Clone>(query: &[String], rows: &[T], fields: impl Fn(&T) -> Vec<String>) -> Vec<T> {
-    let mut scored: Vec<(f64, &T)> = rows
-        .iter()
+/// The rows whose `fields` match every word, best first, ties in the order given.
+fn rank(query: &[String], rows: Vec<Value>, fields: &[&str]) -> Vec<Value> {
+    if query.is_empty() {
+        return Vec::new();
+    }
+    let mut scored: Vec<(f64, Value)> = rows
+        .into_iter()
         .map(|r| {
-            let f = fields(r);
-            (score(query, &f.iter().map(String::as_str).collect::<Vec<_>>()), r)
+            (
+                score(
+                    query,
+                    &fields.iter().map(|f| r[*f].as_str().unwrap_or("")).collect::<Vec<_>>(),
+                ),
+                r,
+            )
         })
         .filter(|(s, _)| *s != 0.0)
         .collect();
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-    scored.into_iter().map(|(_, r)| r.clone()).collect()
+    scored.into_iter().map(|(_, r)| r).collect()
 }
 
-fn text(v: &Value, key: &str) -> String {
-    v[key].as_str().unwrap_or_default().to_string()
-}
+const SONG_FIELDS: &[&str] = &["title", "artist", "album"];
 
-/// Every song as (id, title, artist, album), in the library's order.
-fn song_rows(conn: &Connection) -> rusqlite::Result<Vec<(i64, String, String, String)>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.id, t.title, t.artist, t.album FROM tracks t WHERE {LIVE} ORDER BY {LIBRARY_ORDER}"
-    ))?;
-    stmt.query_map([], |r| {
-        Ok((
-            r.get(0)?,
-            r.get(1)?,
-            r.get::<_, Option<String>>(2)?.unwrap_or_default(),
-            r.get::<_, Option<String>>(3)?.unwrap_or_default(),
-        ))
-    })?
-    .collect()
+/// Every song's id and searched fields, in the library's order.
+fn song_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
+    rows(
+        conn,
+        &format!("SELECT t.id, t.title, t.artist, t.album FROM tracks t WHERE {LIVE} ORDER BY {LIBRARY_ORDER}"),
+        [],
+        |r| {
+            Ok(json!({"id": r.get::<_, i64>(0)?, "title": r.get::<_, String>(1)?,
+                  "artist": r.get::<_, Option<String>>(2)?, "album": r.get::<_, Option<String>>(3)?}))
+        },
+    )
 }
 
 /// Ids of the songs matching every word, best first, ties in library order.
 pub fn song_ids(conn: &Connection, q: &str) -> rusqlite::Result<Vec<i64>> {
-    let rows = song_rows(conn)?;
-    Ok(rank(&words(q), &rows, |r| vec![r.1.clone(), r.2.clone(), r.3.clone()])
-        .into_iter()
-        .map(|r| r.0)
+    Ok(rank(&words(q), song_rows(conn)?, SONG_FIELDS)
+        .iter()
+        .filter_map(|r| r["id"].as_i64())
         .collect())
+}
+
+/// A kind's rows, and the fields a query is matched against.
+fn rows_of(conn: &Connection, uid: i64, kind: &str) -> rusqlite::Result<(Vec<Value>, &'static [&'static str])> {
+    Ok(match kind {
+        "artists" => (artist_rows(conn)?, &["name"]),
+        "albums" => (album_rows(conn)?, &["name", "artist"]),
+        "songs" => (song_rows(conn)?, SONG_FIELDS),
+        "shows" => (podcasts::shows(conn, uid, "ORDER BY s.id", &[])?, &["title"]),
+        _ => (podcasts::visible(conn, uid)?, &["title", "show"]),
+    })
+}
+
+/// A page of a kind as it is sent: songs as the page gets them, shows as search lists them.
+fn sent(conn: &Connection, kind: &str, page: Vec<Value>) -> rusqlite::Result<Vec<Value>> {
+    Ok(match kind {
+        "songs" => by_ids(conn, &page.iter().filter_map(|r| r["id"].as_i64()).collect::<Vec<_>>())?,
+        "shows" => page
+            .into_iter()
+            .map(|s| json!({"id": s["id"], "title": s["title"], "has_image": s["has_image"], "source_type": s["source_type"]}))
+            .collect(),
+        _ => page,
+    })
 }
 
 /// One kind's matches, ranked, and the page of them from `start`, `size` long.
@@ -171,53 +197,11 @@ fn kind_page(
     start: usize,
     size: usize,
 ) -> rusqlite::Result<Value> {
-    let page = |n: usize| start.min(n)..(start + size).min(n);
-    let (items, total): (Vec<Value>, usize) = match kind {
-        "artists" | "albums" => {
-            let rows = if kind == "artists" {
-                artist_rows(conn)?
-            } else {
-                album_rows(conn)?
-            };
-            let found = if query.is_empty() {
-                Vec::new()
-            } else if kind == "artists" {
-                rank(query, &rows, |r| vec![text(r, "name")])
-            } else {
-                rank(query, &rows, |r| vec![text(r, "name"), text(r, "artist")])
-            };
-            (found[page(found.len())].to_vec(), found.len())
-        }
-        "songs" => {
-            let rows = song_rows(conn)?;
-            let found = if query.is_empty() {
-                Vec::new()
-            } else {
-                rank(query, &rows, |r| vec![r.1.clone(), r.2.clone(), r.3.clone()])
-            };
-            let ids: Vec<i64> = found[page(found.len())].iter().map(|r| r.0).collect();
-            (by_ids(conn, &ids)?, found.len())
-        }
-        "shows" => {
-            let rows = podcasts::show_rows(conn, uid)?;
-            let found = if query.is_empty() {
-                Vec::new()
-            } else {
-                rank(query, &rows, |r| vec![text(r, "title")])
-            };
-            (found[page(found.len())].to_vec(), found.len())
-        }
-        _ => {
-            let rows = podcasts::visible_episodes(conn, uid)?;
-            let found = if query.is_empty() {
-                Vec::new()
-            } else {
-                rank(query, &rows, |r| vec![text(r, "title"), text(r, "show")])
-            };
-            (found[page(found.len())].to_vec(), found.len())
-        }
-    };
-    Ok(json!({"items": items, "total": total}))
+    let (all, fields) = rows_of(conn, uid, kind)?;
+    let found = rank(query, all, fields);
+    let total = found.len();
+    let page = found.into_iter().skip(start).take(size).collect();
+    Ok(json!({"items": sent(conn, kind, page)?, "total": total}))
 }
 
 /// The first few of each kind with their totals, or one kind's page from `offset`.

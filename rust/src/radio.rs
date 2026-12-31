@@ -12,11 +12,12 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::Duration;
-use rusqlite::{Connection, params_from_iter};
+use rusqlite::{Connection, params};
 use serde_json::Value;
 
-use crate::clock::{db_stamp, now, parse_db, today};
-use crate::library::{LIVE, TRACK_COLS, track};
+use crate::clock::{db_stamp, now, today};
+use crate::db::{id_list, rows};
+use crate::library::{LIVE, by_ids};
 
 const SESSION_MINUTES: i64 = 45;
 const RECENT_HOURS: i64 = 2;
@@ -57,50 +58,118 @@ impl Chance {
 
 struct Song {
     id: i64,
-    artist: Option<String>,
-    album: Option<String>,
-    json: Value,
+    artist: String,
+    album: String,
 }
 
-fn songs(conn: &Connection, filter: &str, ids: &[i64]) -> rusqlite::Result<Vec<Song>> {
-    let sql = format!("SELECT {TRACK_COLS}, t.artist, t.album FROM tracks t WHERE {LIVE}{filter}");
-    let mut stmt = conn.prepare(&sql)?;
-    stmt.query_map(params_from_iter(ids), |r| {
-        Ok(Song {
-            id: r.get(0)?,
-            artist: r.get(19)?,
-            album: r.get(20)?,
-            json: track(r)?,
+/// What the picks are made from, read once: the library, lightly, and how you've listened.
+struct Listening {
+    songs: Vec<Song>,
+    plays: HashMap<i64, i64>,
+    recent: HashSet<i64>,
+}
+
+impl Listening {
+    fn read(conn: &Connection, uid: i64) -> rusqlite::Result<Listening> {
+        let songs = rows(
+            conn,
+            &format!("SELECT t.id, t.artist, t.album FROM tracks t WHERE {LIVE}"),
+            [],
+            |r| {
+                Ok(Song {
+                    id: r.get(0)?,
+                    artist: r.get::<_, Option<String>>(1)?.unwrap_or_default(),
+                    album: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                })
+            },
+        )?;
+        let since = db_stamp(now() - Duration::hours(RECENT_HOURS));
+        let counts = rows(
+            conn,
+            "SELECT track_id, count(*), max(played_at) >= ?2 FROM plays WHERE user_id = ?1 GROUP BY track_id",
+            params![uid, since],
+            |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, Option<bool>>(2)?.unwrap_or(false),
+                ))
+            },
+        )?;
+        Ok(Listening {
+            songs,
+            plays: counts.iter().map(|c| (c.0, c.1)).collect(),
+            recent: counts.iter().filter(|c| c.2).map(|c| c.0).collect(),
         })
-    })?
-    .collect()
-}
-
-fn in_ids(ids: &[i64]) -> String {
-    format!(" AND t.id IN ({})", vec!["?"; ids.len()].join(","))
-}
-
-/// How often each song was played within a sitting of a seed song.
-fn together(conn: &Connection, uid: i64, seed_ids: &[i64]) -> rusqlite::Result<HashMap<i64, usize>> {
-    let marks = vec!["?"; seed_ids.len()].join(",");
-    let mut stmt = conn.prepare(&format!(
-        "SELECT played_at FROM plays WHERE user_id = {uid} AND track_id IN ({marks}) ORDER BY played_at DESC LIMIT 200"
-    ))?;
-    let seed_plays: Vec<Option<String>> = stmt
-        .query_map(params_from_iter(seed_ids), |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    let mut near = HashMap::new();
-    let mut around = conn.prepare("SELECT track_id FROM plays WHERE user_id = ?1 AND played_at BETWEEN ?2 AND ?3")?;
-    for at in seed_plays.iter().flatten().filter_map(|s| parse_db(s)) {
-        let span = Duration::minutes(SESSION_MINUTES);
-        let rows = around.query_map(rusqlite::params![uid, db_stamp(at - span), db_stamp(at + span)], |r| {
-            r.get::<_, i64>(0)
-        })?;
-        for id in rows {
-            *near.entry(id?).or_insert(0) += 1;
-        }
     }
-    Ok(near)
+}
+
+/// How often each song was played within a sitting of a seed song (its last 200 plays).
+fn together(conn: &Connection, uid: i64, seed_ids: &[i64]) -> rusqlite::Result<HashMap<i64, usize>> {
+    let span = format!("{SESSION_MINUTES} minutes");
+    let near = rows(
+        conn,
+        &format!(
+            "WITH seeds AS (SELECT played_at FROM plays WHERE user_id = ?1 AND played_at IS NOT NULL \
+             AND track_id IN ({}) ORDER BY played_at DESC LIMIT 200) \
+             SELECT p.track_id, count(*) FROM seeds s JOIN plays p ON p.user_id = ?1 AND p.played_at \
+             BETWEEN strftime('%Y-%m-%d %H:%M:%f', s.played_at, '-' || ?2) \
+             AND strftime('%Y-%m-%d %H:%M:%f', s.played_at, '+' || ?2) GROUP BY p.track_id",
+            id_list(seed_ids)
+        ),
+        params![uid, span],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as usize)),
+    )?;
+    Ok(near.into_iter().collect())
+}
+
+/// Up to `limit` songs to follow these seeds, none of `exclude`, from what's read.
+fn choose(
+    conn: &Connection,
+    uid: i64,
+    heard: &Listening,
+    seed_ids: &[i64],
+    exclude: &[i64],
+    limit: usize,
+    chance: &mut Chance,
+) -> rusqlite::Result<Vec<Value>> {
+    let seeds: Vec<&Song> = heard.songs.iter().filter(|s| seed_ids.contains(&s.id)).collect();
+    let mut artists: HashMap<String, usize> = HashMap::new();
+    for s in seeds.iter().filter(|s| !s.artist.is_empty()) {
+        *artists.entry(s.artist.to_lowercase()).or_insert(0) += 1;
+    }
+    let albums: HashSet<(String, String)> = seeds
+        .iter()
+        .filter(|s| !s.album.is_empty())
+        .map(|s| (s.album.to_lowercase(), s.artist.to_lowercase()))
+        .collect();
+    let near = if seed_ids.is_empty() {
+        HashMap::new()
+    } else {
+        together(conn, uid, seed_ids)?
+    };
+    let mut scored: Vec<(f64, &Song)> = heard
+        .songs
+        .iter()
+        .filter(|t| !exclude.contains(&t.id) && !seed_ids.contains(&t.id) && !heard.recent.contains(&t.id))
+        .map(|t| {
+            let mut score = CHANCE * chance.next();
+            score += TOGETHER * (*near.get(&t.id).unwrap_or(&0) as f64).ln_1p();
+            if let Some(n) = artists.get(&t.artist.to_lowercase()).filter(|_| !t.artist.is_empty()) {
+                score += ARTIST * (*n as f64 / seeds.len().max(1) as f64 * 2.0).min(1.0);
+            }
+            if !t.album.is_empty() && albums.contains(&(t.album.to_lowercase(), t.artist.to_lowercase())) {
+                score += ALBUM;
+            }
+            (
+                score + FAVOURITE * (*heard.plays.get(&t.id).unwrap_or(&0) as f64).ln_1p(),
+                t,
+            )
+        })
+        .collect();
+    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
+    scored.truncate(limit * 2);
+    by_ids(conn, &spread(scored.into_iter().map(|(_, t)| t).collect(), limit))
 }
 
 /// Up to `limit` songs to follow these seeds, none of `exclude`.
@@ -112,81 +181,29 @@ pub fn pick(
     limit: usize,
     chance: &mut Chance,
 ) -> rusqlite::Result<Vec<Value>> {
-    let seeds = if seed_ids.is_empty() {
-        Vec::new()
-    } else {
-        songs(conn, &in_ids(seed_ids), seed_ids)?
-    };
-    let mut artists: HashMap<String, usize> = HashMap::new();
-    for a in seeds
-        .iter()
-        .filter_map(|s| s.artist.as_deref())
-        .filter(|a| !a.is_empty())
-    {
-        *artists.entry(a.to_lowercase()).or_insert(0) += 1;
-    }
-    let albums: HashSet<(String, String)> = seeds
-        .iter()
-        .filter_map(|s| {
-            s.album
-                .as_deref()
-                .filter(|a| !a.is_empty())
-                .map(|a| (a.to_lowercase(), s.artist.as_deref().unwrap_or("").to_lowercase()))
-        })
-        .collect();
-    let near = if seed_ids.is_empty() {
-        HashMap::new()
-    } else {
-        together(conn, uid, seed_ids)?
-    };
-    let mut stmt = conn.prepare("SELECT track_id, count(*) FROM plays WHERE user_id = ?1 GROUP BY track_id")?;
-    let plays: HashMap<i64, i64> = stmt
-        .query_map([uid], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<Result<_, _>>()?;
-    let since = db_stamp(now() - Duration::hours(RECENT_HOURS));
-    let mut stmt = conn.prepare("SELECT track_id FROM plays WHERE user_id = ?1 AND played_at >= ?2")?;
-    let recent: HashSet<i64> = stmt
-        .query_map(rusqlite::params![uid, since], |r| r.get(0))?
-        .collect::<Result<_, _>>()?;
-    let skip: HashSet<i64> = exclude.iter().chain(seed_ids).copied().chain(recent).collect();
-
-    let mut scored: Vec<(f64, Song)> = Vec::new();
-    for t in songs(conn, "", &[])? {
-        if skip.contains(&t.id) {
-            continue;
-        }
-        let mut score = CHANCE * chance.next();
-        score += TOGETHER * (*near.get(&t.id).unwrap_or(&0) as f64).ln_1p();
-        if let Some(a) = t.artist.as_deref().filter(|a| !a.is_empty()).map(str::to_lowercase)
-            && let Some(n) = artists.get(&a)
-        {
-            score += ARTIST * (*n as f64 / seeds.len().max(1) as f64 * 2.0).min(1.0);
-        }
-        if let Some(album) = t.album.as_deref().filter(|a| !a.is_empty())
-            && albums.contains(&(album.to_lowercase(), t.artist.as_deref().unwrap_or("").to_lowercase()))
-        {
-            score += ALBUM;
-        }
-        score += FAVOURITE * (*plays.get(&t.id).unwrap_or(&0) as f64).ln_1p();
-        scored.push((score, t));
-    }
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0));
-    scored.truncate(limit * 2);
-    Ok(spread(scored.into_iter().map(|(_, t)| t).collect(), limit))
+    choose(
+        conn,
+        uid,
+        &Listening::read(conn, uid)?,
+        seed_ids,
+        exclude,
+        limit,
+        chance,
+    )
 }
 
 /// Best first, but never the same artist twice running when another will do.
-fn spread(mut pool: Vec<Song>, limit: usize) -> Vec<Value> {
-    let mut out: Vec<Song> = Vec::new();
+fn spread(mut pool: Vec<&Song>, limit: usize) -> Vec<i64> {
+    let mut out: Vec<&Song> = Vec::new();
     while !pool.is_empty() && out.len() < limit {
-        let last = out.last().map(|t| t.artist.as_deref().unwrap_or("").to_lowercase());
+        let last = out.last().map(|t| t.artist.to_lowercase());
         let i = pool
             .iter()
-            .position(|t| Some(t.artist.as_deref().unwrap_or("").to_lowercase()) != last)
+            .position(|t| Some(t.artist.to_lowercase()) != last)
             .unwrap_or(0);
         out.push(pool.remove(i));
     }
-    out.into_iter().map(|t| t.json).collect()
+    out.into_iter().map(|t| t.id).collect()
 }
 
 /// The name played most, first seen first among equals.
@@ -206,29 +223,36 @@ fn most<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
 /// played by anyone else, each with songs that go with it but aren't its own.
 pub fn because(conn: &Connection, uid: i64, limit: usize) -> rusqlite::Result<Vec<(String, Vec<Value>)>> {
     let since = db_stamp(now() - Duration::days(LATELY_DAYS));
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.id, t.artist, t.album FROM tracks t JOIN plays p ON p.track_id = t.id \
-         WHERE {LIVE} AND p.user_id = ?1 AND p.played_at >= ?2"
-    ))?;
-    let plays: Vec<(i64, Option<String>, Option<String>)> = stmt
-        .query_map(rusqlite::params![uid, since], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-        .collect::<Result<_, _>>()?;
-    let artist = most(plays.iter().filter_map(|p| p.1.as_deref()));
-    let album = most(plays.iter().filter(|p| p.1 != artist).filter_map(|p| p.2.as_deref()));
+    let plays: Vec<i64> = rows(
+        conn,
+        "SELECT track_id FROM plays WHERE user_id = ?1 AND played_at >= ?2",
+        params![uid, since],
+        |r| r.get(0),
+    )?;
+    let heard = Listening::read(conn, uid)?;
+    let by_id: HashMap<i64, &Song> = heard.songs.iter().map(|s| (s.id, s)).collect();
+    let lately: Vec<&Song> = plays.iter().filter_map(|id| by_id.get(id).copied()).collect();
+    let artist = most(lately.iter().map(|s| s.artist.as_str()));
+    let album = most(
+        lately
+            .iter()
+            .filter(|s| Some(&s.artist) != artist.as_ref())
+            .map(|s| s.album.as_str()),
+    );
     let mut chance = Chance::seeded(&format!("{uid}:{}", today()));
-    let mut rows = Vec::new();
-    for (column, seed) in [("artist", artist), ("album", album)] {
+    let mut out = Vec::new();
+    for (seed, of) in [(artist, true), (album, false)] {
         let Some(seed) = seed else { continue };
-        let mut stmt = conn.prepare(&format!("SELECT t.id FROM tracks t WHERE {LIVE} AND t.{column} = ?1"))?;
-        let own: Vec<i64> = stmt.query_map([&seed], |r| r.get(0))?.collect::<Result<_, _>>()?;
-        let mut played: Vec<i64> = plays.iter().map(|p| p.0).filter(|id| own.contains(id)).collect();
+        let theirs = |s: &Song| if of { s.artist == seed } else { s.album == seed };
+        let own: Vec<i64> = heard.songs.iter().filter(|s| theirs(s)).map(|s| s.id).collect();
+        let mut played: Vec<i64> = lately.iter().filter(|s| theirs(s)).map(|s| s.id).collect();
         played.sort_unstable();
         played.dedup();
         played.truncate(5);
-        let picks = pick(conn, uid, &played, &own, limit, &mut chance)?;
+        let picks = choose(conn, uid, &heard, &played, &own, limit, &mut chance)?;
         if picks.len() >= 3 {
-            rows.push((seed, picks));
+            out.push((seed, picks));
         }
     }
-    Ok(rows)
+    Ok(out)
 }

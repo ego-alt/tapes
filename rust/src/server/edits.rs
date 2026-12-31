@@ -2,35 +2,27 @@
 //! albums edited in the database and their files' tags; songs binned and brought back.
 
 use axum::body::Bytes;
-use axum::extract::{Multipart, Path, State};
+use axum::extract::{Multipart, Path};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::types::Value as Sql;
+use rusqlite::{Connection, params, params_from_iter};
 use serde_json::{Map, Value, json};
 
-use super::library::{id, resolve_artist};
+use super::library::resolve_artist;
 use super::{
-    Abort, App, Shared, User, conn, json_body, no_content, ok_json, py_int, require_admin, signed_in, text_field,
+    Abort, App, Found, Id, Session, User, id, int_list, json_body, no_content, ok_json, py_int, require_admin,
+    text_field,
 };
 use crate::clock::{db_stamp, now};
-use crate::library::{LIVE, by_ids};
+use crate::db::{id_list, one};
+use crate::library::{file, files, refresh_album, song, tape};
 use crate::tags::{self, Field};
 use crate::{images, trash};
 
 const RENAME_ARTIST: &str = "Only an admin can rename an artist across the library.";
 const EDIT_ALBUM: &str = "Only an admin can edit an album across the library.";
 const DELETE_SONGS: &str = "Only an admin can delete songs from the library.";
-
-/// Your tape's name, if it's yours and not in the trash, else 404.
-fn tape(conn: &Connection, user: &User, pid: i64) -> Result<String, Abort> {
-    conn.query_row(
-        "SELECT name FROM playlists WHERE id = ?1 AND user_id = ?2 AND deleted_at IS NULL",
-        [pid, user.id],
-        |r| r.get(0),
-    )
-    .optional()?
-    .ok_or(Abort::new(StatusCode::NOT_FOUND))
-}
 
 /// The name asked for, checked: there, and not another of your tapes' (two tapes with one
 /// name can't be told apart in "Add to…").
@@ -39,215 +31,98 @@ fn tape_name(conn: &Connection, user: &User, data: &Map<String, Value>, pid: Opt
     if name.is_empty() {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Give the tape a name."));
     }
-    let taken: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM playlists WHERE user_id = ?1 AND deleted_at IS NULL AND lower(name) = ?2 \
-             AND (?3 IS NULL OR id != ?3) LIMIT 1",
-            params![user.id, name.to_lowercase(), pid],
-            |r| r.get(0),
-        )
-        .optional()?;
+    let taken = one(
+        conn,
+        "SELECT id FROM playlists WHERE user_id = ?1 AND deleted_at IS NULL AND lower(name) = ?2 \
+         AND (?3 IS NULL OR id != ?3) LIMIT 1",
+        params![user.id, name.to_lowercase(), pid],
+        |r| r.get::<_, i64>(0),
+    )?;
     if taken.is_some() {
         return Err(Abort::says(StatusCode::CONFLICT, "That name's taken."));
     }
     Ok(name)
 }
 
-pub async fn create_tape(State(app): State<Shared>, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let name = tape_name(&conn, &user, &json_body(&headers, &body)?, None)?;
-    conn.execute(
+pub async fn create_tape(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    let name = tape_name(&s.db, &s.user, &json_body(&headers, &body)?, None)?;
+    s.db.execute(
         "INSERT INTO playlists (user_id, name) VALUES (?1, ?2)",
-        params![user.id, name],
+        params![s.user.id, name],
     )?;
     Ok(ok_json(
-        &json!({"key": conn.last_insert_rowid().to_string(), "name": name, "kind": "user", "count": 0}),
+        &json!({"key": s.db.last_insert_rowid().to_string(), "name": name, "kind": "user", "count": 0}),
     ))
 }
 
-pub async fn rename_tape(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let pid = id(&raw)?;
-    tape(&conn, &user, pid)?;
-    let name = tape_name(&conn, &user, &json_body(&headers, &body)?, Some(pid))?;
-    conn.execute("UPDATE playlists SET name = ?1 WHERE id = ?2", params![name, pid])?;
+pub async fn rename_tape(Id(pid): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    tape(&s.db, s.user.id, pid, false)?.or_404()?;
+    let name = tape_name(&s.db, &s.user, &json_body(&headers, &body)?, Some(pid))?;
+    s.db.execute("UPDATE playlists SET name = ?1 WHERE id = ?2", params![name, pid])?;
     Ok(ok_json(&json!({"key": pid.to_string(), "name": name})))
 }
 
 /// Into the trash (undone by restore): its songs stay, its track list is kept until purged.
-pub async fn delete_tape(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let pid = id(&raw)?;
-    tape(&conn, &user, pid)?;
-    conn.execute(
+pub async fn delete_tape(Id(pid): Id, s: Session) -> Result<Response, Abort> {
+    tape(&s.db, s.user.id, pid, false)?.or_404()?;
+    s.db.execute(
         "UPDATE playlists SET deleted_at = ?1 WHERE id = ?2",
         params![db_stamp(now()), pid],
     )?;
-    trash::purge(&conn, &app.config)?;
+    trash::purge(&s.db, &s.app.config)?;
     Ok(no_content())
 }
 
-pub async fn restore_tape(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let pid = id(&raw)?;
-    let name: Option<String> = conn
-        .query_row(
-            "SELECT name FROM playlists WHERE id = ?1 AND user_id = ?2 AND deleted_at IS NOT NULL",
-            [pid, user.id],
-            |r| r.get(0),
-        )
-        .optional()?;
-    let name = name.ok_or_else(|| Abort::says(StatusCode::NOT_FOUND, "That tape isn't in the trash any more."))?;
-    conn.execute("UPDATE playlists SET deleted_at = NULL WHERE id = ?1", [pid])?;
+pub async fn restore_tape(Id(pid): Id, s: Session) -> Result<Response, Abort> {
+    let name = tape(&s.db, s.user.id, pid, true)?.or_404_says("That tape isn't in the trash any more.")?;
+    s.db.execute("UPDATE playlists SET deleted_at = NULL WHERE id = ?1", [pid])?;
     Ok(ok_json(&json!({"key": pid.to_string(), "name": name, "kind": "user"})))
 }
 
-fn live_track(conn: &Connection, track_id: Option<i64>) -> rusqlite::Result<Option<String>> {
-    let Some(track_id) = track_id else { return Ok(None) };
-    conn.query_row(
-        &format!("SELECT t.file_path FROM tracks t WHERE {LIVE} AND t.id = ?1"),
-        [track_id],
-        |r| r.get(0),
-    )
-    .optional()
-}
-
-pub async fn add_to_tape(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let pid = id(&raw)?;
-    let name = tape(&conn, &user, pid)?;
+pub async fn add_to_tape(Id(pid): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    let name = tape(&s.db, s.user.id, pid, false)?.or_404()?;
     let track_id = json_body(&headers, &body)?.get("track_id").and_then(Value::as_i64);
-    if live_track(&conn, track_id)?.is_none() {
-        return Err(Abort::says(
-            StatusCode::NOT_FOUND,
-            "That song isn't in the library any more.",
-        ));
+    match track_id {
+        Some(t) => file(&s.db, t)?,
+        None => None,
     }
-    let on: Option<i64> = conn
-        .query_row(
-            "SELECT id FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2",
-            params![pid, track_id],
-            |r| r.get(0),
-        )
-        .optional()?;
-    if on.is_some() {
+    .or_404_says("That song isn't in the library any more.")?;
+    let (on, last) = one(
+        &s.db,
+        "SELECT count(*) FILTER (WHERE track_id = ?2), max(position) FROM playlist_tracks WHERE playlist_id = ?1",
+        params![pid, track_id],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?)),
+    )?
+    .unwrap_or_default();
+    if on > 0 {
         return Ok(ok_json(&json!({"added": false, "tape": name})));
     }
-    let last: Option<i64> = conn.query_row(
-        "SELECT max(position) FROM playlist_tracks WHERE playlist_id = ?1",
-        [pid],
-        |r| r.get(0),
-    )?;
-    conn.execute(
+    s.db.execute(
         "INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)",
         params![pid, track_id, last.unwrap_or(0) + 1],
     )?;
     Ok(ok_json(&json!({"added": true, "tape": name})))
 }
 
-pub async fn remove_from_tape(
-    State(app): State<Shared>,
-    Path((raw, raw_track)): Path<(String, String)>,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
+pub async fn remove_from_tape(Path((raw, raw_track)): Path<(String, String)>, s: Session) -> Result<Response, Abort> {
     let (pid, track_id) = (id(&raw)?, id(&raw_track)?);
-    tape(&conn, &user, pid)?;
-    conn.execute(
+    tape(&s.db, s.user.id, pid, false)?.or_404()?;
+    s.db.execute(
         "DELETE FROM playlist_tracks WHERE playlist_id = ?1 AND track_id = ?2",
         [pid, track_id],
     )?;
     Ok(no_content())
 }
 
-pub async fn reorder_tape(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    let pid = id(&raw)?;
-    tape(&conn, &user, pid)?;
-    let data = json_body(&headers, &body)?;
-    let ids = data
-        .get("track_ids")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+pub async fn reorder_tape(Id(pid): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    tape(&s.db, s.user.id, pid, false)?.or_404()?;
+    let ids = int_list(&json_body(&headers, &body)?, "track_ids");
+    let mut stmt =
+        s.db.prepare_cached("UPDATE playlist_tracks SET position = ?1 WHERE playlist_id = ?2 AND track_id = ?3")?;
     for (pos, tid) in ids.iter().enumerate() {
-        if let Some(tid) = tid.as_i64() {
-            conn.execute(
-                "UPDATE playlist_tracks SET position = ?1 WHERE playlist_id = ?2 AND track_id = ?3",
-                params![pos as i64, pid, tid],
-            )?;
-        }
+        stmt.execute(params![pos as i64, pid, tid])?;
     }
     Ok(no_content())
-}
-
-/// Copy an album's combined loudness onto each of its songs (none when it has no figures).
-fn refresh_album(conn: &Connection, album: Option<&str>) -> rusqlite::Result<()> {
-    let Some(album) = album.filter(|a| !a.is_empty()) else {
-        return Ok(());
-    };
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.loudness_lufs, t.true_peak_db, t.duration_s FROM tracks t WHERE {LIVE} AND t.album = ?1"
-    ))?;
-    let rows: Vec<(Option<f64>, Option<f64>, Option<f64>)> = stmt
-        .query_map([album], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-        .collect::<Result<_, _>>()?;
-    let measured: Vec<(f64, f64, f64)> = rows
-        .into_iter()
-        .filter_map(|(lufs, peak, dur)| Some((lufs?, peak.unwrap_or(f64::NAN), dur.filter(|d| *d != 0.0)?)))
-        .collect();
-    let (lufs, peak) = if measured.is_empty() {
-        (None, None)
-    } else {
-        let total: f64 = measured.iter().map(|m| m.2).sum();
-        let energy: f64 = measured.iter().map(|m| m.2 * 10f64.powf(m.0 / 10.0)).sum::<f64>() / total;
-        (
-            Some(10.0 * energy.log10()),
-            Some(measured.iter().map(|m| m.1).fold(f64::NEG_INFINITY, f64::max)),
-        )
-    };
-    conn.execute(
-        &format!("UPDATE tracks SET album_loudness_lufs = ?1, album_peak_db = ?2 WHERE id IN (SELECT t.id FROM tracks t WHERE {LIVE} AND t.album = ?3)"),
-        params![lufs, peak, album],
-    )?;
-    Ok(())
-}
-
-fn song(conn: &Connection, track_id: i64) -> Result<Value, Abort> {
-    by_ids(conn, &[track_id])?
-        .into_iter()
-        .next()
-        .ok_or(Abort::new(StatusCode::NOT_FOUND))
 }
 
 /// A whole number from the body as the edit takes it: none for null or "", else `int()`.
@@ -261,18 +136,60 @@ fn number(data: &Map<String, Value>, key: &str, bad: &str) -> Result<Option<i64>
     }
 }
 
+/// Write these fields to the songs' rows (one UPDATE) and their files' tags; how many tag
+/// writes failed. The database is what counts either way.
+fn apply(
+    app: &App,
+    conn: &Connection,
+    songs: &[(i64, String)],
+    changes: &[(Field, Sql, String)],
+) -> rusqlite::Result<usize> {
+    if songs.is_empty() || changes.is_empty() {
+        return Ok(0);
+    }
+    let sets: Vec<String> = changes
+        .iter()
+        .enumerate()
+        .map(|(i, c)| format!("{} = ?{}", c.0.column(), i + 1))
+        .collect();
+    let ids: Vec<i64> = songs.iter().map(|s| s.0).collect();
+    conn.execute(
+        &format!("UPDATE tracks SET {} WHERE id IN ({})", sets.join(", "), id_list(&ids)),
+        params_from_iter(changes.iter().map(|c| &c.1)),
+    )?;
+    let fields: Vec<(Field, &str)> = changes.iter().map(|c| (c.0, c.2.as_str())).collect();
+    let mut failures = 0;
+    for (_, file_path) in songs {
+        if let Err(e) = tags::set(&app.config.music_dir.join(file_path), &fields) {
+            failures += 1;
+            eprintln!("tag write failed for {file_path}: {e}");
+        }
+    }
+    Ok(failures)
+}
+
+/// A text change: the column takes the text or NULL when it's blank, the tag the text.
+fn text_change(field: Field, value: Option<String>) -> (Field, Sql, String) {
+    let value = value.filter(|v| !v.is_empty());
+    (
+        field,
+        value.clone().map_or(Sql::Null, Sql::Text),
+        value.unwrap_or_default(),
+    )
+}
+
+fn number_change(field: Field, value: Option<i64>) -> (Field, Sql, String) {
+    (
+        field,
+        value.map_or(Sql::Null, Sql::Integer),
+        value.map(|v| v.to_string()).unwrap_or_default(),
+    )
+}
+
 /// Edit one song's title, artist, album, track number, year or genre, in the database and
 /// the file's tag. Exactly what was typed: no snapping onto another artist's spelling.
-pub async fn update_track(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    signed_in(&app, &headers, &conn)?;
-    let track_id = id(&raw)?;
-    let file_path = live_track(&conn, Some(track_id))?.ok_or(Abort::new(StatusCode::NOT_FOUND))?;
+pub async fn update_track(Id(track_id): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    let file_path = file(&s.db, track_id)?.or_404()?;
     let data = json_body(&headers, &body)?;
     let has = |k: &str| data.contains_key(k);
     let title = text_field(&data, "title");
@@ -298,107 +215,51 @@ pub async fn update_track(
             "The year must be between 1901 and 2099.",
         ));
     }
-    let blank = |k: &str| text_field(&data, k).filter(|s| !s.is_empty());
-    let (artist, album, genre) = (blank("artist"), blank("album"), blank("genre"));
-
-    let old_album: Option<String> =
-        conn.query_row("SELECT album FROM tracks WHERE id = ?1", [track_id], |r| r.get(0))?;
-    let mut sets: Vec<(&str, rusqlite::types::Value)> = Vec::new();
-    if let Some(title) = &title {
-        sets.push(("title", title.clone().into()));
+    let mut changes = Vec::new();
+    if title.is_some() {
+        changes.push(text_change(Field::Title, title));
     }
-    if has("artist") {
-        sets.push(("artist", artist.clone().into()));
-    }
-    if has("album") {
-        sets.push(("album", album.clone().into()));
+    for (key, field) in [
+        ("artist", Field::Artist),
+        ("album", Field::Album),
+        ("genre", Field::Genre),
+    ] {
+        if has(key) {
+            changes.push(text_change(field, text_field(&data, key)));
+        }
     }
     if has("track_no") {
-        sets.push(("track_no", track_no.into()));
+        changes.push(number_change(Field::TrackNumber, track_no));
     }
     if has("year") {
-        sets.push(("year", year.into()));
+        changes.push(number_change(Field::Date, year));
     }
-    if has("genre") {
-        sets.push(("genre", genre.clone().into()));
-    }
-    for (column, value) in sets {
-        conn.execute(
-            &format!("UPDATE tracks SET {column} = ?1 WHERE id = ?2"),
-            params![value, track_id],
-        )?;
-    }
-    let new_album = if has("album") { album.clone() } else { old_album.clone() };
+    let old_album: Option<String> = one(&s.db, "SELECT album FROM tracks WHERE id = ?1", [track_id], |r| {
+        r.get(0)
+    })?
+    .flatten();
+    apply(&s.app, &s.db, &[(track_id, file_path)], &changes)?;
+    let new_album: Option<String> = one(&s.db, "SELECT album FROM tracks WHERE id = ?1", [track_id], |r| {
+        r.get(0)
+    })?
+    .flatten();
     if new_album != old_album {
-        refresh_album(&conn, old_album.as_deref())?;
-        refresh_album(&conn, new_album.as_deref())?;
+        refresh_album(&s.db, old_album.as_deref())?;
+        refresh_album(&s.db, new_album.as_deref())?;
         if new_album.is_none() {
-            conn.execute(
+            s.db.execute(
                 "UPDATE tracks SET album_loudness_lufs = NULL, album_peak_db = NULL WHERE id = ?1",
                 [track_id],
             )?;
         }
     }
-
-    let (no, yr) = (
-        track_no.map(|n| n.to_string()).unwrap_or_default(),
-        year.map(|y| y.to_string()).unwrap_or_default(),
-    );
-    let mut fields: Vec<(Field, &str)> = Vec::new();
-    if let Some(title) = &title {
-        fields.push((Field::Title, title));
-    }
-    if has("artist") {
-        fields.push((Field::Artist, artist.as_deref().unwrap_or("")));
-    }
-    if has("album") {
-        fields.push((Field::Album, album.as_deref().unwrap_or("")));
-    }
-    if has("track_no") {
-        fields.push((Field::TrackNumber, &no));
-    }
-    if has("year") {
-        fields.push((Field::Date, &yr));
-    }
-    if has("genre") {
-        fields.push((Field::Genre, genre.as_deref().unwrap_or("")));
-    }
-    if let Err(e) = tags::set(&app.config.music_dir.join(&file_path), &fields) {
-        eprintln!("tag write failed for {file_path}: {e}");
-    }
-    Ok(ok_json(&song(&conn, track_id)?))
-}
-
-/// Set the artist on these songs, in the database and their tags; how many tags failed.
-fn set_artist(app: &App, conn: &Connection, songs: &[(i64, String)], name: &str) -> rusqlite::Result<usize> {
-    let mut failures = 0;
-    for (track_id, file_path) in songs {
-        conn.execute("UPDATE tracks SET artist = ?1 WHERE id = ?2", params![name, track_id])?;
-        if let Err(e) = tags::set(&app.config.music_dir.join(file_path), &[(Field::Artist, name)]) {
-            failures += 1;
-            eprintln!("artist tag write failed for {file_path}: {e}");
-        }
-    }
-    Ok(failures)
-}
-
-fn songs_where(
-    conn: &Connection,
-    filter: &str,
-    values: &[&dyn rusqlite::ToSql],
-) -> rusqlite::Result<Vec<(i64, String)>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.id, t.file_path FROM tracks t WHERE {LIVE} AND {filter}"
-    ))?;
-    stmt.query_map(values, |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
+    Ok(ok_json(&song(&s.db, track_id)?.or_404()?))
 }
 
 /// Rename an artist across the library, merging onto a spelling that already exists.
 /// Answers with the songs moved, so it can be undone.
-pub async fn rename_artist(State(app): State<Shared>, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    require_admin(&app, &user, RENAME_ARTIST)?;
+pub async fn rename_artist(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    require_admin(&s.app, &s.user, RENAME_ARTIST)?;
     let data = json_body(&headers, &body)?;
     let (old, new) = (
         text_field(&data, "old").unwrap_or_default(),
@@ -407,20 +268,20 @@ pub async fn rename_artist(State(app): State<Shared>, headers: HeaderMap, body: 
     if old.is_empty() || new.is_empty() {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Type the artist's new name."));
     }
-    let songs = songs_where(&conn, "t.artist = ?1", &[&old])?;
+    let songs = files(&s.db, "t.artist = ?1", &[&old])?;
     if songs.is_empty() {
         return Err(Abort::says(
             StatusCode::NOT_FOUND,
             "That artist isn't in the library any more.",
         ));
     }
-    let name = resolve_artist(&conn, &old, &new)?;
+    let name = resolve_artist(&s.db, &old, &new)?;
     if name == old {
         return Ok(ok_json(
             &json!({"name": old, "updated": 0, "track_ids": [], "tag_failures": 0}),
         ));
     }
-    let failures = set_artist(&app, &conn, &songs, &name)?;
+    let failures = apply(&s.app, &s.db, &songs, &[text_change(Field::Artist, Some(name.clone()))])?;
     let ids: Vec<i64> = songs.iter().map(|s| s.0).collect();
     Ok(ok_json(
         &json!({"name": name, "updated": songs.len(), "track_ids": ids, "tag_failures": failures}),
@@ -428,87 +289,58 @@ pub async fn rename_artist(State(app): State<Shared>, headers: HeaderMap, body: 
 }
 
 /// Set the artist on exactly these songs (undoing a rename or merge).
-pub async fn set_tracks_artist(State(app): State<Shared>, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    require_admin(&app, &user, RENAME_ARTIST)?;
+pub async fn set_tracks_artist(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    require_admin(&s.app, &s.user, RENAME_ARTIST)?;
     let data = json_body(&headers, &body)?;
-    let ids: Vec<i64> = data
-        .get("track_ids")
-        .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_i64).collect())
-        .unwrap_or_default();
-    let name = text_field(&data, "artist").unwrap_or_default();
+    let (ids, name) = (
+        int_list(&data, "track_ids"),
+        text_field(&data, "artist").unwrap_or_default(),
+    );
     if ids.is_empty() || name.is_empty() {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Nothing to change."));
     }
-    let list = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
-    let songs = songs_where(&conn, &format!("t.id IN ({list})"), &[])?;
-    let failures = set_artist(&app, &conn, &songs, &name)?;
+    let songs = files(&s.db, &format!("t.id IN ({})", id_list(&ids)), &[])?;
+    let failures = apply(&s.app, &s.db, &songs, &[text_change(Field::Artist, Some(name))])?;
     Ok(ok_json(&json!({"updated": songs.len(), "tag_failures": failures})))
 }
 
 /// Rename an album and/or set one artist on all its songs, in the database and the tags.
-pub async fn edit_album(State(app): State<Shared>, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    require_admin(&app, &user, EDIT_ALBUM)?;
+pub async fn edit_album(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    require_admin(&s.app, &s.user, EDIT_ALBUM)?;
     let data = json_body(&headers, &body)?;
     let album = text_field(&data, "album").unwrap_or_default();
-    let name = text_field(&data, "name").filter(|s| !s.is_empty());
-    let artist = text_field(&data, "artist").filter(|s| !s.is_empty());
+    let (name, artist) = (
+        text_field(&data, "name").filter(|s| !s.is_empty()),
+        text_field(&data, "artist").filter(|s| !s.is_empty()),
+    );
     if album.is_empty() || (name.is_none() && artist.is_none()) {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Nothing to change."));
     }
-    let songs = songs_where(&conn, "t.album = ?1", &[&album])?;
-    for (track_id, file_path) in &songs {
-        let mut fields = Vec::new();
-        if let Some(name) = &name {
-            conn.execute("UPDATE tracks SET album = ?1 WHERE id = ?2", params![name, track_id])?;
-            fields.push((Field::Album, name.as_str()));
-        }
-        if let Some(artist) = &artist {
-            conn.execute("UPDATE tracks SET artist = ?1 WHERE id = ?2", params![artist, track_id])?;
-            fields.push((Field::Artist, artist.as_str()));
-        }
-        let _ = tags::set(&app.config.music_dir.join(file_path), &fields);
-    }
+    let songs = files(&s.db, "t.album = ?1", &[&album])?;
     if songs.is_empty() {
         return Err(Abort::says(
             StatusCode::NOT_FOUND,
             "That album isn't in the library any more.",
         ));
     }
+    let mut changes = Vec::new();
+    if name.is_some() {
+        changes.push(text_change(Field::Album, name.clone()));
+    }
+    if artist.is_some() {
+        changes.push(text_change(Field::Artist, artist));
+    }
+    apply(&s.app, &s.db, &songs, &changes)?;
     Ok(ok_json(
         &json!({"album": name.unwrap_or(album), "updated": songs.len()}),
     ))
-}
-
-/// Python's `partial_hash`: the size, then the first and (past 128 KB) last 64 KB.
-fn partial_hash(path: &std::path::Path) -> std::io::Result<(String, u64)> {
-    use sha1::{Digest, Sha1};
-    use std::io::{Read, Seek, SeekFrom};
-    let mut file = std::fs::File::open(path)?;
-    let size = file.metadata()?.len();
-    let mut h = Sha1::new();
-    h.update(size.to_string());
-    let mut chunk = Vec::with_capacity(65536);
-    (&mut file).take(65536).read_to_end(&mut chunk)?;
-    h.update(&chunk);
-    if size > 131072 {
-        file.seek(SeekFrom::End(-65536))?;
-        chunk.clear();
-        file.take(65536).read_to_end(&mut chunk)?;
-        h.update(&chunk);
-    }
-    Ok((hex::encode(h.finalize()), size))
 }
 
 /// Embed a cover in the song's file and key its thumbnail by the file's new hash.
 fn set_cover(app: &App, conn: &Connection, track_id: i64, file_path: &str, jpeg: &[u8]) -> anyhow::Result<()> {
     let path = app.config.music_dir.join(file_path);
     tags::embed_cover(&path, jpeg)?;
-    let (hash, size) = partial_hash(&path)?;
+    let (hash, size) = tags::file_hash(&path)?;
     let mtime = std::fs::metadata(&path)?
         .modified()?
         .duration_since(std::time::UNIX_EPOCH)?
@@ -522,24 +354,15 @@ fn set_cover(app: &App, conn: &Connection, track_id: i64, file_path: &str, jpeg:
 }
 
 /// One cover on every song of an album.
-pub async fn album_cover(
-    State(app): State<Shared>,
-    headers: HeaderMap,
-    mut form: Multipart,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    require_admin(&app, &user, EDIT_ALBUM)?;
+pub async fn album_cover(s: Session, mut form: Multipart) -> Result<Response, Abort> {
+    require_admin(&s.app, &s.user, EDIT_ALBUM)?;
+    let bad = || Abort::new(StatusCode::BAD_REQUEST);
     let (mut album, mut upload) = (String::new(), None);
-    while let Some(field) = form
-        .next_field()
-        .await
-        .map_err(|_| Abort::new(StatusCode::BAD_REQUEST))?
-    {
+    while let Some(field) = form.next_field().await.map_err(|_| bad())? {
         match field.name() {
             Some("album") if album.is_empty() => album = field.text().await.unwrap_or_default().trim().to_string(),
             Some("cover") if upload.is_none() && field.file_name().is_some_and(|f| !f.is_empty()) => {
-                upload = Some(field.bytes().await.map_err(|_| Abort::new(StatusCode::BAD_REQUEST))?)
+                upload = Some(field.bytes().await.map_err(|_| bad())?)
             }
             _ => {}
         }
@@ -553,7 +376,7 @@ pub async fn album_cover(
             "That file isn't an image tapes can read. Try a JPG or PNG.",
         )
     })?;
-    let songs = songs_where(&conn, "t.album = ?1", &[&album])?;
+    let songs = files(&s.db, "t.album = ?1", &[&album])?;
     if songs.is_empty() {
         return Err(Abort::says(
             StatusCode::NOT_FOUND,
@@ -561,7 +384,7 @@ pub async fn album_cover(
         ));
     }
     for (track_id, file_path) in &songs {
-        set_cover(&app, &conn, *track_id, file_path, &jpeg)?;
+        set_cover(&s.app, &s.db, *track_id, file_path, &jpeg)?;
     }
     Ok(ok_json(
         &json!({"album": album, "updated": songs.len(), "cover_id": songs[0].0}),
@@ -569,39 +392,23 @@ pub async fn album_cover(
 }
 
 /// Into the trash (undone by restore); its tape links and plays wait until the purge.
-pub async fn delete_track(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    require_admin(&app, &user, DELETE_SONGS)?;
-    let track_id = id(&raw)?;
-    let file_path = live_track(&conn, Some(track_id))?.ok_or(Abort::new(StatusCode::NOT_FOUND))?;
-    trash::trash_track(&conn, &app.config, track_id, &file_path)?;
-    trash::purge(&conn, &app.config)?;
+pub async fn delete_track(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
+    require_admin(&s.app, &s.user, DELETE_SONGS)?;
+    let file_path = file(&s.db, track_id)?.or_404()?;
+    trash::trash_track(&s.db, &s.app.config, track_id, &file_path)?;
+    trash::purge(&s.db, &s.app.config)?;
     Ok(no_content())
 }
 
-pub async fn restore_track(
-    State(app): State<Shared>,
-    Path(raw): Path<String>,
-    headers: HeaderMap,
-) -> Result<Response, Abort> {
-    let conn = conn(&app)?;
-    let user = signed_in(&app, &headers, &conn)?;
-    require_admin(&app, &user, DELETE_SONGS)?;
-    let track_id = id(&raw)?;
-    let file_path: Option<String> = conn
-        .query_row(
-            "SELECT file_path FROM tracks WHERE id = ?1 AND deleted_at IS NOT NULL",
-            [track_id],
-            |r| r.get(0),
-        )
-        .optional()?;
-    let file_path =
-        file_path.ok_or_else(|| Abort::says(StatusCode::NOT_FOUND, "That song isn't in the trash any more."))?;
-    trash::restore_track(&conn, &app.config, track_id, &file_path)?;
-    Ok(ok_json(&song(&conn, track_id)?))
+pub async fn restore_track(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
+    require_admin(&s.app, &s.user, DELETE_SONGS)?;
+    let file_path: String = one(
+        &s.db,
+        "SELECT file_path FROM tracks WHERE id = ?1 AND deleted_at IS NOT NULL",
+        [track_id],
+        |r| r.get(0),
+    )?
+    .or_404_says("That song isn't in the trash any more.")?;
+    trash::restore_track(&s.db, &s.app.config, track_id, &file_path)?;
+    Ok(ok_json(&song(&s.db, track_id)?.or_404()?))
 }

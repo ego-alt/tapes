@@ -11,7 +11,7 @@ use minijinja::{Environment, Value};
 use serde_json::json;
 
 use super::files::send_file;
-use super::{Abort, App, Shared, conn, reply_json, script_root, signed_in, with_header};
+use super::{Abort, App, Session, Shared, reply_json, script_root, with_header};
 
 pub fn templates(dir: &Path) -> anyhow::Result<Environment<'static>> {
     let mut env = Environment::new();
@@ -60,11 +60,11 @@ pub async fn healthz(State(app): State<Shared>) -> Response {
     (StatusCode::OK, html, "").into_response()
 }
 
-pub async fn index(State(app): State<Shared>, headers: HeaderMap) -> Result<Response, Abort> {
-    signed_in(&app, &headers, &conn(&app)?)?;
+pub async fn index(s: Session, headers: HeaderMap) -> Result<Response, Abort> {
+    let app = &s.app;
     let root = script_root(&headers);
     let mut env = app.templates.clone();
-    let weak = std::sync::Arc::downgrade(&app);
+    let weak = std::sync::Arc::downgrade(app);
     env.add_function("url_for", move |endpoint: String, args: Kwargs| {
         let app = weak
             .upgrade()

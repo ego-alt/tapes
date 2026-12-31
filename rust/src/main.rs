@@ -6,9 +6,11 @@
 mod clock;
 mod config;
 mod db;
+mod feeds;
 mod images;
 mod json;
 mod library;
+mod net;
 mod podcasts;
 mod radio;
 mod search;
@@ -16,6 +18,7 @@ mod server;
 mod tags;
 mod text;
 mod trash;
+mod youtube;
 
 use anyhow::{Result, bail};
 

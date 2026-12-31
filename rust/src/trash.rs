@@ -9,6 +9,7 @@ use rusqlite::{Connection, params};
 
 use crate::clock::{db_stamp, now};
 use crate::config::Config;
+use crate::db::rows;
 
 pub const TRASH_DAYS: i64 = 30;
 
@@ -57,21 +58,25 @@ pub fn restore_track(conn: &Connection, config: &Config, id: i64, file_path: &st
 /// Remove for good the songs and tapes trashed more than TRASH_DAYS ago. How many songs went.
 pub fn purge(conn: &Connection, config: &Config) -> anyhow::Result<usize> {
     let cutoff = db_stamp(now() - Duration::days(TRASH_DAYS));
-    let mut stmt = conn.prepare("SELECT id, file_path FROM tracks WHERE deleted_at IS NOT NULL AND deleted_at < ?1")?;
-    let old: Vec<(i64, String)> = stmt
-        .query_map([&cutoff], |r| Ok((r.get(0)?, r.get(1)?)))?
-        .collect::<Result<_, _>>()?;
+    const OLD_SONGS: &str = "SELECT id FROM tracks WHERE deleted_at IS NOT NULL AND deleted_at < ?1";
+    const OLD_TAPES: &str = "SELECT id FROM playlists WHERE deleted_at IS NOT NULL AND deleted_at < ?1";
+    let old = rows(
+        conn,
+        "SELECT id, file_path FROM tracks WHERE deleted_at IS NOT NULL AND deleted_at < ?1",
+        [&cutoff],
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+    )?;
     for (id, file_path) in &old {
         let _ = std::fs::remove_file(trash_path(config, *id, file_path));
-        conn.execute("DELETE FROM playlist_tracks WHERE track_id = ?1", [id])?;
-        conn.execute("DELETE FROM plays WHERE track_id = ?1", [id])?;
-        conn.execute("DELETE FROM tracks WHERE id = ?1", [id])?;
     }
-    let mut stmt = conn.prepare("SELECT id FROM playlists WHERE deleted_at IS NOT NULL AND deleted_at < ?1")?;
-    let tapes: Vec<i64> = stmt.query_map([&cutoff], |r| r.get(0))?.collect::<Result<_, _>>()?;
-    for id in tapes {
-        conn.execute("DELETE FROM playlist_tracks WHERE playlist_id = ?1", [id])?;
-        conn.execute("DELETE FROM playlists WHERE id = ?1", [id])?;
+    for sql in [
+        format!("DELETE FROM playlist_tracks WHERE track_id IN ({OLD_SONGS})"),
+        format!("DELETE FROM plays WHERE track_id IN ({OLD_SONGS})"),
+        format!("DELETE FROM playlist_tracks WHERE playlist_id IN ({OLD_TAPES})"),
+        format!("DELETE FROM tracks WHERE id IN ({OLD_SONGS})"),
+        format!("DELETE FROM playlists WHERE id IN ({OLD_TAPES})"),
+    ] {
+        conn.execute(&sql, [&cutoff])?;
     }
     Ok(old.len())
 }

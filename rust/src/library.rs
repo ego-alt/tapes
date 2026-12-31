@@ -2,8 +2,10 @@
 //! library's order, the shelf, and lists sorted by when added or played. Songs and tapes
 //! in the trash are left out of everything here, as the Python app's ORM leaves them out.
 
-use rusqlite::{Connection, Row, params_from_iter};
+use rusqlite::{Connection, Row, ToSql, params};
 use serde_json::{Value, json};
+
+use crate::db::{id_list, in_order, one, rows};
 
 /// The columns `track` reads, from `tracks t`.
 pub const TRACK_COLS: &str = "t.id, t.title, t.artist, t.album, t.track_no, t.year, t.disc_no, t.genre, t.duration_s, \
@@ -59,10 +61,13 @@ pub fn track(r: &Row) -> rusqlite::Result<Value> {
 }
 
 /// Songs from `SELECT TRACK_COLS FROM tracks t {rest}`, `rest` holding the trash filter.
-pub fn tracks(conn: &Connection, rest: &str, params: &[&dyn rusqlite::ToSql]) -> rusqlite::Result<Vec<Value>> {
-    let sql = format!("SELECT {TRACK_COLS} FROM tracks t {rest}");
-    let mut stmt = conn.prepare(&sql)?;
-    stmt.query_map(params, track)?.collect()
+pub fn tracks(conn: &Connection, rest: &str, params: &[&dyn ToSql]) -> rusqlite::Result<Vec<Value>> {
+    rows(
+        conn,
+        &format!("SELECT {TRACK_COLS} FROM tracks t {rest}"),
+        params,
+        track,
+    )
 }
 
 /// These songs, in this order, any since deleted left out.
@@ -70,16 +75,70 @@ pub fn by_ids(conn: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<Value>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let marks = vec!["?"; ids.len()].join(",");
-    let sql = format!("SELECT {TRACK_COLS} FROM tracks t WHERE {LIVE} AND t.id IN ({marks})");
-    let mut stmt = conn.prepare(&sql)?;
-    let found: Vec<Value> = stmt
-        .query_map(params_from_iter(ids), track)?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(ids
+    Ok(in_order(
+        ids,
+        tracks(conn, &format!("WHERE {LIVE} AND t.id IN ({})", id_list(ids)), &[])?,
+    ))
+}
+
+/// One song, if it isn't in the trash.
+pub fn song(conn: &Connection, id: i64) -> rusqlite::Result<Option<Value>> {
+    Ok(tracks(conn, &format!("WHERE {LIVE} AND t.id = ?1"), &[&id])?.pop())
+}
+
+/// The songs matching `filter` (SQL over `t`), as (id, file path).
+pub fn files(conn: &Connection, filter: &str, params: &[&dyn ToSql]) -> rusqlite::Result<Vec<(i64, String)>> {
+    rows(
+        conn,
+        &format!("SELECT t.id, t.file_path FROM tracks t WHERE {LIVE} AND {filter}"),
+        params,
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )
+}
+
+/// A song's file, if the song isn't in the trash.
+pub fn file(conn: &Connection, id: i64) -> rusqlite::Result<Option<String>> {
+    Ok(files(conn, "t.id = ?1", &[&id])?.pop().map(|f| f.1))
+}
+
+/// An album's loudness from its songs' (lufs, peak, duration): the duration-weighted energy
+/// mean, and the loudest peak. None when no song of it is measured.
+pub fn album_loudness(songs: &[(Option<f64>, Option<f64>, Option<f64>)]) -> Option<(f64, f64)> {
+    let measured: Vec<(f64, f64, f64)> = songs
         .iter()
-        .filter_map(|i| found.iter().find(|t| t["id"] == json!(i)).cloned())
-        .collect())
+        .filter_map(|(l, p, d)| Some(((*l)?, p.unwrap_or(f64::NAN), d.filter(|d| *d != 0.0)?)))
+        .collect();
+    if measured.is_empty() {
+        return None;
+    }
+    let total: f64 = measured.iter().map(|m| m.2).sum();
+    let energy = measured.iter().map(|m| m.2 * 10f64.powf(m.0 / 10.0)).sum::<f64>() / total;
+    Some((
+        10.0 * energy.log10(),
+        measured.iter().map(|m| m.1).fold(f64::NEG_INFINITY, f64::max),
+    ))
+}
+
+/// Copy an album's combined loudness onto each of its songs.
+pub fn refresh_album(conn: &Connection, album: Option<&str>) -> rusqlite::Result<()> {
+    let Some(album) = album.filter(|a| !a.is_empty()) else {
+        return Ok(());
+    };
+    let songs = rows(
+        conn,
+        &format!("SELECT t.loudness_lufs, t.true_peak_db, t.duration_s FROM tracks t WHERE {LIVE} AND t.album = ?1"),
+        [album],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let agg = album_loudness(&songs);
+    conn.execute(
+        &format!(
+            "UPDATE tracks SET album_loudness_lufs = ?1, album_peak_db = ?2 \
+             WHERE id IN (SELECT t.id FROM tracks t WHERE {LIVE} AND t.album = ?3)"
+        ),
+        params![agg.map(|a| a.0), agg.map(|a| a.1), album],
+    )?;
+    Ok(())
 }
 
 pub const SORTS: [&str; 4] = ["default", "added", "played", "most"];
@@ -120,7 +179,7 @@ pub fn sorted(
 }
 
 fn count(conn: &Connection, sql: &str) -> rusqlite::Result<i64> {
-    conn.query_row(sql, [], |r| r.get(0))
+    Ok(one(conn, sql, [], |r| r.get(0))?.unwrap_or(0))
 }
 
 /// The shelf: All Tracks, Singles, Albums, Artists, then your tapes in the order made.
@@ -146,63 +205,83 @@ pub fn shelf(conn: &Connection, uid: i64) -> rusqlite::Result<Vec<Value>> {
         json!({"key": "albums", "name": "Albums", "kind": "browse", "count": albums}),
         json!({"key": "artists", "name": "Artists", "kind": "browse", "count": artists}),
     ];
-    let mut stmt = conn.prepare(&format!(
-        "SELECT p.id, p.name, (SELECT count(*) FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id \
-         WHERE pt.playlist_id = p.id AND {LIVE}) FROM playlists p \
-         WHERE p.user_id = ?1 AND p.deleted_at IS NULL ORDER BY p.created_at"
-    ))?;
-    let tapes = stmt.query_map([uid], |r| {
-        Ok(
-            json!({"key": r.get::<_, i64>(0)?.to_string(), "name": r.get::<_, String>(1)?, "kind": "user",
-                  "count": r.get::<_, i64>(2)?}),
-        )
-    })?;
-    for tape in tapes {
-        out.push(tape?);
-    }
+    out.extend(rows(
+        conn,
+        &format!(
+            "SELECT p.id, p.name, (SELECT count(*) FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id \
+             WHERE pt.playlist_id = p.id AND {LIVE}) FROM playlists p \
+             WHERE p.user_id = ?1 AND p.deleted_at IS NULL ORDER BY p.created_at"
+        ),
+        [uid],
+        |r| {
+            Ok(
+                json!({"key": r.get::<_, i64>(0)?.to_string(), "name": r.get::<_, String>(1)?, "kind": "user",
+                      "count": r.get::<_, i64>(2)?}),
+            )
+        },
+    )?);
     Ok(out)
 }
 
 /// Every album: its artist (or Various Artists), songs, year, genre and a cover song.
 pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.album, count(t.id), count(DISTINCT t.artist), min(t.artist), min(t.year), \
+    rows(
+        conn,
+        &format!(
+            "SELECT t.album, count(t.id), count(DISTINCT t.artist), min(t.artist), min(t.year), \
          max(nullif(t.genre, '')), min(CASE WHEN t.has_cover IS 1 THEN t.id END) \
          FROM tracks t WHERE {LIVE} AND t.album IS NOT NULL AND t.album != '' GROUP BY t.album ORDER BY t.album"
-    ))?;
-    stmt.query_map([], |r| {
-        let artists: i64 = r.get(2)?;
-        let artist = if artists > 1 {
-            "Various Artists".into()
-        } else {
-            r.get::<_, Option<String>>(3)?.unwrap_or_default()
-        };
-        Ok(
-            json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
+        ),
+        [],
+        |r| {
+            let artists: i64 = r.get(2)?;
+            let artist = if artists > 1 {
+                "Various Artists".into()
+            } else {
+                r.get::<_, Option<String>>(3)?.unwrap_or_default()
+            };
+            Ok(
+                json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
                   "cover_id": r.get::<_, Option<i64>>(6)?, "year": r.get::<_, Option<i64>>(4)?,
                   "genre": r.get::<_, Option<String>>(5)?}),
-        )
-    })?
-    .collect()
+            )
+        },
+    )
 }
 
 /// Every artist, with how many songs and albums.
 pub fn artist_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.artist, count(t.id), count(DISTINCT t.album) FROM tracks t \
+    rows(
+        conn,
+        &format!(
+            "SELECT t.artist, count(t.id), count(DISTINCT t.album) FROM tracks t \
          WHERE {LIVE} AND t.artist IS NOT NULL AND t.artist != '' GROUP BY t.artist ORDER BY t.artist"
-    ))?;
-    stmt.query_map([], |r| {
-        Ok(json!({"name": r.get::<_, String>(0)?, "count": r.get::<_, i64>(1)?, "albums": r.get::<_, i64>(2)?}))
-    })?
-    .collect()
+        ),
+        [],
+        |r| Ok(json!({"name": r.get::<_, String>(0)?, "count": r.get::<_, i64>(1)?, "albums": r.get::<_, i64>(2)?})),
+    )
 }
 
 /// Distinct artist spellings, earliest seen first: the candidates a new spelling snaps onto.
 pub fn distinct_artists(conn: &Connection) -> rusqlite::Result<Vec<String>> {
-    let mut stmt = conn.prepare(&format!(
-        "SELECT t.artist, min(t.id) AS seen FROM tracks t WHERE {LIVE} AND t.artist IS NOT NULL AND t.artist != '' \
+    rows(
+        conn,
+        &format!(
+            "SELECT t.artist, min(t.id) AS seen FROM tracks t WHERE {LIVE} AND t.artist IS NOT NULL AND t.artist != '' \
          GROUP BY t.artist ORDER BY seen"
-    ))?;
-    stmt.query_map([], |r| r.get(0))?.collect()
+        ),
+        [],
+        |r| r.get(0),
+    )
+}
+
+/// Your tape's name: yours, and in the trash or not as asked.
+pub fn tape(conn: &Connection, uid: i64, pid: i64, binned: bool) -> rusqlite::Result<Option<String>> {
+    let state = if binned { "IS NOT NULL" } else { "IS NULL" };
+    one(
+        conn,
+        &format!("SELECT name FROM playlists WHERE id = ?1 AND user_id = ?2 AND deleted_at {state}"),
+        [pid, uid],
+        |r| r.get(0),
+    )
 }
