@@ -1,18 +1,10 @@
-//! The one clock, and timestamps as the Python app stores and writes them: naive UTC text
+//! The one clock, and timestamps as the database and the answers hold them: naive UTC text
 //! with microseconds in the database, ISO with +00:00 in answers.
-
-use std::sync::OnceLock;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 
-/// Now. TAPES_NOW (an ISO time) sets where the clock starts, for the parity replay.
 pub fn now() -> DateTime<Utc> {
-    static START: OnceLock<(DateTime<Utc>, Option<DateTime<Utc>>)> = OnceLock::new();
-    let (real, set) = START.get_or_init(|| {
-        let set = std::env::var("TAPES_NOW").ok().and_then(|s| DateTime::parse_from_rfc3339(&s).ok());
-        (Utc::now(), set.map(|t| t.with_timezone(&Utc)))
-    });
-    set.map_or_else(Utc::now, |t| t + (Utc::now() - *real))
+    Utc::now()
 }
 
 pub fn today() -> NaiveDate {

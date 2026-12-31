@@ -142,7 +142,7 @@ mod tests {
     use super::*;
 
     fn fixture(name: &str) -> Info {
-        read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures").join(name)).unwrap()
+        read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)).unwrap()
     }
 
     #[test]

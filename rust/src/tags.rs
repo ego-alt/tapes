@@ -1,5 +1,4 @@
-//! A song's own tags, written as the Python app writes them with mutagen: only the ID3
-//! tag, whatever the audio after it. The database is what counts; a tag that can't be
+//! A song's own tags: only the ID3 tag is written, whatever the audio after it. The database is what counts; a tag that can't be
 //! written is reported, not fatal.
 
 use std::path::Path;
@@ -168,7 +167,7 @@ pub fn embed_cover(path: &Path, jpeg: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// A file's identity as the Python app keys it (`partial_hash`): its size, then its first
+/// A file's identity, as the library keys it: its size, then its first
 /// and (past 128 KB) last 64 KB, SHA-1. With the size.
 pub fn file_hash(path: &Path) -> std::io::Result<(String, u64)> {
     use sha1::{Digest, Sha1};

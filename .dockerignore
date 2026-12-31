@@ -1,17 +1,9 @@
-# These are bind-mounted at runtime — don't bake them into the image.
-music/
-instance/
-
-# Caches / local junk
-__pycache__/
-*/__pycache__/
-.ruff_cache/
-.pytest_cache/
-.venv/
+# Only what the image copies matters; this keeps the build context small.
 .git/
-.claude/
-docs/
-*.bak
+.github/
 rust/target/
-parity/
-tests/
+docs/
+images/
+instance/
+music/
+.env

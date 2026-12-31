@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
-# Tapes (rust/, docs/architecture.md): one binary serving the pages, the streams and the rip
-# queue. The Python beside it is the reference the parity harness checks against; none of
-# it is in the image.
+# Tapes (rust/, docs/architecture.md): one binary serving the pages, the songs and the rip
+# queue, with the tools it runs (yt-dlp, ffmpeg, fpcalc, Deno).
 
 # ---------- the binary ----------
 FROM rust:1.100-bookworm AS build

@@ -381,7 +381,7 @@ fn from_the_proxy(app: &App, headers: &HeaderMap) -> bool {
 }
 
 /// The signed-in user: the proxy's user header (with its secret), or the local user when
-/// there's no proxy. Made on first sight, as the Python app does. 401 when there's no one.
+/// there's no proxy. Made on first sight. 401 when there's no one.
 pub fn signed_in(app: &App, headers: &HeaderMap, conn: &Connection) -> Result<User, Abort> {
     let username = match &app.config.auth_proxy_header {
         Some(name) => {

@@ -1,8 +1,5 @@
-.venv/
-__pycache__/
-*.pyc
+rust/target/
 instance/
 music/
-.ruff_cache/
-.pytest_cache/
 .env
+.DS_Store

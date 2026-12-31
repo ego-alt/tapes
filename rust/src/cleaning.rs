@@ -10,8 +10,8 @@
 //!   4. tidying: "feat." spelled one way, an alias in another script dropped from the artist,
 //!      channel suffixes off the artist.
 //!
-//! The rules are the Python app's, line for line; parity/reference/cleaning.json holds its
-//! answers on every title the tests know, and the tests here check against them.
+//! tests/fixtures/cleaning.json holds the expected answer for every title the tests know,
+//! and the tests here check against them.
 
 use std::sync::LazyLock;
 
@@ -479,8 +479,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matches_the_python_rules_on_every_known_title() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../parity/reference/cleaning.json");
+    fn cleans_every_known_title_as_expected() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/cleaning.json");
         let cases: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let mut wrong = Vec::new();
         for c in &cases {

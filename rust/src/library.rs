@@ -1,6 +1,6 @@
 //! The library as the routes read it: a song's fields as the page gets them, the
 //! library's order, the shelf, and lists sorted by when added or played. Songs and tapes
-//! in the trash are left out of everything here, as the Python app's ORM leaves them out.
+//! in the trash are left out of everything here.
 
 use rusqlite::{Connection, Row, ToSql, params};
 use serde_json::{Value, json};

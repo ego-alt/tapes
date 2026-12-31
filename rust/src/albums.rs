@@ -2,7 +2,7 @@
 //! when YouTube generated it ("Artist - Topic" uploads); most album playlists are the
 //! artist's own channel or a fan's "Artist - Album (Full Album)". This reads the playlist's
 //! title and owner, and the song's artist, to decide whether the playlist is an album and
-//! which one. The rules are the Python app's; parity/reference/albums.json holds its answers.
+//! which one. tests/fixtures/albums.json holds the expected answers.
 
 use fancy_regex::Regex;
 
@@ -253,8 +253,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matches_the_python_rules_on_every_known_playlist() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../parity/reference/albums.json");
+    fn reads_every_known_playlist_as_expected() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/albums.json");
         let cases: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let mut wrong = Vec::new();
         for c in &cases {

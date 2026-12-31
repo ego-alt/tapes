@@ -1,4 +1,4 @@
-//! Where things are and how the app runs, from the environment, as the Python app reads it.
+//! Where things are and how the app runs, from the environment.
 
 use std::collections::HashSet;
 use std::path::PathBuf;

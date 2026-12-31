@@ -1,4 +1,4 @@
-//! Text as the Python app compares it: accents set aside, artist spellings normalised.
+//! Text as the library compares it: accents set aside, artist spellings normalised.
 
 use std::path::Path;
 

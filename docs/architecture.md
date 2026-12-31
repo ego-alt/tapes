@@ -14,7 +14,7 @@ One Rust binary (`rust/`) serves the page, the API and the files, and runs the b
 | `spotify.rs` | an export's playlists as tapes, its history as plays, missing songs searched for and ripped |
 | `audio.rs`, `mp3.rs` | loudness (EBU R128 by ffmpeg) and gapless figures, written as ReplayGain tags |
 
-The schema is Alembic's last revision, `f7c2a9d1e384` (`migrations/`). The binary doesn't migrate: a schema change is built into it.
+The schema is `schema.sql`, made on first start where it isn't there yet. A schema change goes into the binary.
 
 ## Playing
 
@@ -29,4 +29,4 @@ The aim is that nothing waits on the network that doesn't have to.
 
 ## Checks
 
-`cargo test` and `cargo clippy` in `rust/`; CI runs them, then builds the image for the Pi. The Python app in the repo is the reference the Rust port was held to (`parity/`: `dump.py` records its answers, `replay.py` checks the binary against them). It no longer runs anywhere.
+`cargo test` and `cargo clippy` in `rust/`; CI runs them, checks the page's scripts parse, then builds the image for the Pi.
