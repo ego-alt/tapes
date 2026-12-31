@@ -557,7 +557,6 @@
   <script>
     window.MUSIC = {
       streamBase: "{{ url_for('stream.stream', track_id=0) }}".slice(0, -1),
-      coverBase: "{{ url_for('stream.cover', track_id=0) }}".slice(0, -1),
       cassetteBase: "{{ url_for('stream.cassette', track_id=0, key='k') }}".slice(0, -3),
       epStreamBase: "{{ url_for('podcasts.stream', eid=0) }}".slice(0, -1),
       epShowCoverBase: "{{ url_for('podcasts.show_cover', sid=0) }}".slice(0, -1),

@@ -34,7 +34,6 @@ fn url_for(app: &App, root: &str, endpoint: &str, args: &Kwargs) -> Result<Strin
         }
         "pwa.manifest" => "/manifest.webmanifest".into(),
         "stream.stream" => format!("/stream/{}", arg("track_id")?),
-        "stream.cover" => format!("/cover/{}", arg("track_id")?),
         "stream.cassette" => format!("/cassette/{}/{}", arg("track_id")?, arg("key")?),
         "podcasts.stream" => format!("/podcast/stream/{}", arg("eid")?),
         "podcasts.show_cover" => format!("/podcast/cover/show/{}", arg("sid")?),

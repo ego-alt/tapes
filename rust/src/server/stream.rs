@@ -72,14 +72,6 @@ pub async fn seek(Id(track_id): Id, s: Session, Query(args): Args) -> Result<Res
     Ok(ok_json(&serde_json::json!({"byte": byte, "at": at})))
 }
 
-pub async fn cover(Id(track_id): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {
-    let sql = format!(
-        "SELECT t.file_hash FROM tracks t WHERE {LIVE} AND t.id = ?1 AND t.has_cover AND t.file_hash IS NOT NULL"
-    );
-    let hash: String = one(&s.db, &sql, [track_id], |r| r.get(0))?.or_404()?;
-    cached_jpeg(&s.app.config.cover_dir().join(format!("{hash}.jpg")), WEEK, &headers)
-}
-
 /// The side, in pixels, of the covers lists show.
 const SMALL_COVER: u32 = 160;
 

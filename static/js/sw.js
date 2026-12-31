@@ -60,7 +60,7 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(networkFirst(request));
     } else if (path.startsWith('covers/')) {
         event.respondWith(cacheFirst(request));
-    } else if (path.startsWith('static/') || path.startsWith('cover/') || path.startsWith('podcast/cover/')
+    } else if (path.startsWith('static/') || path.startsWith('podcast/cover/')
                || path === 'manifest.webmanifest' || path === 'favicon.ico') {
         event.respondWith(staleWhileRevalidate(request));
     }

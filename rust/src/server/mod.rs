@@ -122,7 +122,6 @@ fn router(app: Shared) -> Router {
         .route("/api/metadata/enrich", get(imports::enrich_progress).post(imports::start_enrich))
         .route("/stream/{id}", get(stream::stream))
         .route("/api/tracks/{id}/seek", get(stream::seek))
-        .route("/cover/{id}", get(stream::cover))
         .route("/covers/{*hash}", get(stream::cover_by_hash))
         .route("/files/music/{*path}", get(stream::signed_file))
         .route("/cassette/{id}/{key}", get(stream::cassette).put(stream::save_cassette))

@@ -219,7 +219,7 @@ pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
             let artist =
                 if artists > 1 { "Various Artists".into() } else { r.get::<_, Option<String>>(3)?.unwrap_or_default() };
             Ok(json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
-                  "cover_id": r.get::<_, Option<i64>>(6)?, "cover": cover_link(true, r.get(7)?), "year": r.get::<_, Option<i64>>(4)?,
+                  "cover": cover_link(true, r.get(7)?), "year": r.get::<_, Option<i64>>(4)?,
                   "genre": r.get::<_, Option<String>>(5)?}))
         },
     )
