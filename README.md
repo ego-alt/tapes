@@ -1,99 +1,76 @@
 # Tapes
 
-A personal music streamer for the home stack, made for the phone and built around a cassette: each album or tape gets its own printed retro label with the song written on it in ballpoint, the reels wind as it plays and a VU needle follows the music.
+A personal music and podcast player for the home stack, built around a cassette: each album or tape gets its own printed label with the song written on it in ballpoint, the reels wind as it plays and a VU needle follows the music.
 
 ![The deck](images/tapes-deck.jpg)
 
-## On your phone
+## On the phone
 
-Installed from the browser it behaves like an app: the mini player keeps what's playing in reach, the deck has just previous, play and next (its ⋯ holds two settings), and back closes whatever's open. Turn the phone on its side, or tap the tape, and the cassette fills the screen with no buttons at all; a swipe down slides the library out beside it.
+Install it from the browser. A mini player keeps what's playing in reach, and the deck has previous, play and next. Turn the phone sideways, or tap the tape, for the cassette alone, full screen.
 
 ![Library, deck, full screen and full screen with the library](images/tapes-phone.jpg)
 
-In full screen the tape is the control:
-
-| Gesture | Does |
+| In full screen | Does |
 |---|---|
-| Tap the left or right side | Previous or next song |
-| Tap the middle | Play or pause |
+| Tap a side / the middle | Previous or next / play or pause |
 | Double-tap a side | Back or forward 10 seconds |
-| Press and hold a side | Rewind or fast-forward while held |
-| Swipe down | The library slides out beside the tape (upright: back to the deck) |
+| Hold a side | Rewind or fast-forward |
+| Swipe down | The library beside the tape |
 | Shake the phone | Shuffle |
 
-Elsewhere: swipe the mini player up to open the deck, the deck down to close it, and the tape sideways to skip.
+## Labels
 
-## The labels
-
-Eight designs, all in one palette of red, orange, mustard and brown on cream: the classic four bands, diagonal, rainbow, sunburst, waves, split, bauhaus and swoosh. An album (or a tape of yours) always gets the same one, and the cover's colour glows behind the tape.
+Eight designs in one palette of red, orange, mustard and brown on cream. An album or tape always gets the same one.
 
 ![The label designs](images/tapes-labels.jpg)
 
-## Features
+## What it does
 
-- **The deck**: scrubber, shuffle and repeat, an Up Next queue you can reorder (a queued song plays next), lock-screen controls that show the cassette, and your queue resumes across devices. The reels whir on a skip or seek, and a new tape ejects the old one.
-- **Keep playing**: when a tape or album runs out, related songs follow (ones you play together, the same artists, your favourites) and the tape turns over to side B.
-- **Radio and picks**: Radio on any artist or album keeps to it as it goes; the shelf's "Because you played" rows pick from what you've played most in the last fortnight.
-- **From Spotify**: + → From Spotify takes the export Spotify emails you. Its playlists and Liked Songs become tapes of what the library has, what's missing is searched for and ripped a couple at a time into its place on those tapes, and the listening history becomes plays. A newer export merges.
-- **Gapless and levelled**: songs join without a gap (each MP3's encoder delay and padding are trimmed, on one continuous stream), and every song plays at the same loudness: EBU R128, with album gain when an album plays in order and a clip-safe ceiling.
-- **Your library**: All Tracks (sortable), Singles, Albums, Artists, your own tapes, and one search across songs, albums, artists, shows and episodes that forgives typos.
-- **Rip** any link to MP3 with `yt-dlp` and `ffmpeg`; a playlist link becomes a new tape. Duplicates are caught by URL and by acoustic fingerprint.
-- **Clean tags**: every rip's title and artist are cleaned by rules, then by the stack's model on the Mac mini (through [llm-caller](https://github.com/ego-alt/llm-caller)). If the model can't be reached, the rules' cleanup stands and the model is asked again in the background once it answers; nothing to do by hand. Rips from an album playlist (the artist's own, a "Full Album" upload, or a YouTube Music album) get the album, track number and year. Cover art comes from MusicBrainz when there's a confident match.
-- **Podcasts**: follow RSS feeds or YouTube channels, checked for new episodes every six hours; an episode downloads when you first play it and streams while it does, with skips, speed and resume.
-- **Safe edits**: deletes go to a 30-day trash with Undo; artist renames show any merge first.
-- **Installable**, and works offline once loaded.
-- **On this device**: keep a tape, a song or a downloaded episode on the phone or laptop you're using (its ⋯ menu), and it plays with no connection, from the device's copy even online. A kept tape follows the tape as it changes. Offline, what isn't on the device is dimmed and stepped past. The list is per device; the audio sits in the browser's cache (`static/js/offline.js`, `static/js/sw.js`).
+- **Plays**: gapless, at one loudness (EBU R128, album gain in order). One toggle for the order: in order, shuffle, repeat all, repeat one. Up Next can be reordered, and the queue resumes across devices.
+- **Keeps playing**: when a list runs out, related songs follow on side B. Radio on an artist or album keeps to it; the shelf suggests from your last fortnight.
+- **Searches** songs, albums, artists, shows and episodes at once, forgiving typos.
+- **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and by fingerprint.
+- **Cleans tags** by rules, then by the stack's model ([llm-caller](https://github.com/ego-alt/llm-caller)), retrying in the background when it's away. Covers come from MusicBrainz.
+- **Imports Spotify**: + → From Spotify takes the export. Playlists become tapes, missing songs are ripped into place, and history becomes plays.
+- **Podcasts**: RSS feeds and YouTube channels, checked every six hours.
+- **Offline**: keep a tape, song or episode on a device and it plays without a connection.
+- **Undo**: deletes wait 30 days in the trash.
 
 ## Run it
 
 ```sh
 uv sync
-export MUSIC_DIR=/path/to/mp3s                  # optional; defaults to ./music
 uv run flask --app app:create_app db upgrade
-uv run flask --app app:create_app scan          # index the library
-uv run flask --app app:create_app run --port 5003   # http://127.0.0.1:5003
+uv run flask --app app:create_app scan
+uv run flask --app app:create_app run --port 5003
 ```
 
-Ripping needs `ffmpeg` on your `PATH`, and duplicate detection needs `fpcalc` (Debian: `libchromaprint-tools`). Standalone mode has no sign-in: a local user is attached automatically. For demo tracks, run `uv run python scripts/generate_samples.py`.
+Ripping needs `ffmpeg`, duplicate detection `fpcalc` (`libchromaprint-tools`). Without the stack's sign-in a local user is used. Demo tracks: `uv run python scripts/generate_samples.py`. Checks: `uv run pytest`, `uv run ruff check .`
 
-Tests and lint: `uv run pytest` and `uv run ruff check .`
-
-### Settings
-
-| Variable | Does |
+| Setting | Does |
 |---|---|
-| `MUSIC_DIR` | Where the MP3s live |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Turn on the model's tag pass: the model server (the mini's `http://100.121.233.21:8000`), its key, and the model it serves, e.g. `qwen4-35b-a3b`. In the stack they come from the dashboard's `.env`. Without all three, rips get the rules' cleanup only |
-| `ART_LOOKUP`, `FINGERPRINT_DEDUP` | Set to `0` to turn a pass off |
-| `MUSICBRAINZ_CONTACT` | Your email or URL, for MusicBrainz's user-agent policy |
-| `TAPES_ADMINS` | Usernames allowed to delete songs and rename artists library-wide |
-| `AUDIO_ANALYSIS` | Set to `0` to stop measuring loudness and gapless info (on rip, and slowly in the background) |
-| `PODCAST_AUTO_REFRESH` | Set to `0` to stop checking followed shows for new episodes (the refresh button still works) |
-
-## Home stack
-
-Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and serves the audio itself (`X-Accel-Redirect`). How the stack runs it is in `homestack.toml`; the music itself is the Pi's shared folder `music`. Accounts are created on first visit.
-
-Commits merged to `main` that pass CI deploy to the Pi on their own (see the dashboard README). The container applies database migrations when it starts.
-
-To install it on a phone, open it at the Pi's Tailscale HTTPS address, `https://raspberrypi.tail4dd650.ts.net:8443/music/` (`tailscale serve`, with a real certificate; the self-signed one on the LAN address can't install apps), sign in, and choose Install from Chrome's menu.
+| `MUSIC_DIR` | Where the MP3s live (default `./music`) |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model for tag cleaning; without all three, rules only |
+| `TAPES_ADMINS` | Who may delete songs and rename artists library-wide |
+| `MUSICBRAINZ_CONTACT` | Contact for MusicBrainz's user-agent policy |
+| `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `PODCAST_AUTO_REFRESH` | `0` turns that background pass off |
 
 ## Commands
 
 ```sh
-uv run flask --app app:create_app scan [--full] [--prune]   # index MUSIC_DIR
-uv run flask --app app:create_app retag [--write] [--llm]    # clean the whole library's tags again
-uv run flask --app app:create_app art [--write] [--all]     # cover art from MusicBrainz
-uv run flask --app app:create_app fingerprint [--all]       # backfill fingerprints
-uv run flask --app app:create_app analyze [--all] [--no-tags]   # loudness + gapless info (also runs in the background)
-uv run flask --app app:create_app purge-trash [--days 30]   # empty the trash
-uv run flask --app app:create_app db migrate -m "what changed"   # after editing models.py
+flask scan [--full] [--prune]          # index MUSIC_DIR
+flask retag [--write] [--llm]          # clean every tag again
+flask art [--write] [--all]            # covers from MusicBrainz
+flask fingerprint [--all]              # backfill fingerprints
+flask analyze [--all] [--no-tags]      # loudness and gapless info, written as ReplayGain tags
+flask purge-trash [--days 30]
+flask db migrate -m "what changed"
 ```
 
-`retag` and `art` only preview until you add `--write`. `retag --llm` asks the model about every track, one at a time, and stops if it stops answering: for after the rules or the prompt change. `uv run python scripts/eval_metadata.py [--llm]` scores the cleanup against ~670 real YouTube titles and playlists in `tests/fixtures`.
+Each runs as `uv run flask --app app:create_app …`. `retag` and `art` only preview without `--write`. `scripts/eval_metadata.py [--llm]` scores the cleanup against real titles in `tests/fixtures`. Rips are filed as `Artist/Album/NN Title.mp3`.
 
-`analyze` writes standard ReplayGain tags into each file (tags only; the audio is untouched), so other players get the same levelling.
+## Home stack
 
-Rips are filed as `MUSIC_DIR/Artist/Album/NN Title.mp3`. Deleted songs wait in `MUSIC_DIR/.trash/` for 30 days.
+Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and serves the audio (`X-Accel-Redirect`); see `homestack.toml`. Commits to `main` that pass CI deploy to the Pi, and migrations run when the container starts. To install on a phone, open `https://raspberrypi.tail4dd650.ts.net:8443/music/` and choose Install.
 
-Planned work is in 大鵰's tickets (repo `tapes`). Not planned unless something needs it: tracks identified by `file_hash` instead of `file_path` (only if something starts reorganising files), and beets.
+Planned work is in 大鵰's tickets (repo `tapes`).
