@@ -3172,9 +3172,8 @@
   historyLive = true;
   (async () => {
     try {
-      await loadShelf();
-      await Offline.ready;   // what's on the device, before picking up what was playing
-      await restorePlaystate();
+      // The shelf and what was playing load side by side; the latter waits only for what's on the device.
+      await Promise.all([loadShelf(), Offline.ready.then(restorePlaystate)]);
       updateUpNext();
       Offline.init().then(() => { if (Offline.count()) loadShelf(); });   // (the rows redraw through onChange)
       jget("api/downloads").then(handleJobs).catch(() => {});   // rips still running, or finished since last time
