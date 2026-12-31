@@ -148,7 +148,6 @@
 
 /* inline-svg icons — sized per container, centred by the button's flex */
 .icn { display: block; }
-.transport .icn { width: 18px; height: 18px; }
 
 /* ---- Up Next: a flat bar at the deck's foot; the queue slides up out of the
    seam along its top edge, a well a step darker than the deck ---- */
@@ -266,7 +265,7 @@
 .q-row.side-b::before {
     content: "Side B · more like this"; flex-basis: 100%;
     font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted);
-    padding: var(--space-2) 0 var(--space-1); border-top: 1px solid var(--color-recess-rim-top); box-shadow: inset 0 1px 0 var(--color-recess-rim-bottom);
+    padding: var(--space-2) 0 var(--space-1); box-shadow: var(--seam-above);
 }
 
 /* ---- full screen: tap the tape and the rest steps back ---- */

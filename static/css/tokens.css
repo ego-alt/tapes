@@ -63,9 +63,15 @@
     --color-recess-rim-top: #000000;
     --color-recess-rim-bottom: rgba(255, 255, 255, 0.09);
     --color-well-lip: rgba(255, 255, 255, 0.2);      /* the lit lip at a slot's foot (brighter than a bar's seam) */
-    --color-key: #050505;        /* a deck key: a black cap, lit along its top edge */
+    --color-key: var(--color-deck-well);       /* a deck key: a black cap, lit along its top edge */
     --color-key-hover: #0b0b0b;
-    --color-key-down: #000000;   /* held down: a pixel lower, shaded along its top */
+    --color-key-down: var(--color-depth-3);    /* held down: a pixel lower, shaded along its top */
+    --color-key-lit: rgba(255, 255, 255, 0.13);
+
+    /* A seam, the one edge Tapes draws: a dark groove with a lit line beside it. */
+    --seam-below: inset 0 -1px 0 var(--color-recess-rim-top), 0 1px 0 var(--color-recess-rim-bottom);
+    --seam-above: inset 0 1px 0 var(--color-recess-rim-top), inset 0 2px 0 var(--color-recess-rim-bottom);
+    --seam-right: inset -1px 0 0 var(--color-recess-rim-top), 1px 0 0 var(--color-recess-rim-bottom);
 
     /* component tokens — derived from the palette above */
     --scrubber-track: var(--color-border);

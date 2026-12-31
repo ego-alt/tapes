@@ -267,7 +267,8 @@
       if (!because.isConnected && s.kind === "user") list.append(because, shelfSep());
       const li = document.createElement("li");
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
-      li.className = s.kind === "user" ? "shelf-row" : "shelf-row lead";
+      li.className = "shelf-row";
+      li.dataset.kind = s.kind;
       li.innerHTML = `<span class="shelf-ico">${icon[s.key] || ICONS.tape}</span>
         <span class="shelf-name"></span><span class="shelf-count">${s.count}</span>`;
       li.querySelector(".shelf-name").textContent = s.name;
@@ -1347,9 +1348,15 @@
       $("miniArt").innerHTML = coverHtml(art, t.kind === "episode" ? ICONS.podcast : ICONS.note);
       coverFallback($("miniArt"), ICONS.note);
     }
+    paintPlay();
+  }
+  // Both play keys show one fact: held down, with a pause on them, while it plays.
+  function paintPlay() {
     const playing = !audio.paused;
-    $("miniPlay").innerHTML = playing ? ICONS.pause : ICONS.play;
-    $("miniPlay").classList.toggle("down", playing);
+    for (const b of [playBtn, $("miniPlay")]) {
+      b.innerHTML = playing ? ICONS.pause : ICONS.play;
+      b.classList.toggle("down", playing);
+    }
     $("miniPlay").setAttribute("aria-label", playing ? "Pause" : "Play");
   }
 
@@ -3002,7 +3009,7 @@
   }
 
   audio.addEventListener("play", () => {
-    cassette.classList.add("playing"); playBtn.innerHTML = ICONS.pause; playBtn.classList.add("down"); updateMini(); reels.start(); DeckFX.meter.wake();
+    cassette.classList.add("playing"); updateMini(); reels.start(); DeckFX.meter.wake();
     const t = currentTrack();
     // Play counts are a music-catalog thing (no Play row for episodes).
     if (t && t.kind !== "episode" && t.id !== lastPlayed) {
@@ -3010,7 +3017,7 @@
     }
   });
   audio.addEventListener("pause", () => {
-    cassette.classList.remove("playing"); playBtn.innerHTML = ICONS.play; playBtn.classList.remove("down"); updateMini(); savePlaystate(); reels.stop();
+    cassette.classList.remove("playing"); updateMini(); savePlaystate(); reels.stop();
   });
   audio.addEventListener("ended", () => {
     const t = currentTrack();
@@ -3146,7 +3153,7 @@
   renderSpeed();
   updateNavToggle();
   $("prevBtn").innerHTML = ICONS.prev;
-  playBtn.innerHTML = ICONS.play;
+  paintPlay();
   $("nextBtn").innerHTML = ICONS.next;
   $("miniNext").innerHTML = ICONS.next;
   $("radioBtn").innerHTML = ICONS.radio;
