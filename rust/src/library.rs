@@ -146,14 +146,14 @@ pub fn sorted(
         "played" => (
             format!(
                 "LEFT OUTER JOIN (SELECT track_id, max(played_at) AS lp FROM plays WHERE user_id = {uid} \
-                 GROUP BY track_id) last ON last.track_id = t.id"
+                 AND track_id IS NOT NULL GROUP BY track_id) last ON last.track_id = t.id"
             ),
             "last.lp DESC, t.title".to_string(),
         ),
         "most" => (
             format!(
                 "LEFT OUTER JOIN (SELECT track_id, count(*) AS c FROM plays WHERE user_id = {uid} \
-                 GROUP BY track_id) cnt ON cnt.track_id = t.id"
+                 AND track_id IS NOT NULL GROUP BY track_id) cnt ON cnt.track_id = t.id"
             ),
             "coalesce(cnt.c, 0) DESC, t.added_at DESC".to_string(),
         ),
