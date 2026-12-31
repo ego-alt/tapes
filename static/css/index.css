@@ -724,33 +724,9 @@ body {
     .mini-meta { display: flex; flex-direction: column; min-width: 0; }
     .mini-title, .mini-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mini-sub { font-size: var(--text-sm); color: var(--color-text-muted); }
-    .mini-play {
-        width: 48px;
-        height: 48px;
-        flex-shrink: 0;
-        border-radius: 50%;
-        border: 0;
-        background: var(--color-accent);
-        color: var(--color-on-accent);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-    }
-    .mini-play .icn { width: 22px; height: 22px; }
-    .mini-next {
-        width: 44px;
-        height: 48px;
-        flex-shrink: 0;
-        border: 0;
-        background: none;
-        color: var(--color-text-primary);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-    }
-    .mini-next .icn { width: 22px; height: 22px; }
+    .mini-keys { flex-shrink: 0; }
+    .mini-keys > button { width: 48px; height: 44px; }
+    .mini-keys .icn { width: 20px; height: 20px; }
     /* How far into the song: a hairline along the mini player's top edge. */
     .mini-progress { position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: var(--scrubber-track); }
     .mini-fill { height: 100%; width: 0; background: var(--scrubber-fill); }

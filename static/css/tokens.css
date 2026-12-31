@@ -48,7 +48,6 @@
     --color-text-muted: #a89984;
     --color-accent: #fe8019;          /* gruvbox bright orange */
     --color-accent-hover: #d65d0e;    /* gruvbox neutral orange */
-    --color-on-accent: #1b1b1b;       /* an icon on the accent (the play buttons) */
     --color-danger: #cc241d;
     --color-danger-hover: #fb4934;
     --color-highlight-soft: rgba(235, 219, 178, 0.05);
@@ -64,6 +63,9 @@
     --color-recess-rim-top: rgba(0, 0, 0, 0.95);
     --color-recess-rim-bottom: rgba(255, 255, 255, 0.10);
     --color-well-lip: rgba(255, 255, 255, 0.2);      /* the lit lip at a slot's foot (brighter than a bar's seam) */
+    --color-key: #2f2f2f;        /* a deck key: a flat cap a shade lighter than the panel */
+    --color-key-hover: #343434;
+    --color-key-down: #232323;   /* held down: a shade darker, a pixel lower */
 
     /* component tokens — derived from the palette above */
     --scrubber-track: var(--color-border);
