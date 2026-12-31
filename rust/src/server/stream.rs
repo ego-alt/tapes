@@ -45,11 +45,14 @@ pub async fn signed_file(
 }
 
 /// A JPEG: kept for good when the link names its version (?v=), else for a week.
-pub fn cached_jpeg(path: &Path, versioned: bool, headers: &HeaderMap) -> Result<Response, Abort> {
+/// A week, for pictures whose address stays when they change.
+pub const WEEK: &str = "public, max-age=604800";
+
+pub fn cached_jpeg(path: &Path, rule: &str, headers: &HeaderMap) -> Result<Response, Abort> {
     if !path.exists() {
         return Err(Abort::new(StatusCode::NOT_FOUND));
     }
-    Ok(send_file(path, "image/jpeg", Some(if versioned { FOREVER } else { "public, max-age=604800" }), headers))
+    Ok(send_file(path, "image/jpeg", Some(rule), headers))
 }
 
 pub async fn stream(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
@@ -63,9 +66,7 @@ pub async fn stream(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
 /// everything before it.
 pub async fn seek(Id(track_id): Id, s: Session, Query(args): Args) -> Result<Response, Abort> {
     let t: f64 = args.get("t").and_then(|t| t.parse().ok()).filter(|t: &f64| t.is_finite()).or_404()?;
-    let sql = format!("SELECT t.file_path FROM tracks t WHERE {LIVE} AND t.id = ?1");
-    let rel: String = one(&s.db, &sql, [track_id], |r| r.get(0))?.or_404()?;
-    let path = s.app.config.music_dir.join(rel);
+    let path = s.app.config.music_dir.join(file(&s.db, track_id)?.or_404()?);
     let found = tokio::task::spawn_blocking(move || mp3::frame_at(&path, t)).await.ok().flatten();
     let (byte, at) = found.or_404()?;
     Ok(ok_json(&serde_json::json!({"byte": byte, "at": at})))
@@ -76,7 +77,7 @@ pub async fn cover(Id(track_id): Id, s: Session, headers: HeaderMap) -> Result<R
         "SELECT t.file_hash FROM tracks t WHERE {LIVE} AND t.id = ?1 AND t.has_cover AND t.file_hash IS NOT NULL"
     );
     let hash: String = one(&s.db, &sql, [track_id], |r| r.get(0))?.or_404()?;
-    cached_jpeg(&s.app.config.cover_dir().join(format!("{hash}.jpg")), false, &headers)
+    cached_jpeg(&s.app.config.cover_dir().join(format!("{hash}.jpg")), WEEK, &headers)
 }
 
 /// The side, in pixels, of the covers lists show.
@@ -95,7 +96,7 @@ pub async fn cover_by_hash(
     }
     let full = app.config.cover_dir().join(format!("{hash}.jpg"));
     if !small {
-        return cached_jpeg(&full, true, &headers);
+        return cached_jpeg(&full, FOREVER, &headers);
     }
     let path = app.config.cover_dir().join("small").join(format!("{hash}.jpg"));
     if !path.exists() {
@@ -108,7 +109,7 @@ pub async fn cover_by_hash(
         });
         made.await.ok().flatten().or_404()?;
     }
-    cached_jpeg(&path, true, &headers)
+    cached_jpeg(&path, FOREVER, &headers)
 }
 
 /// Where the lock screen's picture of a song's cassette is kept, for this label.
@@ -124,7 +125,7 @@ pub async fn cassette(
     s: Session,
     headers: HeaderMap,
 ) -> Result<Response, Abort> {
-    cached_jpeg(&cassette_path(&s.app, id(&raw)?, &key)?, false, &headers)
+    cached_jpeg(&cassette_path(&s.app, id(&raw)?, &key)?, WEEK, &headers)
 }
 
 const CASSETTE_SIZE: u32 = 512;

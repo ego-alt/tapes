@@ -89,23 +89,24 @@ pub fn send_file(path: &Path, mimetype: &str, cache_control: Option<&str>, heade
     };
     let ctype = with_charset(mimetype);
     let range = headers.get(header::RANGE).and_then(|v| v.to_str().ok()).and_then(|r| parse_range(r, total));
-    let (status, start, end) = match range {
-        Some(Ok((start, end))) => (StatusCode::PARTIAL_CONTENT, start, end),
+    let (status, start, len, part) = match range {
+        Some(Ok((start, end))) => {
+            (StatusCode::PARTIAL_CONTENT, start, end - start + 1, Some(format!("bytes {start}-{end}/{total}")))
+        }
         Some(Err(())) => {
             let resp = Abort::new(StatusCode::RANGE_NOT_SATISFIABLE).into_response();
             return with_header(resp, header::CONTENT_RANGE, &format!("bytes */{total}"));
         }
-        None => (StatusCode::OK, 0, total.saturating_sub(1)),
+        None => (StatusCode::OK, 0, total, None),
     };
-    let len = if total == 0 { 0 } else { end - start + 1 };
     let mut resp = (
         status,
         [(header::CONTENT_TYPE, ctype), (header::CONTENT_LENGTH, len.to_string())],
         read_from(file, start, len),
     )
         .into_response();
-    if status == StatusCode::PARTIAL_CONTENT {
-        resp = with_header(resp, header::CONTENT_RANGE, &format!("bytes {start}-{end}/{total}"));
+    if let Some(part) = part {
+        resp = with_header(resp, header::CONTENT_RANGE, &part);
     }
     resp = with_header(resp, header::ACCEPT_RANGES, "bytes");
     if let Some(rule) = cache_control {
@@ -121,10 +122,10 @@ fn read_from(mut file: std::fs::File, start: u64, len: u64) -> Body {
     if file.seek(SeekFrom::Start(start)).is_err() {
         return Body::empty();
     }
-    Body::from_stream(tokio_util::io::ReaderStream::new(tokio::io::AsyncReadExt::take(
-        tokio::fs::File::from_std(file),
-        len,
-    )))
+    Body::from_stream(tokio_util::io::ReaderStream::with_capacity(
+        tokio::io::AsyncReadExt::take(tokio::fs::File::from_std(file), len),
+        256 * 1024,
+    ))
 }
 
 /// Marks a file sent as it is on disk, which is never compressed (Flask's direct_passthrough).

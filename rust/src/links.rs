@@ -34,7 +34,7 @@ fn signer() -> &'static Signer {
 }
 
 /// What the link to `rel` is under, before the app's root: nginx's route for the folder.
-pub const PREFIX: &str = "/files/music/";
+const PREFIX: &str = "/files/music/";
 
 fn signature(path: &str, version: &str) -> String {
     URL_SAFE_NO_PAD.encode(Md5::digest(format!("{path} {version} {}", signer().secret)))
@@ -53,11 +53,15 @@ fn quote(path: &str) -> String {
     out
 }
 
+/// The signature of a file of the music folder (`rel` under it) at this version, over the
+/// path as nginx decodes it.
+fn signed(rel: &str, version: &str) -> String {
+    signature(&format!("{}{PREFIX}{rel}", signer().root), version)
+}
+
 /// The link to a file of the music folder (`rel` under it) at this version.
 pub fn music(rel: &str, version: &str) -> String {
-    let s = signer();
-    let path = format!("{}{PREFIX}{rel}", s.root);
-    format!("{}{PREFIX}{}?v={version}&s={}", s.root, quote(rel), signature(&path, version))
+    format!("{}{PREFIX}{}?v={version}&s={}", signer().root, quote(rel), signed(rel, version))
 }
 
 /// A file's version from its modification time: it changes whenever the file is written.
@@ -67,8 +71,7 @@ pub fn version(mtime: Option<f64>) -> String {
 
 /// Whether `signature` is this server's for `rel` at `version`.
 pub fn valid(rel: &str, version: &str, signature_given: &str) -> bool {
-    let path = format!("{}{PREFIX}{rel}", signer().root);
-    signature(&path, version) == signature_given
+    signed(rel, version) == signature_given
 }
 
 #[cfg(test)]

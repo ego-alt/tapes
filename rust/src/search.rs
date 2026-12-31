@@ -18,7 +18,7 @@ fn first(kind: &str) -> usize {
 }
 
 /// A field's words, folded: runs of ASCII letters and digits, and each other letter alone.
-pub fn words(text: &str) -> Vec<String> {
+fn words(text: &str) -> Vec<String> {
     let folded = casefold(&fold(text));
     let mut out = Vec::new();
     let mut run = String::new();
@@ -90,7 +90,7 @@ fn matches(q: &str, w: &str) -> f64 {
 }
 
 /// How well every query word matches these fields, weighted to the first; 0 when one doesn't.
-pub fn score(query: &[String], fields: &[&str]) -> f64 {
+fn score(query: &[String], fields: &[&str]) -> f64 {
     let split: Vec<Vec<String>> = fields.iter().map(|f| words(f)).collect();
     let mut total = 0.0;
     for q in query {

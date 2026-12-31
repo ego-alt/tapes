@@ -8,7 +8,7 @@
  * - Tape changes: a new tape ejects and the next slides in; Keep playing
  *   flips to side B.
  * - Lock screen: the cassette, label and all, drawn to an image once per
- *   label and stored (routes/stream.py), so the lock screen shows the tape.
+ *   label and stored (server/stream.rs), so the lock screen shows the tape.
  * - Full screen: tapping the cassette (or turning a phone on its side)
  *   leaves just the tape, and keeps the screen on where the browser allows.
  *

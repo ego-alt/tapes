@@ -71,9 +71,10 @@ window.Offline = (() => {
         save();
         changed();
         const first = saving() ? [] : state.ahead.slice(0, AHEAD);
-        const todo = [...new Set([...first, ...wanted()])].filter((id) => !here.has(id)).map((id) => ["song", id]).concat([
+        const asked = wanted();
+        const todo = [...new Set([...first, ...asked])].filter((id) => !here.has(id)).map((id) => ["song", id]).concat([
                       ...Object.keys(state.episodes).map(Number).filter((id) => !hereEp.has(id)).map((id) => ["ep", id])]);
-        const counts = ([kind, id]) => kind === "ep" || wanted().has(id);      // ahead isn't what was asked for
+        const counts = ([kind, id]) => kind === "ep" || asked.has(id);      // ahead isn't what was asked for
         total += todo.filter(counts).length;
         for (const [kind, id] of todo) {
           if (!navigator.onLine || full) break;

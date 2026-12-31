@@ -693,7 +693,7 @@
     $("podcastsView").hidden = name !== "podcasts";
     $("episodesView").hidden = name !== "episodes";
     // Inside a tape, a browse list or a show, its own bar replaces the library's.
-    sidebar.classList.toggle("in-list", name === "tracks" || name === "browse" || name === "episodes");
+    sidebar.classList.toggle("in-list", name in LIST_VIEW);
     // Depth: each level in is a step darker.
     sidebar.dataset.depth = name === "browse" || name === "episodes" ? 1
       : name === "tracks" ? (trackParent === "albums" || trackParent === "artists" ? 2 : 1) : 0;
@@ -1579,7 +1579,7 @@
   }
 
   // ---------- Keep playing ----------
-  // When the queue is about to run out, related songs follow (radio.py), so
+  // When the queue is about to run out, related songs follow (radio.rs), so
   // the music doesn't stop; the tape turns over to side B as they start.
   let extending = false;
   async function keepPlayingIfEnding() {
@@ -2876,9 +2876,8 @@
   });
   window.addEventListener("online", () => { markOffline(); if (held) resumeAfterReconnect(); });
   window.addEventListener("offline", markOffline);
-  Offline.onChange(markOffline);
-  // The next song come down while this one plays: join it from the device instead.
-  Offline.onChange(() => { const i = upcomingIndex(); if (i >= 0 && Offline.src(queue[i])) prefetchNext(); });
+  // (When the next song comes down while this one plays, it's joined from the device instead.)
+  Offline.onChange(() => { markOffline(); const i = upcomingIndex(); if (i >= 0 && Offline.src(queue[i])) prefetchNext(); });
   // (A song on the device needs no connection: a moment's wait there is just the start.)
   audio.addEventListener("waiting", () => {
     const t = currentTrack();

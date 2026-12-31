@@ -41,6 +41,9 @@ pub type Shared = Arc<App>;
 /// The largest request body taken: an album's cover.
 const UPLOAD_LIMIT: usize = 32 * 1024 * 1024;
 
+/// The largest text reply compressed and tagged (the song list is well under it).
+const REPLY_LIMIT: usize = 64 * 1024 * 1024;
+
 pub async fn serve(config: Config, port: u16) -> Result<()> {
     std::fs::create_dir_all(config.cover_dir())?;
     std::fs::create_dir_all(&config.podcast_dir)?;
@@ -48,7 +51,7 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     let templates = pages::templates(&config.root.join("templates"))?;
     let config = Arc::new(config);
     let (jobs, queued) = tokio::sync::mpsc::unbounded_channel();
-    let pool = db::Pool::new(config.db_path());
+    let pool = db::Pool::new(config.db_path())?;
     crate::jobs::start(config.clone(), pool.clone(), &jobs, queued)?;
     if config.podcast_auto_refresh {
         tokio::spawn(crate::podcasts::refresh_loop(pool.clone()));
@@ -281,7 +284,7 @@ async fn text_replies(req: Request, next: Next) -> Response {
         return resp;
     }
     let (mut parts, body) = resp.into_parts();
-    let Ok(data) = axum::body::to_bytes(body, UPLOAD_LIMIT).await else {
+    let Ok(data) = axum::body::to_bytes(body, REPLY_LIMIT).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
     if get {

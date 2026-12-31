@@ -1,10 +1,5 @@
--- The database as Tapes makes it on first start: Alembic's revision f7c2a9d1e384, the last
--- the Python app wrote (its migrations are in git history). Run on every start; it only
--- creates what isn't there.
-CREATE TABLE IF NOT EXISTS alembic_version (
-	version_num VARCHAR(32) NOT NULL, 
-	CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
-);
+-- The database as Tapes makes it on first start (the schema the Python app left, at its last
+-- Alembic revision f7c2a9d1e384). Run on every start; it only creates what isn't there.
 CREATE TABLE IF NOT EXISTS tracks (
 	id INTEGER NOT NULL, 
 	file_path VARCHAR NOT NULL, 
@@ -146,4 +141,3 @@ CREATE INDEX IF NOT EXISTS ix_download_jobs_user_id ON download_jobs (user_id);
 CREATE INDEX IF NOT EXISTS ix_download_jobs_created_at ON download_jobs (created_at);
 CREATE INDEX IF NOT EXISTS ix_download_jobs_finished_at ON download_jobs (finished_at);
 CREATE INDEX IF NOT EXISTS ix_playlists_deleted_at ON playlists (deleted_at);
-INSERT INTO alembic_version SELECT 'f7c2a9d1e384' WHERE NOT EXISTS (SELECT 1 FROM alembic_version);

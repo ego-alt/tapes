@@ -107,10 +107,9 @@ pub fn read(path: &Path) -> Option<Info> {
     let (start, head) = head(&mut file)?;
     let first = first_frame(&head)?;
     let x = first.xing_at;
-    let xing = is_xing(&head, &first);
     let audio = (size - start - first.offset) as f64;
     let estimate = Info { length: 8.0 * audio / first.bitrate as f64, bitrate: first.bitrate, gapless: None };
-    if !xing {
+    if !is_xing(&head, &first) {
         return Some(estimate);
     }
     let flags = be32(&head, x + 4)?;
@@ -204,9 +203,8 @@ mod tests {
     fn a_jump_starts_on_a_frame_a_little_before_the_moment() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tone-1s.mp3");
         let bytes = std::fs::read(&path).unwrap();
-        let (top, _) = frame_at(&path, 0.0).unwrap();
-        let info = frame(&bytes, top as usize - frame(&bytes, first_frame(&bytes).unwrap().offset).unwrap().length);
-        assert!(info.is_some(), "the first audio frame comes straight after the Info frame");
+        let info = first_frame(&bytes).unwrap();
+        assert_eq!(frame_at(&path, 0.0).unwrap(), ((info.offset + info.length) as u64, 0.0), "after the Info frame");
         let (byte, at) = frame_at(&path, 0.5).unwrap();
         let frame_s = 1152.0 / 44100.0;
         assert_eq!(at, (19 - LEAD_FRAMES) as f64 * frame_s);

@@ -5,14 +5,17 @@ use std::path::Path;
 
 use fancy_regex::Regex;
 
+fn dir() -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../static/css")
+}
+
 fn css(name: &str) -> String {
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../static/css").join(name)).unwrap();
+    let text = std::fs::read_to_string(dir().join(name)).unwrap();
     Regex::new(r"(?s)/\*.*?\*/").unwrap().replace_all(&text, "").into_owned()
 }
 
 fn sheets() -> Vec<String> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../static/css");
-    let mut names: Vec<String> = std::fs::read_dir(dir)
+    let mut names: Vec<String> = std::fs::read_dir(dir())
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())
         .filter(|n| n.ends_with(".css") && n != "tokens.css")

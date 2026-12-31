@@ -338,7 +338,7 @@ pub async fn stream(Id(eid): Id, s: Session) -> Result<Response, Abort> {
 }
 
 fn show_cover_file(s: &Session, sid: i64, headers: &HeaderMap) -> Result<Response, Abort> {
-    cached_jpeg(&s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")), false, headers)
+    cached_jpeg(&s.app.config.cover_dir().join("shows").join(format!("{sid}.jpg")), super::stream::WEEK, headers)
 }
 
 pub async fn show_cover(Id(sid): Id, s: Session, headers: HeaderMap) -> Result<Response, Abort> {

@@ -9,10 +9,10 @@
 // offline/<id> and offline/ep/<id> and answered from here, byte ranges included, since
 // that's how a phone plays audio. Streams and song files are never touched.
 //
-// Served from the app root (see routes/pwa.py), so the scope is the whole
+// Served from the app root (see server/pages.rs), so the scope is the whole
 // mount: "/" standalone, "/music/" behind the dashboard proxy.
 
-const VERSION = '__VERSION__';   // the static files' version, filled in by routes/pwa.py
+const VERSION = '__VERSION__';   // the static files' version, filled in by server/pages.rs
 const SHELL_CACHE = `tapes-shell-${VERSION}`;
 const AUDIO_CACHE = 'tapes-audio-v1';      // kept across updates: it's what you chose to keep
 const COVER_CACHE = 'tapes-covers-v1';     // kept across updates: a link's cover never changes
@@ -73,7 +73,7 @@ async function networkFirst(request, fallbackUrl, preloaded) {
     const cache = await caches.open(SHELL_CACHE);
     const network = (async () => {
         const response = await preloaded || await fetch(request);
-        if (response.ok) await cache.put(request, response.clone());
+        if (response.ok) cache.put(request, response.clone());
         return response;
     })();
     const fallback = async () => await cache.match(request) || (fallbackUrl && await cache.match(fallbackUrl));

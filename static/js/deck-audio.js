@@ -82,7 +82,7 @@
       if (this.mode !== "mse" || !this.seg) { this.el.currentTime = v; return; }
       const len = this.seg.t1 - this.seg.t0;
       const target = this.seg.t0 + Math.min(Math.max(0, v), Math.max(0, len - 0.05));
-      if (!this._buffered(target) && !this._arriving(target)) this._jump(target);
+      if (this._missing(target)) this._jump(target);
       this.music.currentTime = target;
       this._scheduleBoundary();
     }
@@ -147,7 +147,7 @@
       const g = track.gapless;
       const len = g.samples / g.rate;
       return { track, url, opts, t0, t1: t0 + len, delay: g.delay / g.rate, abort: new AbortController(),
-               started: false, appended: false, loading: true, from: t0, reach: t0, jumps: 0 };
+               started: false, appended: false, from: t0 };
     }
 
     _open(track, url, opts, { startAt = 0, autoplay = false, fresh = false } = {}) {
@@ -217,8 +217,7 @@
      *  samples land. */
     async _append(seg, gen, from = { byte: 0, at: 0 }) {
       const signal = seg.abort.signal;
-      seg.loading = true;
-      seg.from = seg.reach = seg.t0 + from.at;
+      seg.from = seg.t0 + from.at;
       try {
         await this._sbDo((sb) => {
           if (from.byte && this.ms.readyState === "open") sb.abort();   // new bytes, not the rest of the old: the parser starts afresh
@@ -233,7 +232,6 @@
         }, gen);
         for await (const chunk of Resume.chunks(seg.url, { signal, start: from.byte })) {
           await this._appendChunk(chunk, seg, gen, signal);
-          seg.reach = this._rangeEnd(seg.from);
         }
         seg.appended = true;
         if (gen === this.gen && this.ms && this.ms.readyState === "open" && !this.next) this._endStream(gen);
@@ -242,8 +240,6 @@
         if (gen !== this.gen || e.name === "AbortError" || e.message === "stale") return;
         if (seg === this.seg) this._mseFailed();
         else if (seg === this.next) this._dropNext();   // the next song plays the normal way
-      } finally {
-        if (seg.abort.signal === signal) seg.loading = false;
       }
     }
 
@@ -251,37 +247,35 @@
      *  at the frame there. A song with the next one already behind it in the buffer
      *  plays the plain way from there instead. */
     async _jump(target) {
-      const seg = this.seg, gen = this.gen, jump = ++seg.jumps;
+      const seg = this.seg, gen = this.gen;
       if (this.next && this.next.started) { this._toPlain(target - seg.t0); return; }
       seg.abort.abort();
-      seg.abort = new AbortController();
-      seg.loading = true;
-      seg.from = seg.reach = target;
+      const { signal } = seg.abort = new AbortController();   // aborted by a newer jump, or a reset
+      seg.appended = false;
+      seg.from = target;
       let from;
       try {
-        const r = await fetch(`api/tracks/${seg.track.id}/seek?t=${target - seg.t0}`, { signal: seg.abort.signal });
+        const r = await fetch(`api/tracks/${seg.track.id}/seek?t=${target - seg.t0}`, { signal });
         if (!r.ok) throw new Error(`seek ${r.status}`);
         from = await r.json();
       } catch (e) {
-        if (e.name !== "AbortError" && gen === this.gen && seg === this.seg && jump === seg.jumps) this._toPlain(target - seg.t0);
+        if (!signal.aborted && seg === this.seg) this._toPlain(target - seg.t0);
         return;
       }
-      if (gen !== this.gen || seg !== this.seg || jump !== seg.jumps) return;
-      seg.appended = false;
-      this._append(seg, gen, from);
+      if (!signal.aborted && seg === this.seg) this._append(seg, gen, from);
     }
 
-    /** Whether `t` is just ahead of the download, so it's about to arrive. */
-    _arriving(t) {
-      return !!(this.seg && this.seg.loading && t >= this.seg.reach - 0.1 && t < this.seg.reach + SEEK_WAIT_S);
+    /** Whether `t` (stream time) is neither loaded nor just ahead of the download. */
+    _missing(t) {
+      if (this._buffered(t)) return false;
+      const reach = this._rangeEnd(this.seg.from);
+      return this.seg.appended || t < reach - 0.1 || t >= reach + SEEK_WAIT_S;
     }
 
     /** Stalled on a stretch nothing is fetching (one skipped over by a jump): fetch it. */
     _fillGap() {
       const t = this.music.currentTime;
-      if (this.mode === "mse" && this.seg && t >= this.seg.t0 && t < this.seg.t1 && !this._buffered(t) && !this._arriving(t)) {
-        this._jump(t);
-      }
+      if (this.mode === "mse" && this.seg && t >= this.seg.t0 && t < this.seg.t1 && this._missing(t)) this._jump(t);
     }
 
     async _appendChunk(chunk, seg, gen, signal) {
@@ -336,11 +330,7 @@
       this._applyGain(this.seg, 0);
     }
 
-    _buffered(t) {
-      const b = this.music.buffered;
-      for (let i = 0; i < b.length; i++) if (t >= b.start(i) && t < b.end(i)) return true;
-      return false;
-    }
+    _buffered(t) { return this._rangeEnd(t) > t; }
 
     /** The end of the loaded stretch that `t` is in (or starts just after), else `t`. */
     _rangeEnd(t) {

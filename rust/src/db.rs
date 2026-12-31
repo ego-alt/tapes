@@ -20,23 +20,20 @@ pub fn open(path: &Path) -> Result<Connection> {
     Ok(conn)
 }
 
-/// The database at `path`, made (folder, tables and indexes) where it isn't yet.
-pub fn create(path: &Path) -> Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    open(path)?.execute_batch(include_str!("schema.sql"))?;
-    Ok(())
-}
-
 pub struct Pool {
     path: PathBuf,
     idle: Mutex<Vec<Connection>>,
 }
 
 impl Pool {
-    pub fn new(path: PathBuf) -> Arc<Pool> {
-        Arc::new(Pool { path, idle: Mutex::new(Vec::new()) })
+    /// The pool for the database at `path`, made (folder, tables and indexes) where it isn't yet.
+    pub fn new(path: PathBuf) -> Result<Arc<Pool>> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let first = open(&path)?;
+        first.execute_batch(include_str!("schema.sql"))?;
+        Ok(Arc::new(Pool { path, idle: Mutex::new(vec![first]) }))
     }
 
     /// A connection: an idle one, or a new one when all are busy.

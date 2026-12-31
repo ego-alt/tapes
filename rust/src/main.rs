@@ -39,7 +39,6 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let config = config::Config::from_env();
     links::init(&config);
-    db::create(&config.db_path())?;
     match args.get(1).map(String::as_str) {
         Some("serve") => {
             let port = flag(&args, "--port").map(|p| p.parse()).transpose()?.unwrap_or(config.port);
@@ -47,7 +46,7 @@ fn main() -> Result<()> {
         }
         Some("healthcheck") => server::healthcheck(config.port),
         Some("scan") => {
-            let db = db::Pool::new(config.db_path()).get()?;
+            let db = db::Pool::new(config.db_path())?.get()?;
             let has = |name: &str| args.iter().any(|a| a == name);
             let r = scan::scan_library(&db, &config.music_dir, &config.cover_dir(), has("--full"), has("--prune"))?;
             let pruned = if has("--prune") { format!(", -{} pruned", r.pruned) } else { String::new() };
@@ -56,7 +55,7 @@ fn main() -> Result<()> {
         }
         Some("purge-trash") => {
             let days = flag(&args, "--days").map(|d| d.parse()).transpose()?.unwrap_or(trash::TRASH_DAYS);
-            let db = db::Pool::new(config.db_path()).get()?;
+            let db = db::Pool::new(config.db_path())?.get()?;
             let n = trash::purge(&db, &config, days)?;
             println!("Purged {n} song(s) from the trash (and any tapes deleted as long ago).");
             Ok(())
