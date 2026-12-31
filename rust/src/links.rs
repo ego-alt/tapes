@@ -14,14 +14,18 @@ use crate::config::Config;
 struct Signer {
     root: String,
     secret: String,
+    music_dir: std::path::PathBuf,
 }
 
 static SIGNER: OnceLock<Signer> = OnceLock::new();
 
 /// Sign with this server's settings from now on.
 pub fn init(config: &Config) {
-    let root = config.application_root.clone();
-    let _ = SIGNER.set(Signer { root, secret: config.internal_secret.clone().unwrap_or_default() });
+    let _ = SIGNER.set(Signer {
+        root: config.application_root.clone(),
+        secret: config.internal_secret.clone().unwrap_or_default(),
+        music_dir: config.music_dir.clone(),
+    });
 }
 
 /// Where the stack serves the app ("/music"), or "" on its own.
@@ -30,7 +34,7 @@ pub fn root() -> &'static str {
 }
 
 fn signer() -> &'static Signer {
-    SIGNER.get_or_init(|| Signer { root: String::new(), secret: String::new() })
+    SIGNER.get_or_init(|| Signer { root: String::new(), secret: String::new(), music_dir: Default::default() })
 }
 
 /// What the link to `rel` is under, before the app's root: nginx's route for the folder.
@@ -62,6 +66,14 @@ fn signed(rel: &str, version: &str) -> String {
 /// The link to a file of the music folder (`rel` under it) at this version.
 pub fn music(rel: &str, version: &str) -> String {
     format!("{}{PREFIX}{}?v={version}&s={}", signer().root, quote(rel), signed(rel, version))
+}
+
+/// The link to a file of the music folder at its version on disk now, for files the
+/// database keeps no modification time for (episodes).
+pub fn music_on_disk(rel: &str) -> String {
+    let modified = std::fs::metadata(signer().music_dir.join(rel)).and_then(|m| m.modified()).ok();
+    let secs = modified.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64());
+    music(rel, &version(secs))
 }
 
 /// A file's version from its modification time: it changes whenever the file is written.

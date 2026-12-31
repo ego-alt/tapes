@@ -16,11 +16,11 @@ use crate::{links, mp3};
 
 /// An audio file under the music folder: a redirect to its signed link, which nginx sends
 /// straight from disk (links.rs), or 404 when it isn't there.
-pub fn audio(app: &App, rel: &str, version: &str) -> Result<Response, Abort> {
+pub fn audio(app: &App, rel: &str, link: String) -> Result<Response, Abort> {
     if !app.config.music_dir.join(rel).exists() {
         return Err(Abort::new(StatusCode::NOT_FOUND));
     }
-    let resp = (StatusCode::FOUND, [(header::LOCATION, links::music(rel, version))]).into_response();
+    let resp = (StatusCode::FOUND, [(header::LOCATION, link)]).into_response();
     Ok(with_header(resp, header::CACHE_CONTROL, "no-cache"))
 }
 
@@ -58,7 +58,7 @@ pub fn cached_jpeg(path: &Path, rule: &str, headers: &HeaderMap) -> Result<Respo
 pub async fn stream(Id(track_id): Id, s: Session) -> Result<Response, Abort> {
     let sql = format!("SELECT t.file_path, t.mtime FROM tracks t WHERE {LIVE} AND t.id = ?1");
     let (rel, mtime): (String, Option<f64>) = one(&s.db, &sql, [track_id], tuple)?.or_404()?;
-    audio(&s.app, &rel, &links::version(mtime))
+    audio(&s.app, &rel, links::music(&rel, &links::version(mtime)))
 }
 
 /// Where a song's file is read from to play from `t` seconds: `byte`, the frame to start

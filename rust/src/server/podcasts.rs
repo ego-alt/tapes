@@ -334,7 +334,7 @@ pub async fn delete_episode(Id(eid): Id, s: Session) -> Result<Response, Abort> 
 
 pub async fn stream(Id(eid): Id, s: Session) -> Result<Response, Abort> {
     let rel = episode(&s.db, s.user.id, eid)?.file_path.or_404()?;
-    audio(&s.app, &rel, podcasts::EPISODE_VERSION)
+    audio(&s.app, &rel, crate::links::music_on_disk(&rel))
 }
 
 fn show_cover_file(s: &Session, sid: i64, headers: &HeaderMap) -> Result<Response, Abort> {

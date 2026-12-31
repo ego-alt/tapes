@@ -17,9 +17,6 @@ use crate::{images, net};
 const EPISODE_COLS: &str = "e.id, e.show_id, e.title, e.status, e.duration_s, e.position_s, e.played, \
      e.published_at, e.source_url, e.source_type, coalesce(s.title, ''), e.file_path";
 
-/// An episode's file never changes once it's down, so its link's version doesn't either.
-pub const EPISODE_VERSION: &str = "1";
-
 /// An episode as the page gets it (Episode.to_dict, with its show's title).
 fn episode(r: &Row) -> rusqlite::Result<Value> {
     let published: Option<String> = r.get(7)?;
@@ -37,7 +34,7 @@ fn episode(r: &Row) -> rusqlite::Result<Value> {
         "source_type": r.get::<_, String>(9)?,
         "has_cover": true,
         "show": r.get::<_, String>(10)?,
-        "src": r.get::<_, Option<String>>(11)?.map(|rel| crate::links::music(&rel, EPISODE_VERSION)),
+        "src": r.get::<_, Option<String>>(11)?.map(|rel| crate::links::music_on_disk(&rel)),
     }))
 }
 
