@@ -49,8 +49,9 @@ CREATE TABLE IF NOT EXISTS playlists (
 );
 -- Every listen: in Tapes, or before it elsewhere (a Spotify export, brought in by a script
 -- outside the app). track_id is the library song. A play without one (a song not in the
--- library, or no longer, an episode, an audiobook chapter) names what was played itself, and
--- gets its track_id if the song arrives. The app counts the plays with a track_id.
+-- library, or no longer, an episode, an audiobook chapter) names what was played itself.
+-- Nothing in the app links it later, if the song arrives. The app counts the plays with a
+-- track_id.
 CREATE TABLE IF NOT EXISTS plays (
 	id INTEGER NOT NULL, 
 	user_id INTEGER NOT NULL, 
