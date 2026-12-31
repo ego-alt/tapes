@@ -598,12 +598,23 @@
     label.className = "nav-label";
     label.innerHTML = '<span class="nav-w-regular"></span><span class="nav-w-bold"></span>';
     label.querySelectorAll("span").forEach((sp) => { sp.textContent = real.textContent; });
-    label.style.cssText = `top:${lr.top}px;left:${lr.left}px;height:${lr.height}px;line-height:${lr.height}px;color:${cs.color};font-size:${cs.fontSize};font-weight:${cs.fontWeight}`;
+    label.style.cssText = `top:${lr.top}px;left:${lr.left}px;height:${lr.height}px;line-height:${lr.height}px;color:${cs.color};font-size:${cs.fontSize};font-weight:${cs.fontWeight};letter-spacing:${cs.letterSpacing}`;
     belt.appendChild(label);
     if (copyRow) rowLabel(copyRow).style.visibility = "hidden";
-    return { el, belt, well, above, below, r, label, rowBits: copyRow ? [...copyRow.children] : [] };
+    const lean = Math.atan(new DOMMatrix(cs.transform === "none" ? undefined : cs.transform).c) * 180 / Math.PI;
+    label.style.transform = `skewX(${lean}deg)`;
+    return { el, belt, well, above, below, r, label, lean, rowBits: copyRow ? [...copyRow.children] : [] };
   }
   const centre = (r) => r.top + r.height / 2;
+  // The moving title as its row draws it (leaning, the row's size) and as the list's
+  // title (upright, the title's size, moved dx along), kept centred on its line.
+  function looks(st, title, dx) {
+    const k = parseFloat(getComputedStyle(title).fontSize) / parseFloat(st.label.style.fontSize), h = st.label.offsetHeight;
+    return [
+      { transform: `translate(0px, 0px) skewX(${st.lean}deg) scale(1)` },
+      { transform: `translate(${dx}px, ${-(1 - k) * h / 2}px) skewX(0deg) scale(${k})` },
+    ];
+  }
   // The moving title from regular to bold (going in) or back (toBack).
   function crossfade(label, toBack, timing) {
     const [regular, bold] = label.children, shown = [{ opacity: 0 }, { opacity: 1 }], gone = [{ opacity: 1 }, { opacity: 0 }];
@@ -704,7 +715,7 @@
     bar.style.background = fromBg;   // the row's colour: only the list goes darker
     st.belt.insertBefore(bar, st.label);
     bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 200, fill: "both", easing: "ease-out" });
-    st.label.animate([{ transform: "none" }, { transform: `translateX(${dx}px)` }], rise);
+    st.label.animate(looks(st, $(LIST_TITLE[name]), dx), { ...rise, fill: "both" });
     crossfade(st.label, false, { ...rise, easing: "ease-out", duration: 300 });
     st.rowBits.forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: "forwards" }));
     setTimeout(tick, 290);
@@ -742,7 +753,7 @@
     st.belt.animate([{ transform: `translateY(${-dy}px)` }, { transform: "none" }], drop);
     // The list is drawn up and fades early, so a tall slot reads as a dark band closing.
     leaving.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-16px)", opacity: 0 }], { ...shut, duration: shut.duration * 0.6 });
-    st.label.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], drop);
+    st.label.animate(looks(st, $(LIST_TITLE[from]), dx).reverse(), drop);
     crossfade(st.label, true, { duration: 300, easing: "ease-out", fill: "both" });
     st.rowBits.forEach((c) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 120, fill: "both" }));
     setTimeout(tick, 240);

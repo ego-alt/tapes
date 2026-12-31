@@ -793,7 +793,7 @@ body {
 }
 .nav-well > ul { position: absolute; top: 0; margin: 0; }
 .nav-bar-copy { position: absolute; left: 0; right: 0; }
-.nav-label { position: absolute; white-space: nowrap; display: grid; }
+.nav-label { position: absolute; white-space: nowrap; display: grid; transform-origin: left bottom; }
 .nav-label > span { grid-area: 1 / 1; }
 .nav-w-bold { font-weight: 600; opacity: 0; }
 
