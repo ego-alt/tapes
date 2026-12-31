@@ -138,9 +138,9 @@
     color: var(--color-text-muted);
     margin-top: -6px;
 }
-/* The transport: one bank of deck keys across the controls. */
-.transport { align-self: stretch; margin-top: var(--space-2); }
-.transport > button { height: 48px; }
+/* The transport: one small bank of deck keys under the times. */
+.transport { margin-top: var(--space-2); }
+.transport > button { width: 56px; height: 40px; }
 .transport .speed { font: 600 var(--text-sm) var(--font-mono); }
 
 /* Podcast-only controls (skip ±, speed) appear while an episode is loaded. */
@@ -148,7 +148,7 @@
 
 /* inline-svg icons — sized per container, centred by the button's flex */
 .icn { display: block; }
-.transport .icn { width: 20px; height: 20px; }
+.transport .icn { width: 18px; height: 18px; }
 
 /* ---- Up Next: a flat bar at the deck's foot; the queue slides up out of the
    seam along its top edge, a well a step darker than the deck ---- */
@@ -239,8 +239,8 @@
     .upnext-bar { justify-content: center; min-height: 48px; }
     .queue-list { max-height: 60dvh; }
     .q-drag, .q-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-    /* Keys tall enough to hit without looking. */
-    .transport > button { height: 56px; }
+    .transport > button { width: 64px; height: 44px; }
+    .deck.is-episode .transport > button { width: 52px; }
 }
 
 /* Short viewports (a phone on its side, on a stand or in the car): the tape

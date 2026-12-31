@@ -49,13 +49,14 @@
 /* No clear button in search fields: the magnifier that opens one closes and clears it. */
 .input[type="search"]::-webkit-search-cancel-button { display: none; }
 
-/* Deck keys: flat caps of one width on a bank, hairline grooves between them.
+/* Deck keys: flat caps on a bank, cut apart by the same seam as every edge in
+   Tapes (a dark groove, the lit line under the bank and along each cap's top).
    A key that's engaged (.down) sits a pixel lower with an orange tally at its foot. */
 .keys {
-    display: flex;
+    display: inline-flex;
     gap: 1px;
     padding: 1px;
-    background: var(--color-depth-3);
+    background: var(--color-recess-rim-top);
     border-radius: 3px;
     box-shadow: 0 1px 0 var(--color-recess-rim-bottom);
 }
@@ -69,7 +70,7 @@
     border-radius: 2px;
     background: var(--color-key);
     color: var(--color-text-secondary);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 1px 0 var(--color-recess-rim-bottom);
     cursor: pointer;
     transition: transform 50ms, background-color 50ms, box-shadow 50ms;
 }
@@ -78,7 +79,7 @@
     transform: translateY(1px);
     background: var(--color-key-down);
     color: var(--color-text-primary);
-    box-shadow: inset 0 2px 2px rgba(0, 0, 0, 0.6);
+    box-shadow: inset 0 2px 2px var(--color-recess-shade);
 }
 .keys > button.down::after {
     content: "";

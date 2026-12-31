@@ -728,8 +728,8 @@ body {
     .mini-title, .mini-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mini-sub { font-size: var(--text-sm); color: var(--color-text-muted); }
     .mini-keys { flex-shrink: 0; }
-    .mini-keys > button { width: 48px; height: 44px; }
-    .mini-keys .icn { width: 20px; height: 20px; }
+    .mini-keys > button { width: 44px; height: 36px; }
+    .mini-keys .icn { width: 18px; height: 18px; }
     /* How far into the song: a hairline along the mini player's top edge. */
     .mini-progress { position: absolute; top: -1px; left: 0; right: 0; height: 2px; background: var(--scrubber-track); }
     .mini-fill { height: 100%; width: 0; background: var(--scrubber-fill); }
