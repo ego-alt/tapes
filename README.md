@@ -40,13 +40,13 @@ Eight designs in one palette of red, orange, mustard and brown on cream. An albu
 ## Run it
 
 ```sh
-uv sync
-uv run flask --app app:create_app db upgrade
-uv run flask --app app:create_app scan
-uv run flask --app app:create_app run --port 5003
+cd rust
+cargo build --release
+target/release/tapes scan
+target/release/tapes serve --port 5003
 ```
 
-Ripping needs `ffmpeg`, duplicate detection `fpcalc` (`libchromaprint-tools`). Without the stack's sign-in a local user is used. Demo tracks: `uv run python scripts/generate_samples.py`. Checks: `uv run pytest`, `uv run ruff check .`
+Run from the repo's root folder (it serves `static/` and `templates/` from there), or set `TAPES_ROOT`. Ripping needs `yt-dlp`, `ffmpeg` and `deno`, duplicate detection `fpcalc` (`libchromaprint-tools`). Without the stack's sign-in a local user is used. Checks: `cargo test`, `cargo clippy`. The Python app beside it is the reference the port was held to (`parity/`, `docs/rust-port.md`).
 
 | Setting | Does |
 |---|---|
@@ -54,24 +54,20 @@ Ripping needs `ffmpeg`, duplicate detection `fpcalc` (`libchromaprint-tools`). W
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model for tag cleaning; without all three, rules only |
 | `TAPES_ADMINS` | Who may delete songs and rename artists library-wide |
 | `MUSICBRAINZ_CONTACT` | Contact for MusicBrainz's user-agent policy |
-| `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `PODCAST_AUTO_REFRESH` | `0` turns that background pass off |
+| `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `SPOTIFY_WANTED` | `0` turns that background pass off |
 
 ## Commands
 
 ```sh
-flask scan [--full] [--prune]          # index MUSIC_DIR
-flask retag [--write] [--llm]          # clean every tag again
-flask art [--write] [--all]            # covers from MusicBrainz
-flask fingerprint [--all]              # backfill fingerprints
-flask analyze [--all] [--no-tags]      # loudness and gapless info, written as ReplayGain tags
-flask purge-trash [--days 30]
-flask db migrate -m "what changed"
+tapes scan [--full] [--prune]          # index MUSIC_DIR
+tapes purge-trash [--days 30]
+tapes healthcheck
 ```
 
-Each runs as `uv run flask --app app:create_app …`. `retag` and `art` only preview without `--write`. `scripts/eval_metadata.py [--llm]` scores the cleanup against real titles in `tests/fixtures`. Rips are filed as `Artist/Album/NN Title.mp3`.
+Rips are filed as `Artist/Album/NN Title.mp3`.
 
 ## Home stack
 
-Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and serves the audio (`X-Accel-Redirect`); see `homestack.toml`. Commits to `main` that pass CI deploy to the Pi, and migrations run when the container starts. To install on a phone, open `https://raspberrypi.tail4dd650.ts.net:8443/music/` and choose Install.
+Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and serves the audio (`X-Accel-Redirect`); see `homestack.toml`. Commits to `main` that pass CI deploy to the Pi, as the image CI built. The binary doesn't migrate: the schema is Alembic's head (`f7c2a9d1e384`). To install on a phone, open `https://raspberrypi.tail4dd650.ts.net:8443/music/` and choose Install.
 
 Planned work is in 大鵰's tickets (repo `tapes`).
