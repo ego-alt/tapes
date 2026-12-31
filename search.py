@@ -4,6 +4,7 @@ word, starts one, or is a typo or two away from one, after accents, case and
 punctuation are set aside. The library is small enough to rank in Python: each
 kind ranks bare rows, and only the page returned is loaded and serialised."""
 import re
+from functools import lru_cache
 
 from albums import album_rows, artist_rows
 from cleaning import fold
@@ -14,8 +15,10 @@ KINDS = tuple(FIRST)
 PAGE = 50
 
 
-def words(text: str | None) -> list[str]:
-    return re.findall(r"[0-9a-z]+|[^\x00-\x7f\W]", fold(text).casefold())
+@lru_cache(maxsize=1 << 16)
+def words(text: str | None) -> tuple[str, ...]:
+    """A field's words, folded; remembered, since the same titles are searched keystroke after keystroke."""
+    return tuple(re.findall(r"[0-9a-z]+|[^\x00-\x7f\W]", fold(text).casefold()))
 
 
 def _distance(a: str, b: str, most: int) -> int:
@@ -35,17 +38,20 @@ def _distance(a: str, b: str, most: int) -> int:
     return prev[-1]
 
 
-def _word_score(q: str, field: list[str]) -> float:
-    best = 0.0
+@lru_cache(maxsize=1 << 18)
+def _match(q: str, w: str) -> float:
+    """How a query word matches a field word: 1 itself, 0.8 its start, 0.5 a typo or two away, else 0.
+    Remembered: a library's words are few, and the pairs repeat across every row and keystroke."""
+    if w == q:
+        return 1.0
+    if w.startswith(q):
+        return 0.8
     most = 0 if len(q) < 4 else 1 if len(q) < 7 else 2
-    for w in field:
-        if w == q:
-            return 1.0
-        if w.startswith(q):
-            best = 0.8
-        elif most and not best and (_distance(q, w, most) <= most or _distance(q, w[:len(q)], most) <= most):
-            best = 0.5
-    return best
+    return 0.5 if most and (_distance(q, w, most) <= most or _distance(q, w[:len(q)], most) <= most) else 0.0
+
+
+def _word_score(q: str, field: tuple[str, ...]) -> float:
+    return max(map(_match, [q] * len(field), field), default=0.0)
 
 
 def score(query: list[str], *fields: str | None) -> float:

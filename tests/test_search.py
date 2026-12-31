@@ -4,7 +4,7 @@ from search import score, words
 
 
 def test_words_set_aside_accents_case_and_punctuation():
-    assert words("ROSALÍA — Fred again..") == ["rosalia", "fred", "again"]
+    assert words("ROSALÍA — Fred again..") == ("rosalia", "fred", "again")
 
 
 def test_a_typo_or_a_swap_still_matches_but_ranks_below_the_spelling():
