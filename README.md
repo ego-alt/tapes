@@ -1,72 +1,49 @@
 # Tapes
 
-A personal music and podcast player for the home stack, built around a cassette: each album or tape gets its own printed label with the song written on it in ballpoint, the reels wind as it plays and a VU needle follows the music.
+A personal music and podcast player for the home stack, built around a cassette: each album or tape gets its own printed label, the reels wind as it plays and a VU needle follows the music.
 
 ![The deck](images/tapes-deck.jpg)
 
-## On the phone
-
-Install it from the browser. A mini player keeps what's playing in reach. Tap it and the tape lifts out and turns on its side to fill the screen, like holding a cassette. On a computer, or a phone turned sideways, tap the tape for it alone, full screen.
-
 ![Library, deck, full screen and full screen with the library](images/tapes-phone.jpg)
-
-| Held, or full screen | Does |
-|---|---|
-| Tap it | Play or pause |
-| Swipe left or right | Next or previous |
-| Hold a side | Rewind or fast-forward |
-| Swipe up | Up Next |
-| Swipe down | Put it back (held), or the library beside it |
-| Shake the phone | Shuffle |
-
-## Labels
-
-Eight designs in one palette of red, orange, mustard and brown on cream. An album or tape always gets the same one.
-
-![The label designs](images/tapes-labels.jpg)
 
 ## What it does
 
-- **Plays**: gapless, at one loudness (EBU R128, album gain in order). One toggle for the order: in order, shuffle, repeat all, repeat one. Up Next can be reordered, and the queue resumes across devices.
-- **Keeps playing**: when a list runs out, related songs follow on side B. Radio on an artist or album keeps to it; the shelf suggests from your last fortnight.
-- **Searches** songs, albums, artists, shows and episodes at once, forgiving typos.
-- **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and by fingerprint.
-- **Cleans tags** by rules, then by the stack's model ([llm-caller](https://github.com/ego-alt/llm-caller)), retrying in the background when it's away. Covers come from MusicBrainz.
-- **Podcasts**: RSS feeds and YouTube channels, checked every six hours.
-- **Offline**: keep a tape, song or episode on a device and it plays without a connection. The next few songs in the queue come down ahead of time, and a dropped download picks up where it stopped.
-- **Undo**: deletes wait 30 days in the trash.
+- **On the phone**: a mini player; tap it and the tape turns on its side to fill the screen. Tap to play or pause, swipe for next or previous, hold a side to rewind or fast-forward, swipe up for Up Next, down to put it back, shake to shuffle.
+- **Plays** gapless, at one loudness (EBU R128). When a list runs out, related songs follow; radio on an artist or album keeps to it.
+- **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and fingerprint. Tags are cleaned by rules, then the stack's model; covers come from MusicBrainz.
+- **Podcasts** from RSS feeds and YouTube channels, checked every six hours.
+- **Offline**: keep a tape, song or episode on the device; the next songs in the queue come down ahead of time.
+- Deletes wait 30 days in the trash. Eight label designs; an album always gets the same one.
 
 ## Run it
 
 ```sh
 cd rust
 cargo build --release
-target/release/tapes scan
+target/release/tapes scan [--full] [--prune]
 target/release/tapes serve --port 5003
 ```
 
-Run from the repo's root folder (it serves `static/` and `templates/` from there), or set `TAPES_ROOT`. Ripping needs `yt-dlp`, `ffmpeg` and `deno`, duplicate detection `fpcalc` (`libchromaprint-tools`). Without the stack's sign-in a local user is used. Checks: `cargo test`, `cargo clippy`. How it fits together: [docs/architecture.md](docs/architecture.md).
+Run from the repo's root (it serves `static/` and `templates/`), or set `TAPES_ROOT`. Ripping needs `yt-dlp`, `ffmpeg` and `deno`; duplicate detection `fpcalc`. Without the stack's sign-in a local user is used. Also `tapes purge-trash [--days 30]` and `tapes healthcheck`. Checks: `cargo test` (type sizes included) and `cargo clippy` in `rust/`.
 
 | Setting | Does |
 |---|---|
-| `MUSIC_DIR` | Where the MP3s live (default `./music`) |
+| `MUSIC_DIR` | Where the MP3s live (default `./music`), filed as `Artist/Album/NN Title.mp3` |
 | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model for tag cleaning; without all three, rules only |
 | `TAPES_ADMINS` | Who may delete songs and rename artists library-wide |
 | `MUSICBRAINZ_CONTACT` | Contact for MusicBrainz's user-agent policy |
 | `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `PODCAST_AUTO_REFRESH` | `0` turns that background pass off |
 
-## Commands
+Served at `/music/` behind the [dashboard](../dashboard)'s nginx. Commits to `main` that pass CI deploy to the Pi. To install on a phone, open `https://raspberrypi.tail4dd650.ts.net:8443/music/` and choose Install.
 
-```sh
-tapes scan [--full] [--prune]          # index MUSIC_DIR
-tapes purge-trash [--days 30]
-tapes healthcheck
-```
+## How it works
 
-Rips are filed as `Artist/Album/NN Title.mp3`.
+One Rust binary (`rust/src/`) serves the page, API and files and runs the background work; the page is plain JavaScript (`static/`, `templates/index.html`). `server/` has the routes; `db.rs` and `library.rs` the SQLite (`instance/music.db`, schema in `schema.sql`); `jobs.rs` the rip queue, behind a local proxy that refuses the home network; `cleaning.rs`, `albums.rs`, `correct.rs` the tags; `podcasts.rs`, `feeds.rs` the shows; `audio.rs`, `mp3.rs` loudness and gapless figures.
 
-## Home stack
+`plays` holds every listen, Tapes' own and an imported Spotify history. Only plays linked to a library song (`track_id`) count.
 
-Served at `/music/` behind the [dashboard](../dashboard)'s nginx, which signs people in and sends the songs from disk on links Tapes signs; see `homestack.toml`. Commits to `main` that pass CI deploy to the Pi, as the image CI built. To install on a phone, open `https://raspberrypi.tail4dd650.ts.net:8443/music/` and choose Install.
+Nothing waits on the network that doesn't have to:
 
-Planned work is in 大鵰's tickets (repo `tapes`).
+- **Songs** come from nginx, from disk, on links Tapes signs (`links.rs`), kept by the browser for good. **Covers** are named by their hash. **Lists** carry ETags, and the service worker falls back to its copy after three seconds.
+- **Downloads resume** (`resume.js`), and the next three songs in the queue are fetched ahead (`offline.js`).
+- **Gapless**: one MediaSource stream, trimmed by encoder delay and padding (`deck-audio.js`). A jump past what's loaded asks where that frame starts (`/api/tracks/<id>/seek`) and streams on from there.

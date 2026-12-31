@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Tapes (rust/, docs/architecture.md): one binary serving the pages, the songs and the rip
+# Tapes (rust/, README.md): one binary serving the pages, the songs and the rip
 # queue, with the tools it runs (yt-dlp, ffmpeg, fpcalc, Deno).
 
 # ---------- the binary ----------
