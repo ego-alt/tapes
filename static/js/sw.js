@@ -30,6 +30,8 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+    // The browser asks for the page while this worker is still starting.
+    event.waitUntil(self.registration.navigationPreload?.enable());
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(keys.filter((k) => k.startsWith('tapes-') && k !== SHELL_CACHE && k !== AUDIO_CACHE).map((k) => caches.delete(k))))
@@ -49,7 +51,7 @@ self.addEventListener('fetch', (event) => {
     if (PASSTHROUGH.some((p) => path.startsWith(p))) return;
 
     if (request.mode === 'navigate') {
-        event.respondWith(networkFirst(request, ROOT));
+        event.respondWith(networkFirst(request, ROOT, event.preloadResponse));
     } else if (path.startsWith('api/')) {
         event.respondWith(networkFirst(request));
     } else if (path.startsWith('static/') || path.startsWith('cover/') || path.startsWith('podcast/cover/')
@@ -60,10 +62,10 @@ self.addEventListener('fetch', (event) => {
 
 // Fresh from the network; the cached copy only when the network fails.
 // Non-OK replies (e.g. the dashboard asking you to sign in) pass through.
-async function networkFirst(request, fallbackUrl) {
+async function networkFirst(request, fallbackUrl, preloaded) {
     const cache = await caches.open(SHELL_CACHE);
     try {
-        const response = await fetch(request);
+        const response = await preloaded || await fetch(request);
         if (response.ok) cache.put(request, response.clone());
         return response;
     } catch (err) {

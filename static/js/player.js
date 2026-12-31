@@ -240,8 +240,15 @@
     sep.setAttribute("aria-hidden", "true");
     return sep;
   };
+  // The shelf draws from the last copy at once, then again only if the server's differs.
   async function loadShelf() {
-    shelf = await jget("api/playlists");
+    const had = await lastCopy("api/playlists");
+    if (had) drawShelf(had);
+    const fresh = await jget("api/playlists").catch((e) => { if (!had) throw e; return had; });
+    if (!had || JSON.stringify(fresh) !== JSON.stringify(had)) drawShelf(fresh);
+  }
+  function drawShelf(data) {
+    shelf = data;
     const all = shelf.find((x) => x.key === "all");
     $("firstRun").hidden = !(all && all.count === 0 && !shelf.some((x) => x.kind === "user"));
     const list = $("shelfList");
