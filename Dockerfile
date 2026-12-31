@@ -1,42 +1,50 @@
 # syntax=docker/dockerfile:1
-# ---- the libraries ----
-FROM python:3.11-slim AS build
-COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /bin/
-# git: uv sync needs it to fetch llm-caller from GitHub.
-RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
-# Compiled here, so the Pi doesn't do it at every start. Unchecked hashes keep the files the
-# same from one build to the next, so the Pi doesn't download them again.
-ENV UV_COMPILE_BYTECODE=1 \
-    PYC_INVALIDATION_MODE=UNCHECKED_HASH
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# Tapes (rust/, docs/rust-port.md): one binary serving the pages, the streams and the rip
+# queue. The Python beside it is the reference the parity harness checks against; none of
+# it is in the image.
 
-# ---- the app ----
-FROM python:3.11-slim
-# ffmpeg: required by yt-dlp audio extraction.
-# libchromaprint-tools: provides `fpcalc` for acoustic-fingerprint dedup.
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools \
-    && rm -rf /var/lib/apt/lists/* \
-    && python -m compileall -q --invalidation-mode unchecked-hash /usr/local/lib/python3.11
-# Deno: yt-dlp runs YouTube's player JavaScript in it to get the audio; without
-# a JS runtime YouTube answers 403 to the download. yt-dlp[default] brings the
-# scripts (yt-dlp-ejs).
+# ---------- the binary ----------
+FROM rust:1.100-bookworm AS build
+WORKDIR /src/rust
+# The dependencies first, so a change to the code doesn't build them again.
+COPY rust/Cargo.toml rust/Cargo.lock ./
+RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release --locked && rm -rf src
+COPY rust/ ./
+RUN touch src/main.rs && cargo build --release --locked && strip target/release/tapes
+
+# ---------- yt-dlp ----------
+# The standalone build (it brings its YouTube scripts), pinned and checked against the
+# release's hashes.
+FROM debian:bookworm-slim AS ytdlp
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+ARG YTDLP_VERSION=2026.12.12
+WORKDIR /dl
+RUN arch="$(uname -m)"; case "$arch" in aarch64) asset=yt-dlp_linux_aarch64 ;; *) asset=yt-dlp_linux ;; esac \
+    && base="https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION" \
+    && curl -fsSLO "$base/$asset" && curl -fsSL "$base/SHA2-256SUMS" | grep " $asset\$" | sha256sum -c - \
+    && install -m 755 "$asset" /usr/local/bin/yt-dlp
+
+# ---------- what runs ----------
+FROM debian:bookworm-slim
+# ffmpeg: yt-dlp's audio extraction and the loudness pass. libchromaprint-tools: fpcalc,
+# for the fingerprint dedup. Certificates: MusicBrainz, the feeds and YouTube over TLS.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+# Deno: yt-dlp runs YouTube's player JavaScript in it to get the audio; without a JS
+# runtime YouTube answers 403 to the download. Its heap has a ceiling: without one, solving
+# a challenge on the Pi grew until the machine was swapping (Nov 2026).
 COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
-# A ceiling on Deno's heap: without one, solving a YouTube challenge on the Pi
-# grew until the whole machine was swapping (Nov 2026). Over it, that one rip
-# fails quickly instead.
 ENV DENO_V8_FLAGS=--max-old-space-size=256
+COPY --from=ytdlp /usr/local/bin/yt-dlp /usr/local/bin/yt-dlp
 WORKDIR /app
-COPY --from=build /app/.venv .venv
-# The code last: it's all an ordinary push changes, so it's all the Pi downloads.
-COPY . .
-RUN python -m compileall -q -x '\.venv' .
-ENV FLASK_ENV=production \
-    FLASK_APP=app:create_app
+COPY static /app/static
+COPY templates /app/templates
+COPY icon.svg /app/icon.svg
+COPY --from=build /src/rust/target/release/tapes /app/tapes
+
+# Two malloc arenas, not one per thread, so memory a thread frees can be used again.
+ENV MALLOC_ARENA_MAX=2
 
 EXPOSE 5003
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --start-interval=1s CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5003 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && read -r _ code _ <&3 && [ \"$code\" = 200 ]"]
-
-# gunicorn.conf.py runs the database migrations before starting workers.
-CMD [".venv/bin/gunicorn", "app:create_app()", "-c", "gunicorn.conf.py"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --start-interval=1s CMD ["/app/tapes", "healthcheck"]
+CMD ["/app/tapes", "serve"]

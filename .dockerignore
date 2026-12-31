@@ -12,3 +12,6 @@ __pycache__/
 .claude/
 docs/
 *.bak
+rust/target/
+parity/
+tests/
