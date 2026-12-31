@@ -829,7 +829,10 @@
     if (years.length) parts.push(String(Math.min(...years)));
     if (genres.length) parts.push(genres.join(", "));
     if (discs > 1) parts.push(`${discs} discs`);
-    openTrackList(album, "albums", "Albums", parts.join(" · "));
+    const art = data.find((t) => t.has_cover);
+    const by = [...new Set(data.map((t) => t.artist).filter(Boolean))];
+    openTrackList(album, "albums", "Albums", { name: album, by: by.length > 2 ? "Various artists" : by.join(" & "),
+                                               detail: parts.join(" · "), cover: art && coverUrl(art.id) });
   }
   async function openArtistTracks(artist) {
     const tok = ++navToken;
@@ -838,10 +841,18 @@
     view = data;
     openTrackList(artist, "artists", "Artists");
   }
-  function setTapeMeta(text) {
+  // An album's header: its cover, its whole name (the bar may cut it short), the artist and the details.
+  function setTapeMeta(meta) {
     const el = $("tapeMeta");
-    el.textContent = text || "";
-    el.hidden = !text;
+    el.hidden = !meta;
+    if (!meta) { el.innerHTML = ""; return; }
+    el.innerHTML = `${coverHtml(meta.cover, ICONS.disc)}<span class="browse-meta"><span class="tape-meta-name"></span>`
+      + `<span class="browse-sub"></span><span class="browse-sub"></span></span>`;
+    coverFallback(el, ICONS.disc);
+    el.querySelector(".tape-meta-name").textContent = meta.name;
+    const [by, detail] = el.querySelectorAll(".browse-sub");
+    by.textContent = meta.by;
+    detail.textContent = meta.detail;
   }
   function openTrackList(title, parent, backLabel, meta) {
     currentTape = null;
