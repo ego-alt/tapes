@@ -267,7 +267,7 @@
       if (!because.isConnected && s.kind === "user") list.append(because, shelfSep());
       const li = document.createElement("li");
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
-      li.className = "shelf-row";
+      li.className = s.kind === "user" ? "shelf-row" : "shelf-row lead";
       li.innerHTML = `<span class="shelf-ico">${icon[s.key] || ICONS.tape}</span>
         <span class="shelf-name"></span><span class="shelf-count">${s.count}</span>`;
       li.querySelector(".shelf-name").textContent = s.name;
