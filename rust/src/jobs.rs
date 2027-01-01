@@ -184,6 +184,11 @@ fn progress(pool: &Arc<Pool>, id: i64, pct: f64, message: Option<&str>) {
 }
 
 /// Put the job's song on the job's tape, if it has one.
+/// A rip's step that has no percentage, after its title: "Holocene · tagging".
+fn step(pool: &Arc<Pool>, id: i64, title: Option<&str>, what: &str) {
+    progress(pool, id, 100.0, Some(&format!("{} · {what}", title.unwrap_or_default())));
+}
+
 /// Put a job's song on its tape: a playlist's songs in the playlist's order, however the
 /// rips finish, just before the first later one already there.
 fn link(conn: &Connection, job: &Job, track_id: i64) -> rusqlite::Result<()> {
@@ -513,8 +518,7 @@ impl Worker {
                     title = Some(name);
                 }
                 if line.starts_with("[ExtractAudio]") {
-                    let name = title.as_deref().unwrap_or_default();
-                    progress(&self.pool, job.id, 100.0, Some(&format!("{name} · converting to MP3")));
+                    step(&self.pool, job.id, title.as_deref(), "converting to MP3");
                 }
             }
         })
@@ -530,7 +534,7 @@ impl Worker {
             }
             Some(_) => {}
         }
-        progress(&self.pool, job.id, 100.0, Some(&format!("{} · tagging", title.as_deref().unwrap_or_default())));
+        step(&self.pool, job.id, title.as_deref(), "tagging");
         let mp3 = match mp3.filter(|p| p.exists()) {
             Some(p) => p,
             None => std::fs::read_dir(work)?
