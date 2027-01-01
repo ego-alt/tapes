@@ -391,12 +391,11 @@
     return row;
   }
 
-  let ripQuery = null;
   function ripSearch(r) {
     if (currentView !== "shelf") showView("shelf");   // the hits take the shelf's place
     openSlot("search");
-    slotInput.value = ripQuery = [r.artist, r.name].filter(Boolean).join(" ");
-    runSearch();
+    slotInput.value = [r.artist, r.name].filter(Boolean).join(" ");
+    runSearch(null, 0, true);
   }
 
   let slTab = "songs", slToken = 0;
@@ -2841,7 +2840,7 @@
     sidebar.classList.toggle("searching", on);
     $("hitList").hidden = !on;
   }
-  async function runSearch(kind = null, offset = 0) {
+  async function runSearch(kind = null, offset = 0, youtube = false) {
     const q = slotInput.value.trim();
     if (!q) { showHits(false); return; }
     const tok = ++hitToken;
@@ -2849,7 +2848,7 @@
     try { found = await jget(`api/search?q=${encodeURIComponent(q)}` + (kind ? `&kind=${kind}&offset=${offset}` : "")); }
     catch (e) { console.error(e); return; }
     if (tok !== hitToken || slot.dataset.mode !== "search") return;
-    renderHits(found, q, kind, offset);
+    renderHits(found, q, kind, offset, youtube);
     showHits(true);
   }
   function hitRow(kind, icon, items, i) {
@@ -2874,7 +2873,7 @@
     });
     return li;
   }
-  function renderHits(found, q, kind, offset) {
+  function renderHits(found, q, kind, offset, youtube) {
     const el = $("hitList");
     if (offset) el.querySelector(".hit-more")?.remove();
     else el.innerHTML = "";
@@ -2901,7 +2900,7 @@
       el.innerHTML = `<div class="empty-note"></div>`;
       el.firstChild.textContent = `Nothing in your library matches “${q}”.`;
     }
-    if (!offset && !kind && (!found.songs?.total || q === ripQuery)) offerYouTube(q, el);
+    if (!offset && !kind && (!found.songs?.total || youtube)) offerYouTube(q, el);
   }
   // ---------- from YouTube, when the library has no such song ----------
   // A search that finds no owned songs offers the top YouTube videos too:
