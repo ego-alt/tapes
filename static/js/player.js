@@ -2473,6 +2473,7 @@
         if (j.kind === "podcast") onPodcastJobDone(j.episode_id);
         else {
           musicCompleted = true;
+          if (j.status === "done") document.querySelectorAll(".yt-row").forEach((r) => { if (r.dataset.url === j.url) r.querySelector(".yt-state").replaceChildren(haveMark()); });
           toast(jobOutcomeText(j), j.track && j.status === "done" ? { action: "Play", onAction: () => playFromList([j.track], 0) } : undefined);
         }
       }
@@ -2920,6 +2921,7 @@
   function ytRow(v) {
     const li = document.createElement("li");
     li.className = "yt-row";
+    li.dataset.url = v.url;
     li.innerHTML = `<img class="yt-thumb" alt="" loading="lazy">`
       + `<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`
       + `<span class="yt-state"></span>`;
