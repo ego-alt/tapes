@@ -2530,6 +2530,7 @@
     if (jobs.some((j) => j.status === "queued" || j.status === "running")) openDlStream();
   }
   async function onDownloadDone() {
+    historyRows = null;
     await loadShelf();
     if (!$("tracksView").hidden) {
       const s = shelf.find((x) => x.name === $("tapeTitle").textContent);
