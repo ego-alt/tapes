@@ -100,7 +100,8 @@ fn together(conn: &Connection, uid: i64, seed_ids: &[i64]) -> rusqlite::Result<H
         &format!(
             "WITH seeds AS (SELECT played_at FROM plays WHERE user_id = ?1 AND played_at IS NOT NULL \
              AND track_id IN ({}) ORDER BY played_at DESC LIMIT 200) \
-             SELECT p.track_id, count(*) FROM seeds s JOIN plays p ON p.user_id = ?1 AND p.track_id IS NOT NULL \
+             SELECT p.track_id, count(*) FROM seeds s JOIN plays p INDEXED BY ix_plays_user_id_played_at \
+             ON p.user_id = ?1 AND p.track_id IS NOT NULL \
              AND p.played_at BETWEEN strftime('%Y-%m-%d %H:%M:%f', s.played_at, '-' || ?2) \
              AND strftime('%Y-%m-%d %H:%M:%f', s.played_at, '+' || ?2) GROUP BY p.track_id",
             id_list(seed_ids)
