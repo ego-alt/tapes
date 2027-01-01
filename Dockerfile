@@ -31,7 +31,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchrom
     && rm -rf /var/lib/apt/lists/*
 # Deno: yt-dlp runs YouTube's player JavaScript in it to get the audio; without a JS
 # runtime YouTube answers 403 to the download. The container's memory ceiling (homestack.toml)
-# bounds it: a V8 flag to cap its heap made every rip 7 s slower on the Pi.
+# bounds it.
 COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
 COPY --from=ytdlp /opt/yt-dlp /opt/yt-dlp
 ENV YTDLP=/opt/yt-dlp/yt-dlp
