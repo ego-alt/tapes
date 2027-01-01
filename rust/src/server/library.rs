@@ -3,6 +3,8 @@
 //! at.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use axum::extract::{Path, Query};
@@ -220,15 +222,65 @@ pub async fn because(s: Session) -> Result<Response, Abort> {
     Ok(ok_json(&rows))
 }
 
+/// One shortlist as the history ranks it: artist, name, plays, recordings, the first play, owned.
+type Ranked = Vec<(String, String, i64, i64, String, bool)>;
+
+/// A user's ranked history for one tab, and how much of it they own, as of a linking pass.
+struct Listening {
+    rows: Ranked,
+    coverage: Value,
+    generation: u64,
+    at: Instant,
+}
+
+type ByUserTab = HashMap<(i64, &'static str), Arc<Listening>>;
+
+static LISTENING: LazyLock<Mutex<ByUserTab>> = LazyLock::new(Default::default);
+
+/// The ranking reads every imported play, so it's kept until plays are linked again, or an hour
+/// has passed (the import runs outside the app).
+fn listening(db: &rusqlite::Connection, uid: i64, tab: &'static str) -> rusqlite::Result<Arc<Listening>> {
+    let generation = linking::generation();
+    let fresh = |l: &&Arc<Listening>| l.generation == generation && l.at.elapsed() < Duration::from_secs(3600);
+    if let Some(l) = LISTENING.lock().unwrap().get(&(uid, tab)).filter(fresh) {
+        return Ok(l.clone());
+    }
+    let (name, extra) = if tab == "albums" { ("album", " AND coalesce(p.album, '') != ''") } else { ("title", "") };
+    let rows: Ranked = rows(
+        db,
+        &format!(
+            "SELECT coalesce(p.artist, ''), coalesce(p.{name}, ''), count(*), count(DISTINCT p.source_id), \
+             min(p.played_at), sum(p.track_id IS NOT NULL) > 0 FROM plays p WHERE p.user_id = ?1 \
+             AND p.source = 'spotify' AND p.kind = 'song'{extra} GROUP BY 1, 2 ORDER BY 3 DESC"
+        ),
+        [uid],
+        tuple,
+    )?;
+    let (plays, owned, songs, songs_owned): (i64, i64, i64, i64) = one(
+        db,
+        "SELECT count(*), coalesce(sum(track_id IS NOT NULL), 0), count(DISTINCT source_id), \
+         count(DISTINCT CASE WHEN track_id IS NOT NULL THEN source_id END) FROM plays \
+         WHERE user_id = ?1 AND source = 'spotify' AND kind = 'song'",
+        [uid],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?
+    .unwrap_or((0, 0, 0, 0));
+    let coverage = json!({"pct": if plays > 0 { owned * 100 / plays } else { 0 }, "songs": songs, "owned_songs": songs_owned});
+    let l = Arc::new(Listening { rows, coverage, generation, at: Instant::now() });
+    LISTENING.lock().unwrap().insert((uid, tab), l.clone());
+    Ok(l)
+}
+
 /// The shortlist: what your imported listening history says you play, ranked, with what you
 /// own marked and what you've dismissed left out. `tab` is songs or albums, `owned=0` asks
 /// for only what you don't have, `limit` how many rows, `coverage=1` how much you own in all.
 pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort> {
-    let tab = args.get("tab").map(String::as_str).unwrap_or("songs");
-    if !matches!(tab, "songs" | "albums") {
-        return Err(Abort::says(StatusCode::BAD_REQUEST, "The tab is songs or albums."));
-    }
-    let unowned = if args.get("owned").map(String::as_str) == Some("0") { " HAVING sum(p.track_id IS NOT NULL) = 0" } else { "" };
+    let tab = match args.get("tab").map(String::as_str).unwrap_or("songs") {
+        "songs" => "songs",
+        "albums" => "albums",
+        _ => return Err(Abort::says(StatusCode::BAD_REQUEST, "The tab is songs or albums.")),
+    };
+    let unowned = args.get("owned").map(String::as_str) == Some("0");
     let limit = int_arg(&args, "limit").unwrap_or(200).clamp(1, 1000) as usize;
     let dismissed: HashSet<String> = rows(
         &s.db,
@@ -238,50 +290,20 @@ pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort>
     )?
     .into_iter()
     .collect();
-    let (name, extra) = if tab == "albums" { ("album", " AND coalesce(p.album, '') != ''") } else { ("title", "") };
-    let found: Vec<(String, String, i64, i64, String, i64)> = rows(
-        &s.db,
-        &format!(
-            "SELECT coalesce(p.artist, ''), coalesce(p.{name}, ''), count(*), count(DISTINCT p.source_id), \
-             min(p.played_at), sum(p.track_id IS NOT NULL) FROM plays p WHERE p.user_id = ?1 \
-             AND p.source = 'spotify' AND p.kind = 'song'{extra} GROUP BY 1, 2{unowned} ORDER BY 3 DESC LIMIT 2000"
-        ),
-        [s.user.id],
-        tuple,
-    )?;
-    let mut out: Vec<Value> = Vec::new();
-    for (artist, name, plays, songs, first, owned) in found {
-        if dismissed.contains(&linking::dismiss_key(&artist, &name)) {
-            continue;
-        }
-        out.push(json!({
-            "artist": artist,
-            "name": name,
-            "plays": plays,
-            "songs": songs,
-            "since": first.get(..4).unwrap_or(""),
-            "owned": owned > 0,
-        }));
-        if out.len() >= limit {
-            break;
-        }
+    let l = listening(&s.db, s.user.id, tab)?;
+    let out: Vec<Value> = l
+        .rows
+        .iter()
+        .filter(|(artist, name, .., owned)| !(unowned && *owned) && !dismissed.contains(&linking::dismiss_key(artist, name)))
+        .take(limit)
+        .map(|(artist, name, plays, songs, first, owned)| {
+            json!({"artist": artist, "name": name, "plays": plays, "songs": songs, "since": first.get(..4).unwrap_or(""), "owned": owned})
+        })
+        .collect();
+    if args.get("coverage").map(String::as_str) == Some("1") {
+        return Ok(ok_json(&json!({"coverage": l.coverage, "rows": out})));
     }
-    if args.get("coverage").map(String::as_str) != Some("1") {
-        return Ok(ok_json(&json!({"rows": out})));
-    }
-    let (plays, owned, songs, songs_owned): (i64, i64, i64, i64) = one(
-        &s.db,
-        "SELECT count(*), coalesce(sum(track_id IS NOT NULL), 0), count(DISTINCT source_id), \
-         count(DISTINCT CASE WHEN track_id IS NOT NULL THEN source_id END) FROM plays \
-         WHERE user_id = ?1 AND source = 'spotify' AND kind = 'song'",
-        [s.user.id],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
-    )?
-    .unwrap_or((0, 0, 0, 0));
-    Ok(ok_json(&json!({
-        "coverage": {"pct": if plays > 0 { owned * 100 / plays } else { 0 }, "songs": songs, "owned_songs": songs_owned},
-        "rows": out,
-    })))
+    Ok(ok_json(&json!({"rows": out})))
 }
 
 /// "Have it": a shortlist row you already have, out of the shortlist for good.
