@@ -1192,14 +1192,11 @@
       (t.title + " " + t.artist + " " + t.album).toLowerCase().includes(q)) : view);
   }
 
-  // ---------- phone layout: library first, the tape held on its side ----------
+  // ---------- phone layout: library first, the deck slides up over it ----------
   const phoneQuery = window.matchMedia("(max-width: 640px)");
   const isMobile = () => phoneQuery.matches;
-  // On a phone the deck is the tape, held on its side: its left to right runs
-  // down the screen, and its down is the screen's left.
   const holding = () => isMobile() && app.classList.contains("deck-open");
-  const along = (r, e) => holding() ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
-  const heldDelta = (dx, dy) => holding() ? [dy, -dx] : [dx, dy];
+  const along = (r, e) => (e.clientX - r.left) / r.width;
   // Whether the cassette is on screen: what moves on it stops when it isn't.
   const deckShown = () => !document.hidden && (!isMobile() || app.classList.contains("deck-open"));
   const deckSeen = () => { reels.seen(); DeckFX.meter.wake(); };
@@ -2449,7 +2446,7 @@
 
   // ---------- swipes ----------
   // On the tape: left or right skips to the next or previous song, up opens
-  // Up Next, and down puts a held tape back. On the mini player: up lifts it.
+  // Up Next, and down puts the phone's deck away. On the mini player: up opens it.
   const main = document.querySelector(".main");
   const SWIPE = 60, CLOSE = 110;
   let touch = null;
@@ -2461,16 +2458,16 @@
   }, { passive: true });
   main.addEventListener("touchmove", (e) => {
     if (!touch) return;
-    const p = e.touches[0], [dx, dy] = heldDelta(p.clientX - touch.x, p.clientY - touch.y);
+    const p = e.touches[0], dx = p.clientX - touch.x, dy = p.clientY - touch.y;
     if (!touch.axis && Math.hypot(dx, dy) > 10) touch.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
     if (touch.axis === "y" && dy > 0 && holding()) {
       main.classList.add("dragging");
-      main.style.setProperty("--drag", `${dy}px`);   // the tape follows the finger down
+      main.style.setProperty("--drag", `${dy}px`);   // the deck follows the finger down
     }
   }, { passive: true });
   main.addEventListener("touchend", (e) => {
     if (!touch) return;
-    const p = e.changedTouches[0], [dx, dy] = heldDelta(p.clientX - touch.x, p.clientY - touch.y);
+    const p = e.changedTouches[0], dx = p.clientX - touch.x, dy = p.clientY - touch.y;
     const fast = Math.abs(dy) / (performance.now() - touch.t) > 0.6;
     if (main.classList.contains("dragging")) {
       swiped = true;
@@ -2491,8 +2488,8 @@
     touch = null;
   }, { passive: true });
   // ---------- full-screen tape: the tape is the control ----------
-  // With just the tape on screen (held, on its side, or after tapping the
-  // tape) there are no buttons:
+  // On the phone's deck, or with just the tape on screen (on its side, or after tapping the
+  // tape) the tape itself takes:
   //   tap it                      play / pause
   //   swipe left / right          next / previous song (above)
   //   press and hold a side       rewind / fast-forward while held

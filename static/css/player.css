@@ -233,17 +233,14 @@
 @media (hover: none) { .q-btn { opacity: 1; } }
 
 @media (max-width: 640px) {
-    /* Held, the tape is as large as the screen allows, with only the time
-       along its foot (an episode keeps its keys, for the speed). */
-    .deck { max-width: none; gap: var(--space-2); }
-    .deck { --foot: 64px; }   /* room for the time along its foot */
-    .deck.is-episode { --foot: 120px; }   /* and an episode's keys */
-    .cassette { max-width: none; height: min(calc(100vw - var(--foot)), calc((100dvh - 48px) * 206 / 330)); }
-    .controls { width: auto; align-self: stretch; gap: var(--space-1); }
-    .deck:not(.is-episode) .transport { display: none; }
-    /* Up Next comes up out of the foot with a swipe up, and only then shows. */
-    .upnext:not(.expanded) { opacity: 0; pointer-events: none; }
-    .queue-list { max-height: calc(100vw - 120px); }
+    /* The tape runs edge to edge, its time and keys under it, Up Next at the foot. */
+    .deck { max-width: none; width: 100%; gap: var(--space-5); margin-bottom: 40px; }
+    .cassette { max-width: none; width: 100vw; height: auto; }
+    .controls { width: calc(100vw - 2 * var(--space-5)); }
+    .deck:not(.is-episode) .transport > button { width: 76px; }
+    .transport > button { height: 52px; }
+    .upnext { left: var(--space-4); width: auto; }
+    .queue-list { max-height: 50dvh; }
     .q-drag, .q-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
 

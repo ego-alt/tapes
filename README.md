@@ -8,7 +8,7 @@ A personal music and podcast player for the home stack, built around a cassette:
 
 ## What it does
 
-- **On the phone**: a mini player; tap it and the tape turns on its side to fill the screen. Tap to play or pause, swipe for next or previous, hold a side to rewind or fast-forward, swipe up for Up Next, down to put it back, shake to shuffle.
+- **On the phone**: a mini player; tap it and the deck slides up, the tape as wide as the screen with its keys and Up Next under it. Tap to play or pause, swipe for next or previous, hold a side to rewind or fast-forward, swipe up for Up Next, down to put it back, shake to shuffle.
 - **Plays** gapless, at one loudness (EBU R128). When a list runs out, related songs follow; radio on an artist or album keeps to it.
 - **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and fingerprint. Tags are cleaned by rules, then the stack's model; covers come from MusicBrainz.
 - **Podcasts** from RSS feeds and YouTube channels, checked every six hours.

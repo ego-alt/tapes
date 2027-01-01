@@ -656,14 +656,13 @@ body {
 .form-card .confirm-slot { margin: 0; padding-inline: 0 var(--space-1); }   /* inside a form: a slot within the form's well */
 .toast-action { background: none; border: 0; color: var(--color-accent); font: inherit; font-weight: 600; cursor: pointer; padding: var(--space-1) var(--space-2); min-height: 32px; }
 
-/* Dragging the held tape moves only it: nothing under it restyles. */
+/* Dragging the open deck moves only it: nothing under it restyles. */
 @property --drag { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
 /* Phone overrides come last so they win over the base rules above. */
 /* ---- Phones: library first, deck as a full-screen "now playing" ----
  * The library fills the screen with a mini-player pinned to the bottom; tapping
- * it lifts the tape out and turns it on its side to fill the screen, like
- * picking up a cassette (.app.deck-open). A swipe down puts it back. */
+ * it slides the deck up over the library (.app.deck-open). A swipe down puts it back. */
 @media (max-width: 640px) {
     .sidebar,
     .app.nav-collapsed .sidebar {
@@ -677,37 +676,22 @@ body {
         padding-left: env(safe-area-inset-left);
         padding-right: env(safe-area-inset-right);
     }
-    /* The held tape: the deck is the screen turned a quarter, so its top runs
-       down the right edge. */
     .main {
         position: fixed;
-        left: 50%;
-        top: 50%;
+        inset: 0;
         z-index: 35;
-        width: 100dvh;
-        height: 100vw;
-        padding: env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) env(safe-area-inset-top);
+        padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
         background: var(--color-depth-3);
-        transform: translate(-50%, -50%) translateY(40dvh) rotate(0deg) scale(0.2) translateY(0);
-        opacity: 0;
+        transform: translateY(100%);
         visibility: hidden;
-        transition: transform var(--dur-quick) ease-in, opacity var(--dur-quick) ease-in, visibility 0s var(--dur-quick);
+        transition: transform var(--dur-quick) ease-in, visibility 0s var(--dur-quick);
     }
     .app.deck-open .main {
-        transform: translate(-50%, -50%) translateY(0) rotate(90deg) scale(1) translateY(var(--drag, 0px));
-        opacity: 1;
+        transform: translateY(var(--drag, 0px));
         visibility: visible;
-        transition: transform var(--dur-lift) var(--ease-slot), opacity var(--dur-quick) ease;
+        transition: transform var(--dur-lift) var(--ease-slot);
     }
-    .main.dragging { transition: none; }   /* swiping the tape down: it follows the finger */
-    /* The rest of the screen goes dark behind it, and stays still while it turns. */
-    .app::after {
-        content: ""; position: fixed; inset: 0; z-index: 34; pointer-events: none;
-        background: var(--color-depth-3);
-        opacity: 0;
-        transition: opacity var(--dur-quick) ease;
-    }
-    .app.deck-open::after { opacity: 1; }
+    .main.dragging { transition: none; }   /* swiping the deck down: it follows the finger */
     @media (prefers-reduced-motion: reduce) { .main { transition: none; } }
     .nav-toggle { display: none; }
 

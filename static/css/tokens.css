@@ -28,7 +28,7 @@
     /* Motion */
     --dur-base: 0.12s;
     --dur-quick: 140ms;                             /* a notice, the tape put back */
-    --dur-lift: 240ms;                              /* a phone picking the tape up, turning it on its side */
+    --dur-lift: 240ms;                              /* the phone's deck sliding up */
     --ease-slot: cubic-bezier(0.2, 0.8, 0.2, 1);    /* quick start, soft landing */
 
     /* Near-black, never pure black: the wells and drawers step down from it to black. */
