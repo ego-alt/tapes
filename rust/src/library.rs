@@ -267,8 +267,9 @@ pub fn new_tape(conn: &Connection, uid: i64, name: &str) -> rusqlite::Result<i64
         .query_row(params![uid, name], |r| r.get(0))
 }
 
-/// Put a song at the end of a tape unless it's on it already. Whether it went on.
-pub fn place_on_tape(conn: &Connection, pid: i64, track_id: i64) -> rusqlite::Result<bool> {
+/// Put a song on a tape, at `at` (the rest move down) or the end, unless it's on it already.
+/// Whether it went on.
+pub fn place_on_tape(conn: &Connection, pid: i64, track_id: i64, at: Option<i64>) -> rusqlite::Result<bool> {
     let (on, last) = one(
         conn,
         "SELECT count(*) FILTER (WHERE track_id = ?2), max(position) FROM playlist_tracks WHERE playlist_id = ?1",
@@ -279,9 +280,12 @@ pub fn place_on_tape(conn: &Connection, pid: i64, track_id: i64) -> rusqlite::Re
     if on > 0 {
         return Ok(false);
     }
+    if let Some(at) = at {
+        conn.execute("UPDATE playlist_tracks SET position = position + 1 WHERE playlist_id = ?1 AND position >= ?2", params![pid, at])?;
+    }
     conn.execute(
         "INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)",
-        params![pid, track_id, last.unwrap_or(0) + 1],
+        params![pid, track_id, at.unwrap_or(last.unwrap_or(0) + 1)],
     )?;
     Ok(true)
 }

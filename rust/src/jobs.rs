@@ -178,10 +178,24 @@ fn progress(pool: &Arc<Pool>, id: i64, pct: f64, message: Option<&str>) {
 }
 
 /// Put the job's song on the job's tape, if it has one.
+/// Put a job's song on its tape: a playlist's songs in the playlist's order, however the
+/// rips finish, just before the first later one already there.
 fn link(conn: &Connection, job: &Job, track_id: i64) -> rusqlite::Result<()> {
-    if let Some(pid) = job.playlist_id {
-        place_on_tape(conn, pid, track_id)?;
-    }
+    let Some(pid) = job.playlist_id else { return Ok(()) };
+    let later: Option<i64> = match job.playlist_index {
+        None => None,
+        Some(index) => one(
+            conn,
+            "SELECT min(pt.position) FROM playlist_tracks pt JOIN download_jobs j \
+             ON j.track_id = pt.track_id AND j.playlist_id = pt.playlist_id \
+             WHERE pt.playlist_id = ?1 AND j.playlist_index > ?2 \
+             AND j.source_playlist = (SELECT source_playlist FROM download_jobs WHERE id = ?3)",
+            params![pid, index, job.id],
+            |r| r.get(0),
+        )?
+        .flatten(),
+    };
+    place_on_tape(conn, pid, track_id, later)?;
     Ok(())
 }
 
@@ -754,5 +768,36 @@ pub async fn retry_loop(config: Arc<Config>, pool: Arc<Pool>) {
             Err(e) => eprintln!("retrying missed rips failed: {e:#}"),
         }
         tokio::time::sleep(Duration::from_secs(600)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_playlist_keeps_its_order_however_its_rips_finish() {
+        let conn = crate::db::open(Path::new(":memory:")).unwrap();
+        conn.execute_batch(include_str!("schema.sql")).unwrap();
+        conn.execute_batch(
+            "INSERT INTO users (id, username) VALUES (1, 'you');
+             INSERT INTO playlists (id, user_id, name) VALUES (1, 1, 'Mix');
+             INSERT INTO tracks (id, file_path, title) VALUES (9, '/t/9.mp3', 'a'), (1, '/t/1.mp3', 'b'), (2, '/t/2.mp3', 'c'), (3, '/t/3.mp3', 'd');
+             INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (1, 9, 1);",
+        )
+        .unwrap();
+        let source = Some(Playlist { id: "PL1".into(), ..Default::default() });
+        for index in 1..=3 {
+            let url = format!("https://www.youtube.com/watch?v={index}");
+            let job = NewJob { user_id: 1, url: &url, kind: "music", playlist_id: Some(1), source_playlist: source.as_ref(), playlist_index: Some(index), ..Default::default() };
+            add(&conn, &job).unwrap();
+        }
+        for (id, track) in [(3, 3), (1, 1), (2, 2)] {
+            let job = Job { id, kind: "music".into(), url: String::new(), playlist_id: Some(1), episode_id: None, source: None, playlist_index: Some(id) };
+            link(&conn, &job, track).unwrap();
+            finish(&conn, id, "added", "", Some(track)).unwrap();
+        }
+        let order: Vec<i64> = rows(&conn, "SELECT track_id FROM playlist_tracks WHERE playlist_id = 1 ORDER BY position", [], |r| r.get(0)).unwrap();
+        assert_eq!(order, [9, 1, 2, 3]);
     }
 }

@@ -79,7 +79,7 @@ pub async fn add_to_tape(Id(pid): Id, s: Session, headers: HeaderMap, body: Byte
         None => None,
     }
     .or_404_says("That song isn't in the library any more.")?;
-    let added = library::place_on_tape(&s.db, pid, track_id)?;
+    let added = library::place_on_tape(&s.db, pid, track_id, None)?;
     Ok(ok_json(&json!({"added": added, "tape": name})))
 }
 
