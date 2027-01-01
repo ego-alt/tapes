@@ -403,9 +403,12 @@ async fn cover_for(tags: &Tags) -> Option<Vec<u8>> {
     art::fetch_cover(&artist, &album).await
 }
 
+/// yt-dlp set to save a link's audio as V0 MP3, encoded at LAME's own default effort
+/// (ffmpeg's is slower: 2.5 s more a song on the Pi for the same file).
 fn ytdlp_audio(proxy: &str) -> tokio::process::Command {
     let mut cmd = tokio::process::Command::new(youtube::ytdlp());
-    cmd.args(["-x", "--audio-format", "mp3", "--audio-quality", "0", "--no-playlist", "--newline", "--proxy", proxy]);
+    cmd.args(["-x", "--audio-format", "mp3", "--audio-quality", "0", "--no-playlist", "--newline", "--proxy", proxy])
+        .args(["--postprocessor-args", "ExtractAudio:-compression_level 5"]);
     cmd
 }
 
