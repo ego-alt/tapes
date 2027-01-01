@@ -555,9 +555,12 @@ impl Worker {
         )?;
         if self.config.audio_analysis {
             let rel = dest.strip_prefix(&self.config.music_dir)?.to_string_lossy().into_owned();
-            if let Err(e) = audio::analyze_new(&self.pool, &self.config, tid, &rel).await {
-                eprintln!("measuring {rel} failed: {e:#}");
-            }
+            let (pool, config) = (self.pool.clone(), self.config.clone());
+            tokio::spawn(async move {
+                if let Err(e) = audio::analyze_new(&pool, &config, tid, &rel).await {
+                    eprintln!("measuring {rel} failed: {e:#}");
+                }
+            });
         }
         let title: String = db.query_row("SELECT title FROM tracks WHERE id = ?1", [tid], |r| r.get(0))?;
         link(&db, job, tid)?;
