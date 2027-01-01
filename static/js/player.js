@@ -2466,7 +2466,7 @@
   function jobLine(j) {
     const m = j.message, pct = Math.round(j.progress);
     if (j.status === "queued") return [m ? `${m} · ${j.url}` : `Waiting… ${j.url}`, false];
-    if (j.kind === "podcast" || m === "downloading") return [`Downloading · ${pct}%`, false];
+    if (j.kind === "podcast") return [`Downloading · ${pct}%`, false];
     if (!m) return ["Finding the audio…", true];
     return pct < 100 ? [`${m} · ${pct}%`, false] : [m, true];
   }

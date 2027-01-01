@@ -505,7 +505,7 @@ impl Worker {
                 && pct as i64 != last
             {
                 last = pct as i64;
-                progress(&self.pool, job.id, pct, title.is_none().then_some("downloading"));
+                progress(&self.pool, job.id, pct, None);
             }
             if let Some(m) = caps(re!(r"\[(?:ExtractAudio|download)\] Destination: (.+)"), line) {
                 let path = PathBuf::from(group(&m, 1).trim());
