@@ -2,6 +2,7 @@
 //! searches, and the library metadata pass.
 
 use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
@@ -9,6 +10,7 @@ use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, params};
+use tokio::task::AbortHandle;
 use serde_json::{Value, json};
 
 use super::library::int_arg;
@@ -82,6 +84,10 @@ fn rip_marks(conn: &Connection, uid: i64, url: &str) -> rusqlite::Result<(bool, 
     Ok((owned, queued))
 }
 
+/// Each user's YouTube search in flight: a newer one stops it, yt-dlp and all, so searches
+/// typed over each other don't run side by side on the Pi.
+static SEARCHING: LazyLock<Mutex<HashMap<i64, AbortHandle>>> = LazyLock::new(Default::default);
+
 /// Videos on YouTube matching `q` (nothing downloaded): links to rip, and the channel each
 /// came from, to follow as a show. Each result also says whether that video is already
 /// owned or already queued to rip, so a search can offer the right thing to do.
@@ -93,9 +99,15 @@ pub async fn youtube_search(s: Session, Query(args): Query<HashMap<String, Strin
     let limit = int_arg(&args, "limit").unwrap_or(10).clamp(1, 20) as usize;
     let (app, uid) = (s.app.clone(), s.user.id);
     drop(s);
-    let mut results = youtube::search(&query, limit)
-        .await
-        .ok_or_else(|| Abort::says(StatusCode::BAD_GATEWAY, "Couldn't search YouTube. Try again later."))?;
+    let task = tokio::spawn(async move { youtube::search(&query, limit).await });
+    if let Some(older) = SEARCHING.lock().unwrap().insert(uid, task.abort_handle()) {
+        older.abort();
+    }
+    let mut results = match task.await {
+        Ok(Some(found)) => found,
+        Err(e) if e.is_cancelled() => return Err(Abort::says(StatusCode::CONFLICT, "A newer search took its place.")),
+        _ => return Err(Abort::says(StatusCode::BAD_GATEWAY, "Couldn't search YouTube. Try again later.")),
+    };
     let db = app.pool.get()?;
     for v in &mut results {
         if let Some(url) = v["url"].as_str() {
