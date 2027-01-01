@@ -287,7 +287,6 @@
     because.after(history);
     fillHistory(history);
   }
-  // Drawn afresh with the shelf, so they follow what you've played since.
   async function fillBecause(box) {
     const rows = await jget("api/because").catch(() => []);
     if (!rows.length || !box.isConnected) return;

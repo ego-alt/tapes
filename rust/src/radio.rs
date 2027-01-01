@@ -16,7 +16,7 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use crate::clock::{db_stamp, now};
-use crate::db::{id_list, rows};
+use crate::db::{id_list, rows, tuple};
 use crate::library::{LIVE, by_ids};
 
 const SESSION_MINUTES: i64 = 45;
@@ -189,23 +189,24 @@ fn most<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
     counts.into_iter().find(|c| c.1 == top).map(|c| c.0.to_string())
 }
 
-/// Up to two rows, drawn afresh each time: the artist played most in your last plays (the
+/// Up to two rows, drawn again with each play: the artist played most in your last plays (the
 /// latest first among equals), and the album most played by anyone else, each with songs
 /// that go with it but aren't its own.
 pub fn because(conn: &Connection, uid: i64, limit: usize) -> rusqlite::Result<Vec<(String, Vec<Value>)>> {
-    let plays: Vec<i64> = rows(
+    let recent: Vec<(i64, i64)> = rows(
         conn,
-        "SELECT track_id FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL \
+        "SELECT id, track_id FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL \
          ORDER BY played_at DESC LIMIT ?2",
         params![uid, LATELY_PLAYS],
-        |r| r.get(0),
+        tuple,
     )?;
+    let (ids, plays): (Vec<i64>, Vec<i64>) = recent.into_iter().unzip();
     let heard = Listening::read(conn, uid)?;
     let by_id: HashMap<i64, &Song> = heard.songs.iter().map(|s| (s.id, s)).collect();
     let lately: Vec<&Song> = plays.iter().filter_map(|id| by_id.get(id).copied()).collect();
     let artist = most(lately.iter().map(|s| s.artist.as_str()));
     let album = most(lately.iter().filter(|s| Some(&s.artist) != artist.as_ref()).map(|s| s.album.as_str()));
-    let mut chance = Chance::fresh();
+    let mut chance = Chance::seeded(&format!("{uid}:{}", ids.first().unwrap_or(&0)));
     let mut out = Vec::new();
     for (seed, of) in [(artist, true), (album, false)] {
         let Some(seed) = seed else { continue };
