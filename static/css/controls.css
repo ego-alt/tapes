@@ -15,10 +15,6 @@
 .btn:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: 2px; }
 .btn-ghost, .btn-act { border-radius: 0; }   /* words, not boxes: a square focus ring like the slots */
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary   { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
-.btn-primary:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
-.btn-secondary { background: transparent; border-color: var(--color-border); color: var(--color-text-secondary); }
-.btn-secondary:hover:not(:disabled) { background: var(--color-highlight-soft); border-color: var(--color-border); color: var(--color-text-primary); }
 .btn-ghost     { background: transparent; border-color: transparent; color: var(--color-text-muted); padding: var(--space-2); }
 .btn-ghost:hover:not(:disabled) { color: var(--color-text-primary); }
 /* An action in words, in the accent (Save, Discard): for slots and forms in wells,
