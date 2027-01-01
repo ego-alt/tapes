@@ -8,6 +8,7 @@ port = 5003
 data = "/app/instance"
 folders = ["music"]
 files = ["music"]
+memory = 1024
 
 [env]
 MUSIC_DIR = "/data/music"
