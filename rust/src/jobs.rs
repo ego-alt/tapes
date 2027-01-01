@@ -29,6 +29,8 @@ use crate::tags::{self, Field, Tags};
 use crate::text::{Shown, caps, filled, group, re, reconcile_artist, shown, stem, sub};
 use crate::{art, audio, fingerprint, mp3, net, podcasts, run, scan, youtube};
 
+/// Rips at a time: each keeps about one of the Pi's four cores busy.
+const WORKERS: usize = 2;
 const RIP_STALL: Duration = Duration::from_secs(600);
 const PAUSE_RETRY: Duration = Duration::from_secs(60);
 const RIP_GENERIC: &str = "Couldn't rip that link. It may be private, region-locked or not a video.";
@@ -119,7 +121,10 @@ pub fn start(
     {
         let _ = send.send(id);
     }
-    tokio::spawn(work(Worker { config, pool }, queued));
+    let queued = Arc::new(tokio::sync::Mutex::new(queued));
+    for _ in 0..WORKERS {
+        tokio::spawn(work(Worker { config: config.clone(), pool: pool.clone() }, queued.clone()));
+    }
     Ok(())
 }
 
@@ -138,8 +143,9 @@ struct Job {
     playlist_index: Option<i64>,
 }
 
-async fn work(w: Worker, mut queued: UnboundedReceiver<i64>) {
-    while let Some(id) = queued.recv().await {
+async fn work(w: Worker, queued: Arc<tokio::sync::Mutex<UnboundedReceiver<i64>>>) {
+    loop {
+        let Some(id) = queued.lock().await.recv().await else { break };
         if let Err(e) = w.process(id).await {
             eprintln!("job {id} failed: {e:#}");
             let message =
