@@ -30,7 +30,7 @@
     : `<span class="browse-cover browse-cover--blank">${icon}</span>`;
   const coverFallback = (el, icon) =>
     el.querySelector("img")?.addEventListener("error", (e) => { e.target.outerHTML = coverHtml(null, icon); });
-  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const plural = (n, word) => `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
   // A cover by its own link (kept for good; small for list rows), else by the song's id.
   const coverOf = (r, small) => r.cover && r.cover + (small ? "/small" : "");
   const artUrl = (t, small) => t.kind === "episode"
@@ -328,7 +328,7 @@
     head.className = "because-head";
     head.textContent = "From your history, not owned";
     box.appendChild(head);
-    data.rows.forEach((r) => box.appendChild(slRow(r, "div")));
+    data.rows.forEach((r) => box.appendChild(slRow(r)));
     const more = document.createElement("div");
     more.className = "hit-more";
     more.tabIndex = 0;
@@ -339,15 +339,28 @@
   }
   // A shortlist row's second line: the artist, how much it's played, and (in the
   // full list) how many recordings that is and since when.
-  const num = (x) => x.toLocaleString("en-US");
-  const playsOf = (r) => `${num(r.plays)} ${r.plays === 1 ? "play" : "plays"}`;
-  const playLine = (r) => [r.artist, playsOf(r)].filter(Boolean).join(" · ");
-  const fullLine = (r) => [playLine(r), `${num(r.songs)} ${r.songs === 1 ? "song" : "songs"}`, r.since && `since ${r.since}`]
-    .filter(Boolean).join(" · ");
+  const playLine = (r) => [r.artist, plural(r.plays, "play")].filter(Boolean).join(" · ");
+  const fullLine = (r) => [playLine(r), plural(r.songs, "song"), r.since && `since ${r.since}`].filter(Boolean).join(" · ");
+  // What a row says you already have, and the button that rips what you don't.
+  function haveMark() {
+    const have = document.createElement("span");
+    have.className = "have";
+    have.title = "In your library";
+    have.innerHTML = ICONS.check;
+    return have;
+  }
+  function ripBtn(onClick) {
+    const rip = document.createElement("button");
+    rip.type = "button";
+    rip.className = "btn btn-act";
+    rip.textContent = "Rip";
+    rip.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
+    return rip;
+  }
 
   // One shortlist row: the shelf's is short, the full list's is ranked, with "Have it".
-  function slRow(r, tag, rank) {
-    const row = document.createElement(tag);
+  function slRow(r, rank) {
+    const row = document.createElement(rank ? "li" : "div");
     row.className = "browse-row sl-row";
     row.innerHTML = (rank ? `<span class="sl-rank"></span>` : "")
       + `${coverHtml(null, ICONS.note)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
@@ -355,21 +368,12 @@
     row.querySelector(".browse-name").textContent = r.name;
     row.querySelector(".browse-sub").textContent = rank ? fullLine(r) : playLine(r);
     if (r.owned) {
-      const have = document.createElement("span");
-      have.className = "sl-have";
-      have.title = "In your library";
-      have.innerHTML = ICONS.check;
-      row.appendChild(have);
+      row.appendChild(haveMark());
       return row;
     }
     const acts = document.createElement("span");
     acts.className = "sl-acts";
-    const rip = document.createElement("button");
-    rip.type = "button";
-    rip.className = "btn btn-act";
-    rip.textContent = "Rip";
-    rip.addEventListener("click", (e) => { e.stopPropagation(); ripSearch(r); });
-    acts.appendChild(rip);
+    acts.appendChild(ripBtn(() => ripSearch(r)));
     if (rank) {
       const dismiss = document.createElement("button");
       dismiss.type = "button";
@@ -403,19 +407,17 @@
     try { data = await jget(`api/shortlist?tab=${slTab}&coverage=1`); }
     catch (e) { console.error(e); toast(errText(e, "Couldn't load the shortlist.")); return; }
     if (tok !== slToken) return;
-    const meter = $("slMeter"), cov = data.coverage;
-    meter.hidden = false;
-    meter.innerHTML = `<span class="sl-meter-bar"><span class="sl-meter-fill"></span></span><span class="sl-meter-text"></span>`;
-    meter.querySelector(".sl-meter-fill").style.width = `${cov.pct}%`;
-    meter.querySelector(".sl-meter-text").textContent =
-      `${cov.pct}% of your listening owned · ${num(cov.songs)} songs played · ${num(cov.owned_songs)} in your library`;
+    const cov = data.coverage;
+    $("slMeterFill").style.width = `${cov.pct}%`;
+    $("slMeterText").textContent =
+      `${cov.pct}% of your listening owned · ${plural(cov.songs, "song")} played · ${cov.owned_songs.toLocaleString("en-US")} in your library`;
     const el = $("shortlistList");
     el.innerHTML = "";
     if (!data.rows.length) {
       el.innerHTML = `<div class="empty-note"></div>`;
       el.firstChild.textContent = "No imported listening history.";
     }
-    data.rows.forEach((r, i) => el.appendChild(slRow(r, "li", i + 1)));
+    data.rows.forEach((r, i) => el.appendChild(slRow(r, i + 1)));
     showView("shortlist");
   }
 
@@ -2882,18 +2884,18 @@
     if (!el.children.length) {
       el.innerHTML = `<div class="empty-note"></div>`;
       el.firstChild.textContent = `Nothing matches “${q}”.`;
-      offerYouTube(q, el);
     }
+    if (!offset && !kind && !found.songs?.total) offerYouTube(q, el);
   }
-  // ---------- from YouTube, when the library has nothing ----------
-  // A search that finds no owned music offers the top YouTube videos instead:
+  // ---------- from YouTube, when the library has no such song ----------
+  // A search that finds no owned songs offers the top YouTube videos too:
   // a click rips one through the same path the rip slot uses.
   async function offerYouTube(q, el) {
     const tok = hitToken;
     let vids;
     try { vids = await jget(`api/youtube/search?q=${encodeURIComponent(q)}&limit=6`); }
     catch (_) { return; }   // YouTube unreachable: the empty note stands on its own
-    if (!vids.length || tok !== hitToken || slot.dataset.mode !== "search" || slotInput.value.trim() !== q) return;
+    if (!vids.length || tok !== hitToken || slot.dataset.mode !== "search") return;
     const head = document.createElement("li");
     head.className = "hit-head";
     head.textContent = "From YouTube";
@@ -2911,17 +2913,11 @@
     li.querySelector(".browse-sub").textContent = [v.channel, v.duration && fmt(v.duration)].filter(Boolean).join(" · ");
     const state = li.querySelector(".yt-state");
     if (v.owned) {
-      state.className = "yt-state owned";
-      state.innerHTML = ICONS.check;
-      state.title = "In your library";
+      state.appendChild(haveMark());
     } else if (v.queued) {
       state.textContent = "Queued";
     } else {
-      const rip = document.createElement("button");
-      rip.className = "btn btn-act";
-      rip.textContent = "Rip";
-      rip.addEventListener("click", async (e) => {
-        e.stopPropagation();
+      const rip = ripBtn(async () => {
         const msg = await startRip(v.url);
         if (msg) { toast(msg); return; }
         state.textContent = "Queued";

@@ -376,8 +376,6 @@ body {
     flex-shrink: 0; display: flex; align-items: center;
     font-size: var(--text-xs); color: var(--color-text-muted);
 }
-.yt-state.owned { color: var(--color-accent); }
-.yt-state.owned svg { width: 18px; height: 18px; }
 .browse-cover {
     width: 38px; height: 38px; flex-shrink: 0;
     border-radius: var(--radius-sm); object-fit: cover;
@@ -414,11 +412,10 @@ body {
 /* ---- the shortlist: history rows on the shelf, and the full ranked list ---- */
 .history { list-style: none; padding-block: var(--space-1); }
 .sl-row { cursor: default; }
-.sl-row .btn { flex-shrink: 0; }
 .sl-rank { width: 18px; flex-shrink: 0; text-align: center; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-text-muted); }
 .sl-acts { display: flex; align-items: center; gap: var(--space-1); flex-shrink: 0; }
-.sl-have { flex-shrink: 0; display: flex; color: var(--color-accent); }
-.sl-have svg { width: 18px; height: 18px; }
+.have { flex-shrink: 0; display: flex; color: var(--color-accent); }
+.have svg { width: 18px; height: 18px; }
 .sl-meter { display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); }
 .sl-meter-bar { flex: 0 0 64px; height: 4px; border-radius: var(--radius-pill); background: var(--color-bg-inset); overflow: hidden; }
 .sl-meter-fill { display: block; height: 100%; background: var(--color-accent); }
