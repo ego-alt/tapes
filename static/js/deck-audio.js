@@ -20,6 +20,9 @@
  * that frame's time, so playing stays gapless; a stretch skipped over is fetched
  * when playing reaches it.
  *
+ * Fetching. A song starts streaming in only while the deck plays, so a page
+ * opened on a paused song fetches none of it.
+ *
  * Times and durations are per song, so player.js keeps reading currentTime
  * and duration as before. Anything this can't do (no MSE, no gapless info, an
  * error) falls back to a plain element load for that song. Podcasts play on
@@ -82,7 +85,8 @@
       if (this.mode !== "mse" || !this.seg) { this.el.currentTime = v; return; }
       const len = this.seg.t1 - this.seg.t0;
       const target = this.seg.t0 + Math.min(Math.max(0, v), Math.max(0, len - 0.05));
-      if (this._missing(target)) this._jump(target);
+      if (!this.sb) this.seg.from = target;   // not open yet: the stream starts there
+      else if (this._missing(target)) this._jump(target);
       this.music.currentTime = target;
       this._scheduleBoundary();
     }
@@ -150,7 +154,7 @@
                started: false, appended: false, from: t0 };
     }
 
-    _open(track, url, opts, { startAt = 0, autoplay = false, fresh = false } = {}) {
+    _open(track, url, opts, { fresh = false } = {}) {
       this._reset();
       if (!mseSupported() || !gaplessOk(track)) { this._openPlain(track, url, opts); return; }
       const gen = this.gen;
@@ -164,14 +168,7 @@
           this.sb = ms.addSourceBuffer(MSE_TYPE);
         } catch (_) { this._openPlain(track, url, opts); return; }
         this._applyGain(seg, 0);
-        this._append(seg, gen).then(() => {
-          if (gen !== this.gen) return;
-          if (startAt) this.currentTime = startAt;
-          if (autoplay) this.play().catch(() => {});
-        });
-      }, { once: true });
-      this.music.addEventListener("loadedmetadata", () => {
-        if (gen === this.gen && startAt) this.currentTime = startAt;
+        if (seg.from > seg.t0) this._jump(seg.from); else this._append(seg, gen);
       }, { once: true });
       if (fresh) this.dispatchEvent(new Event("emptied"));
     }
@@ -230,6 +227,7 @@
           // otherwise be only what's arrived).
           if (this.ms.readyState === "open" && !(this.ms.duration >= seg.t1)) this.ms.duration = seg.t1;
         }, gen);
+        while (this.music.paused && gen === this.gen && !signal.aborted) await once(this.music, "play");
         for await (const chunk of Resume.chunks(seg.url, { signal, start: from.byte })) {
           await this._appendChunk(chunk, seg, gen, signal);
         }

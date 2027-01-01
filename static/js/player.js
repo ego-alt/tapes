@@ -2621,12 +2621,7 @@
     baseQueue = queue.slice();
     qi = idx;
     loadCurrent(false);   // episode resume is handled inside loadCurrent
-    if (cur.kind !== "episode") {
-      audio.addEventListener("loadedmetadata", function once() {
-        audio.currentTime = ps.position || 0;
-        audio.removeEventListener("loadedmetadata", once);
-      });
-    }
+    if (cur.kind !== "episode") audio.currentTime = ps.position || 0;
   }
 
   // ---------- events ----------
