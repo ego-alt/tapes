@@ -222,35 +222,36 @@ pub async fn because(s: Session) -> Result<Response, Abort> {
 
 /// The shortlist: what your imported listening history says you play, ranked, with what you
 /// own marked and what you've dismissed left out. `tab` is songs or albums, `owned=0` asks
-/// for only what you don't have, `limit` how many rows.
+/// for only what you don't have, `limit` how many rows, `coverage=1` how much you own in all.
 pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let tab = args.get("tab").map(String::as_str).unwrap_or("songs");
     if !matches!(tab, "songs" | "albums") {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "The tab is songs or albums."));
     }
-    let unowned = args.get("owned").map(String::as_str) == Some("0");
-    let limit = int_arg(&args, "limit").filter(|n| *n > 0).unwrap_or(200).clamp(1, 1000) as usize;
-    let dismissed: HashSet<String> =
-        rows(&s.db, "SELECT kind || '|' || key FROM dismissals WHERE user_id = ?1", [s.user.id], |r| r.get(0))?
-            .into_iter()
-            .collect();
+    let unowned = if args.get("owned").map(String::as_str) == Some("0") { " HAVING sum(p.track_id IS NOT NULL) = 0" } else { "" };
+    let limit = int_arg(&args, "limit").unwrap_or(200).clamp(1, 1000) as usize;
+    let dismissed: HashSet<String> = rows(
+        &s.db,
+        "SELECT key FROM dismissals WHERE user_id = ?1 AND kind = ?2",
+        rusqlite::params![s.user.id, tab],
+        |r| r.get(0),
+    )?
+    .into_iter()
+    .collect();
     let (name, extra) = if tab == "albums" { ("album", " AND coalesce(p.album, '') != ''") } else { ("title", "") };
     let found: Vec<(String, String, i64, i64, String, i64)> = rows(
         &s.db,
         &format!(
             "SELECT coalesce(p.artist, ''), coalesce(p.{name}, ''), count(*), count(DISTINCT p.source_id), \
              min(p.played_at), sum(p.track_id IS NOT NULL) FROM plays p WHERE p.user_id = ?1 \
-             AND p.source = 'spotify' AND p.kind = 'song'{extra} GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 2000"
+             AND p.source = 'spotify' AND p.kind = 'song'{extra} GROUP BY 1, 2{unowned} ORDER BY 3 DESC LIMIT 2000"
         ),
         [s.user.id],
         tuple,
     )?;
     let mut out: Vec<Value> = Vec::new();
     for (artist, name, plays, songs, first, owned) in found {
-        if unowned && owned > 0 {
-            continue;
-        }
-        if dismissed.contains(&format!("{tab}|{}", linking::dismiss_key(&artist, &name))) {
+        if dismissed.contains(&linking::dismiss_key(&artist, &name)) {
             continue;
         }
         out.push(json!({
@@ -265,7 +266,10 @@ pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort>
             break;
         }
     }
-    let (plays, owned, songs, songs_owned) = one(
+    if args.get("coverage").map(String::as_str) != Some("1") {
+        return Ok(ok_json(&json!({"rows": out})));
+    }
+    let (plays, owned, songs, songs_owned): (i64, i64, i64, i64) = one(
         &s.db,
         "SELECT count(*), coalesce(sum(track_id IS NOT NULL), 0), count(DISTINCT source_id), \
          count(DISTINCT CASE WHEN track_id IS NOT NULL THEN source_id END) FROM plays \
@@ -275,13 +279,7 @@ pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort>
     )?
     .unwrap_or((0, 0, 0, 0));
     Ok(ok_json(&json!({
-        "coverage": {
-            "plays": plays,
-            "owned": owned,
-            "pct": if plays > 0 { owned * 100 / plays } else { 0 },
-            "songs": songs,
-            "owned_songs": songs_owned,
-        },
+        "coverage": {"pct": if plays > 0 { owned * 100 / plays } else { 0 }, "songs": songs, "owned_songs": songs_owned},
         "rows": out,
     })))
 }
@@ -290,7 +288,7 @@ pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort>
 pub async fn dismiss(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let data = json_body(&headers, &body)?;
     let kind = text_field(&data, "kind").unwrap_or_default();
-    if kind != "songs" && kind != "albums" {
+    if !matches!(kind.as_str(), "songs" | "albums") {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Dismiss a song or an album."));
     }
     let name = text_field(&data, "name").unwrap_or_default();

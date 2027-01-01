@@ -400,7 +400,7 @@
     const tok = ++slToken;
     closeSlot();
     let data;
-    try { data = await jget(`api/shortlist?tab=${slTab}`); }
+    try { data = await jget(`api/shortlist?tab=${slTab}&coverage=1`); }
     catch (e) { console.error(e); toast(errText(e, "Couldn't load the shortlist.")); return; }
     if (tok !== slToken) return;
     const meter = $("slMeter"), cov = data.coverage;
