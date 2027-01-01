@@ -93,12 +93,15 @@ pub async fn youtube_search(s: Session, Query(args): Query<HashMap<String, Strin
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Say what to search for."));
     }
     let limit = int_arg(&args, "limit").unwrap_or(10).clamp(1, 20) as usize;
+    let (app, uid) = (s.app.clone(), s.user.id);
+    drop(s);
     let mut results = youtube::search(&query, limit)
         .await
         .ok_or_else(|| Abort::says(StatusCode::BAD_GATEWAY, "Couldn't search YouTube. Try again later."))?;
+    let db = app.pool.get()?;
     for v in &mut results {
         if let Some(id) = v["id"].as_str() {
-            let (owned, queued) = rip_marks(&s.db, s.user.id, id)?;
+            let (owned, queued) = rip_marks(&db, uid, id)?;
             v["owned"] = json!(owned);
             v["queued"] = json!(queued);
         }
