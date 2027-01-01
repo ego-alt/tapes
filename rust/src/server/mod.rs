@@ -62,7 +62,7 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     if config.audio_analysis {
         tokio::spawn(crate::audio::backfill(pool.clone(), config.clone()));
     }
-    crate::linking::relink_soon(pool.clone());
+    tokio::spawn(crate::linking::relink(pool.clone()));
     let app = Arc::new(App { pool, jobs, config, templates, static_version });
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     axum::serve(listener, router(app)).with_graceful_shutdown(shutdown()).await?;

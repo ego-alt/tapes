@@ -561,8 +561,7 @@ impl Worker {
         }
         let title: String = db.query_row("SELECT title FROM tracks WHERE id = ?1", [tid], |r| r.get(0))?;
         link(&db, job, tid)?;
-        let pool = self.pool.clone();
-        tokio::task::spawn_blocking(move || pool.get().map(|conn| crate::linking::relink(&conn))).await??;
+        crate::linking::relink(self.pool.clone()).await;
         Ok(finish(&db, job.id, "added", &title, Some(tid))?)
     }
 
@@ -747,7 +746,7 @@ pub async fn retry_loop(config: Arc<Config>, pool: Arc<Pool>) {
             Ok(0) => {}
             Ok(n) => {
                 eprintln!("asked the model again about {n} missed rip(s)");
-                crate::linking::relink_soon(pool.clone());
+                crate::linking::relink(pool.clone()).await;
             }
             Err(e) => eprintln!("retrying missed rips failed: {e:#}"),
         }

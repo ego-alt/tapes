@@ -5,7 +5,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 
 use rusqlite::{Connection, params};
 
@@ -101,42 +100,12 @@ fn closest(found: &[usize], library: &[Song], length_ms: Option<i64>) -> Option<
     (fits.len() == 1).then(|| fits[0])
 }
 
-static PENDING: AtomicBool = AtomicBool::new(false);
-static LINKED: AtomicU64 = AtomicU64::new(0);
-static RUNNING: AtomicBool = AtomicBool::new(false);
-
-/// Link in the background, one pass at a time: calls made while a pass runs fold into one more.
-pub fn relink_soon(pool: Arc<Pool>) {
-    PENDING.store(true, SeqCst);
-    if RUNNING.swap(true, SeqCst) {
-        return;
-    }
-    tokio::task::spawn_blocking(move || loop {
-        while PENDING.swap(false, SeqCst) {
-            if let Ok(conn) = pool.get() {
-                relink(&conn);
-            }
-        }
-        RUNNING.store(false, SeqCst);
-        if !PENDING.load(SeqCst) || RUNNING.swap(true, SeqCst) {
-            break;
-        }
-    });
-}
-
-/// How many passes have linked plays: what's read from the links is stale once it moves on.
-pub fn generation() -> u64 {
-    LINKED.load(SeqCst)
-}
-
 /// Link the Spotify plays of songs now in the library, and say so in the log.
-pub fn relink(conn: &Connection) {
-    match link_spotify(conn) {
+pub async fn relink(pool: Arc<Pool>) {
+    let linked = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> { Ok(link_spotify(&*pool.get()?)?) }).await;
+    match linked.unwrap_or_else(|e| Err(e.into())) {
         Ok(0) => {}
-        Ok(n) => {
-            LINKED.fetch_add(1, SeqCst);
-            eprintln!("linked {n} spotify plays to library songs");
-        }
+        Ok(n) => eprintln!("linked {n} spotify plays to library songs"),
         Err(e) => eprintln!("spotify linking failed: {e}"),
     }
 }
