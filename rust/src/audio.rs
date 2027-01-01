@@ -87,12 +87,11 @@ pub fn settle_album(conn: &Connection, config: &Config, album: &str) -> rusqlite
     Ok(())
 }
 
-/// A freshly ripped song: measure it, then settle its album.
-pub async fn analyze_new(pool: &Arc<Pool>, config: &Config, id: i64, file_path: &str) -> anyhow::Result<()> {
-    if let Some(album) = analyze(pool, config, id, file_path).await? {
-        settle_album(&*pool.get()?, config, &album)?;
-    }
-    Ok(())
+static WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+/// Wake the measurer: a song was added that it hasn't measured.
+pub fn measure_soon() {
+    WAKE.notify_one();
 }
 
 /// Claim one unmeasured song, so two workers never measure the same one.
@@ -117,8 +116,8 @@ fn claim_next(conn: &Connection) -> rusqlite::Result<Option<(i64, String)>> {
     }
 }
 
-/// Measure every song that hasn't been, a few at a time, forever (hand-added files are
-/// picked up on the next pass); albums are settled once a pass ends.
+/// Measure every song that hasn't been, a few at a time, forever: a pass every ten minutes
+/// (hand-added files) or when woken (a rip); albums are settled once a pass ends.
 pub async fn backfill(pool: Arc<Pool>, config: Arc<Config>) {
     loop {
         let mut albums = std::collections::BTreeSet::new();
@@ -141,6 +140,6 @@ pub async fn backfill(pool: Arc<Pool>, config: Arc<Config>) {
                 }
             }
         }
-        tokio::time::sleep(Duration::from_secs(600)).await;
+        let _ = tokio::time::timeout(Duration::from_secs(600), WAKE.notified()).await;
     }
 }
