@@ -21,8 +21,7 @@ WORKDIR /dl
 RUN arch="$(uname -m)"; case "$arch" in aarch64) name=yt-dlp_linux_aarch64 ;; *) name=yt-dlp_linux ;; esac \
     && base="https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION" \
     && curl -fsSLO "$base/$name.zip" && curl -fsSL "$base/SHA2-256SUMS" | grep " $name.zip\$" | sha256sum -c - \
-    && unzip -q "$name.zip" -d /opt/yt-dlp && chmod 755 "/opt/yt-dlp/$name" \
-    && ln -s "/opt/yt-dlp/$name" /usr/local/bin/yt-dlp
+    && unzip -q "$name.zip" -d /opt/yt-dlp && mv "/opt/yt-dlp/$name" /opt/yt-dlp/yt-dlp && chmod 755 /opt/yt-dlp/yt-dlp
 
 # ---------- what runs ----------
 FROM debian:bookworm-slim
@@ -36,7 +35,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchrom
 COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
 ENV DENO_V8_FLAGS=--max-old-space-size=256
 COPY --from=ytdlp /opt/yt-dlp /opt/yt-dlp
-COPY --from=ytdlp /usr/local/bin/yt-dlp /usr/local/bin/yt-dlp
+ENV YTDLP=/opt/yt-dlp/yt-dlp
 WORKDIR /app
 COPY static /app/static
 COPY templates /app/templates
