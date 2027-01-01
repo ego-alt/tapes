@@ -2940,7 +2940,7 @@
         state.textContent = "Queued";
       });
       state.appendChild(rip);
-      li.addEventListener("click", () => rip.click());
+      li.addEventListener("click", () => { if (rip.isConnected) rip.click(); });
     }
     return li;
   }
