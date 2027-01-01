@@ -1,19 +1,21 @@
 //! The library's reads: the shelf, a list's songs, albums and artists, search, what you
-//! played, and the shelf's "Because you played".
+//! played, the shelf's "Because you played", and the shortlist your listening history points
+//! at.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use axum::body::Bytes;
 use axum::extract::{Path, Query};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use chrono::{NaiveDate, TimeZone, Utc};
 use serde_json::{Value, json};
 
-use super::{Abort, Found, Session, ok_json};
+use super::{Abort, Found, Session, json_body, ok_json, text_field};
 use crate::clock::{db_stamp, parse_db};
 use crate::db::{id_list, one, rows, tuple};
 use crate::library::{self, LIVE, SINGLE, SORTS, by_ids, sorted, tracks};
-use crate::{radio, search, text};
+use crate::{linking, radio, search, text};
 
 pub type Args = Query<HashMap<String, String>>;
 
@@ -216,4 +218,89 @@ pub async fn because(s: Session) -> Result<Response, Abort> {
         .map(|(seed, tracks)| json!({"seed": seed, "tracks": tracks}))
         .collect();
     Ok(ok_json(&rows))
+}
+
+/// The shortlist: what your imported listening history says you play, ranked, with what you
+/// own marked and what you've dismissed left out. `tab` is songs or albums, `owned=0` asks
+/// for only what you don't have, `limit` how many rows.
+pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort> {
+    let tab = args.get("tab").map(String::as_str).unwrap_or("songs");
+    if !matches!(tab, "songs" | "albums") {
+        return Err(Abort::says(StatusCode::BAD_REQUEST, "The tab is songs or albums."));
+    }
+    let unowned = args.get("owned").map(String::as_str) == Some("0");
+    let limit = int_arg(&args, "limit").filter(|n| *n > 0).unwrap_or(200).clamp(1, 1000) as usize;
+    let dismissed: HashSet<String> =
+        rows(&s.db, "SELECT kind || '|' || key FROM dismissals WHERE user_id = ?1", [s.user.id], |r| r.get(0))?
+            .into_iter()
+            .collect();
+    let (name, extra) = if tab == "albums" { ("album", " AND coalesce(p.album, '') != ''") } else { ("title", "") };
+    let found: Vec<(String, String, i64, i64, String, i64)> = rows(
+        &s.db,
+        &format!(
+            "SELECT coalesce(p.artist, ''), coalesce(p.{name}, ''), count(*), count(DISTINCT p.source_id), \
+             min(p.played_at), sum(p.track_id IS NOT NULL) FROM plays p WHERE p.user_id = ?1 \
+             AND p.source = 'spotify' AND p.kind = 'song'{extra} GROUP BY 1, 2 ORDER BY 3 DESC LIMIT 2000"
+        ),
+        [s.user.id],
+        tuple,
+    )?;
+    let mut out: Vec<Value> = Vec::new();
+    for (artist, name, plays, songs, first, owned) in found {
+        if unowned && owned > 0 {
+            continue;
+        }
+        if dismissed.contains(&format!("{tab}|{}", linking::dismiss_key(&artist, &name))) {
+            continue;
+        }
+        out.push(json!({
+            "artist": artist,
+            "name": name,
+            "plays": plays,
+            "songs": songs,
+            "since": first.get(..4).unwrap_or(""),
+            "owned": owned > 0,
+        }));
+        if out.len() >= limit {
+            break;
+        }
+    }
+    let (plays, owned, songs, songs_owned) = one(
+        &s.db,
+        "SELECT count(*), coalesce(sum(track_id IS NOT NULL), 0), count(DISTINCT source_id), \
+         count(DISTINCT CASE WHEN track_id IS NOT NULL THEN source_id END) FROM plays \
+         WHERE user_id = ?1 AND source = 'spotify' AND kind = 'song'",
+        [s.user.id],
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+    )?
+    .unwrap_or((0, 0, 0, 0));
+    Ok(ok_json(&json!({
+        "coverage": {
+            "plays": plays,
+            "owned": owned,
+            "pct": if plays > 0 { owned * 100 / plays } else { 0 },
+            "songs": songs,
+            "owned_songs": songs_owned,
+        },
+        "rows": out,
+    })))
+}
+
+/// "Have it": a shortlist row you already have, out of the shortlist for good.
+pub async fn dismiss(s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
+    let data = json_body(&headers, &body)?;
+    let kind = text_field(&data, "kind").unwrap_or_default();
+    if kind != "songs" && kind != "albums" {
+        return Err(Abort::says(StatusCode::BAD_REQUEST, "Dismiss a song or an album."));
+    }
+    let name = text_field(&data, "name").unwrap_or_default();
+    if name.is_empty() {
+        return Err(Abort::says(StatusCode::BAD_REQUEST, "Which one?"));
+    }
+    let artist = text_field(&data, "artist").unwrap_or_default();
+    s.db.execute(
+        "INSERT OR IGNORE INTO dismissals (user_id, kind, key) VALUES (?1, ?2, ?3)",
+        rusqlite::params![s.user.id, kind, linking::dismiss_key(&artist, &name)],
+    )?;
+    Ok(ok_json(&json!({"ok": true})))
 }

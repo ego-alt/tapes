@@ -17,6 +17,7 @@ mod images;
 mod jobs;
 mod json;
 mod library;
+mod linking;
 mod links;
 mod llm;
 mod metadata;

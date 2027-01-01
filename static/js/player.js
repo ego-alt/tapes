@@ -97,6 +97,7 @@
     [() => !$("tracksView").hidden, () => $("backBtn").click()],
     [() => !$("browseView").hidden, () => $("browseBack").click()],
     [() => !$("episodesView").hidden, () => $("epBack").click()],
+    [() => !$("shortlistView").hidden, () => $("slBack").click()],
   ];
   let historyLive = false, historyDepth = 0, ignoredPops = 0;
   function syncHistory() {
@@ -279,6 +280,12 @@
     });
     if (!because.isConnected) list.appendChild(because);
     fillBecause(because);
+    // The top of the shortlist, right where you look: what you play that you don't own.
+    const history = document.createElement("li");
+    history.className = "history";
+    history.hidden = true;
+    because.after(history);
+    fillHistory(history);
   }
   // The rows are the same all day, so one fetch serves every shelf drawn while the page is open.
   let becauseRows = null;
@@ -307,6 +314,122 @@
       box.append(head, cards);
     });
     box.hidden = false;
+  }
+
+  // ---------- the shortlist: your history, ranked, with what you own marked ----------
+  // The shelf's box and the full list read the same rows; Rip opens the search slot
+  // pre-filled, so a song you play but don't own is one tap from being ripped.
+  let historyRows = null;
+  async function fillHistory(box) {
+    const data = await (historyRows ||= jget("api/shortlist?tab=songs&owned=0&limit=5").catch(() => null));
+    if (!data?.rows?.length || !box.isConnected) return;
+    box.innerHTML = `<div class="shelf-sep" aria-hidden="true"></div>`;
+    const head = document.createElement("div");
+    head.className = "because-head";
+    head.textContent = "From your history, not owned";
+    box.appendChild(head);
+    data.rows.forEach((r) => {
+      const row = document.createElement("div");
+      row.className = "browse-row sl-row";
+      row.innerHTML = `${coverHtml(null, ICONS.note)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
+      row.querySelector(".browse-name").textContent = r.name;
+      row.querySelector(".browse-sub").textContent = playLine(r);
+      const rip = document.createElement("button");
+      rip.type = "button";
+      rip.className = "btn btn-act";
+      rip.textContent = "Rip";
+      rip.addEventListener("click", (e) => { e.stopPropagation(); ripSearch(r); });
+      row.appendChild(rip);
+      box.appendChild(row);
+    });
+    const more = document.createElement("div");
+    more.className = "hit-more";
+    more.tabIndex = 0;
+    more.textContent = "Full shortlist ›";
+    more.addEventListener("click", () => openShortlist());
+    box.appendChild(more);
+    box.hidden = false;
+  }
+  // A shortlist row's second line: the artist, how much it's played, and (in the
+  // full list) how many recordings that is and since when.
+  const num = (x) => x.toLocaleString("en-US");
+  const playsOf = (r) => `${num(r.plays)} ${r.plays === 1 ? "play" : "plays"}`;
+  const playLine = (r) => [r.artist, playsOf(r)].filter(Boolean).join(" · ");
+  const fullLine = (r) => [playLine(r), `${num(r.songs)} ${r.songs === 1 ? "song" : "songs"}`, r.since && `since ${r.since}`]
+    .filter(Boolean).join(" · ");
+
+  function ripSearch(r) {
+    if (currentView !== "shelf") showView("shelf");   // the hits take the shelf's place
+    openSlot("search");
+    slotInput.value = [r.artist, r.name].filter(Boolean).join(" ");
+    runSearch();
+  }
+
+  let slTab = "songs", slToken = 0;
+  async function openShortlist() {
+    const tok = ++slToken;
+    closeSlot();
+    let data;
+    try { data = await jget(`api/shortlist?tab=${slTab}`); }
+    catch (e) { console.error(e); toast(errText(e, "Couldn't load the shortlist.")); return; }
+    if (tok !== slToken) return;
+    const meter = $("slMeter"), cov = data.coverage;
+    meter.hidden = false;
+    meter.innerHTML = `<span class="sl-meter-bar"><span class="sl-meter-fill"></span></span><span class="sl-meter-text"></span>`;
+    meter.querySelector(".sl-meter-fill").style.width = `${cov.pct}%`;
+    meter.querySelector(".sl-meter-text").textContent =
+      `${cov.pct}% of your listening owned · ${num(cov.songs)} songs played · ${num(cov.owned_songs)} in your library`;
+    const el = $("shortlistList");
+    el.innerHTML = "";
+    if (!data.rows.length) {
+      el.innerHTML = `<div class="empty-note"></div>`;
+      el.firstChild.textContent = "Nothing here yet — your history shapes this list as you play.";
+    }
+    data.rows.forEach((r, i) => {
+      const li = document.createElement("li");
+      li.className = "browse-row sl-row";
+      li.innerHTML = `<span class="sl-rank"></span>${coverHtml(null, ICONS.note)}`;
+      li.querySelector(".sl-rank").textContent = i + 1;
+      const meta = document.createElement("span");
+      meta.className = "browse-meta";
+      const name = document.createElement("span");
+      name.className = "browse-name";
+      name.textContent = r.name;
+      const sub = document.createElement("span");
+      sub.className = "browse-sub";
+      sub.textContent = fullLine(r);
+      meta.append(name, sub);
+      li.appendChild(meta);
+      if (r.owned) {
+        const have = document.createElement("span");
+        have.className = "sl-have";
+        have.title = "In your library";
+        have.innerHTML = ICONS.check;
+        li.appendChild(have);
+      } else {
+        const acts = document.createElement("span");
+        acts.className = "sl-acts";
+        const rip = document.createElement("button");
+        rip.type = "button";
+        rip.className = "btn btn-act";
+        rip.textContent = "Rip";
+        rip.addEventListener("click", (e) => { e.stopPropagation(); ripSearch(r); });
+        const dismiss = document.createElement("button");
+        dismiss.type = "button";
+        dismiss.className = "btn btn-ghost";
+        dismiss.textContent = "Have it";
+        dismiss.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          try { await jsend("api/dismiss", "POST", { kind: slTab, artist: r.artist, name: r.name }); }
+          catch (err) { console.error(err); toast(errText(err, "Couldn't take it off the list.")); return; }
+          li.remove();
+        });
+        acts.append(rip, dismiss);
+        li.appendChild(acts);
+      }
+      el.appendChild(li);
+    });
+    showView("shortlist");
   }
 
   // ---------- top-level Music / Podcasts mode ----------
@@ -434,9 +557,9 @@
   // Going into a list, a dark slot opens under the tapped row with the list in it;
   // row and slot rise until the row clicks into the bar. Back runs in reverse.
   // Drawn with copies on a stage over the sidebar.
-  const LIST_TITLE = { tracks: "tapeTitle", browse: "browseTitle", episodes: "showTitle" };
-  const LIST_VIEW = { tracks: "tracksView", browse: "browseView", episodes: "episodesView" };
-  const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList" };
+  const LIST_TITLE = { tracks: "tapeTitle", browse: "browseTitle", episodes: "showTitle", shortlist: "slTitle" };
+  const LIST_VIEW = { tracks: "tracksView", browse: "browseView", episodes: "episodesView", shortlist: "shortlistView" };
+  const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList", shortlist: "shortlistList" };
   let currentView = "shelf", currentShown = "shelf", pending = null;
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const motionOff = () => reducedMotion() || !Element.prototype.animate;
@@ -691,10 +814,11 @@
     $("tracksView").hidden = name !== "tracks";
     $("podcastsView").hidden = name !== "podcasts";
     $("episodesView").hidden = name !== "episodes";
+    $("shortlistView").hidden = name !== "shortlist";
     // Inside a tape, a browse list or a show, its own bar replaces the library's.
     sidebar.classList.toggle("in-list", name in LIST_VIEW);
     // Depth: each level in is a step darker.
-    sidebar.dataset.depth = name === "browse" || name === "episodes" ? 1
+    sidebar.dataset.depth = name === "browse" || name === "episodes" || name === "shortlist" ? 1
       : name === "tracks" ? (trackParent === "albums" || trackParent === "artists" ? 2 : 1) : 0;
     if (sidebar.classList.contains("in-list")) closeSlot();
     const back = scrollMem[scrollKey(name)], list = $(LIST_ID[name]);
@@ -2782,6 +2906,13 @@
     if (e.key === "Enter") { e.preventDefault(); saveEdit(); }
   });
   $("epBack").addEventListener("click", () => showView("podcasts"));
+  $("slBack").addEventListener("click", () => showView("shelf"));
+  [...$("slTabs").children].forEach((b) =>
+    b.addEventListener("click", () => {
+      slTab = b.dataset.t;
+      [...$("slTabs").children].forEach((x) => x.classList.toggle("active", x === b));
+      openShortlist();
+    }));
   [...$("epFilter").children].forEach((b) =>
     b.addEventListener("click", () => {
       epFilter = b.dataset.f;

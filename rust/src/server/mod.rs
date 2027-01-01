@@ -62,6 +62,18 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     if config.audio_analysis {
         tokio::spawn(crate::audio::backfill(pool.clone(), config.clone()));
     }
+    {
+        let pool = pool.clone();
+        tokio::spawn(async move {
+            let Ok(conn) = pool.get() else { return };
+            match tokio::task::spawn_blocking(move || crate::linking::link_spotify(&conn)).await {
+                Ok(Ok(n)) if n > 0 => eprintln!("linked {n} spotify plays to library songs"),
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => eprintln!("spotify linking failed: {e}"),
+                Err(e) => eprintln!("spotify linking failed: {e}"),
+            }
+        });
+    }
     let app = Arc::new(App { pool, jobs, config, templates, static_version });
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     axum::serve(listener, router(app)).with_graceful_shutdown(shutdown()).await?;
@@ -98,6 +110,8 @@ fn router(app: Shared) -> Router {
         .route("/api/search", get(library::search_library))
         .route("/api/plays/summary", get(library::plays_summary))
         .route("/api/because", get(library::because))
+        .route("/api/shortlist", get(library::shortlist))
+        .route("/api/dismiss", post(library::dismiss))
         .route("/api/podcast/add", post(podcasts::add))
         .route("/api/podcast/shows", get(podcasts::shows).post(podcasts::create_show))
         .route("/api/podcast/shows/{id}", delete(podcasts::delete_show))

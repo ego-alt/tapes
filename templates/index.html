@@ -123,6 +123,20 @@
         <ul class="shelf-list" id="browseList"></ul>
       </div>
 
+      <!-- the shortlist: your streaming history, ranked, with what you own marked -->
+      <div class="shortlist-view" id="shortlistView" hidden>
+        <div class="list-bar">
+          <button class="bar-btn back-btn" id="slBack" type="button" aria-label="Back to Tapes"><span class="ico" data-icon="chevronLeft"></span></button>
+          <div class="tape-title" id="slTitle">Shortlist</div>
+        </div>
+        <div class="tabs" id="slTabs">
+          <button class="tab active" data-t="songs">Songs</button>
+          <button class="tab" data-t="albums">Albums</button>
+        </div>
+        <div class="sl-meter" id="slMeter" hidden></div>
+        <ul class="shelf-list" id="shortlistList"></ul>
+      </div>
+
       <!-- Phones: what's playing, always in reach while browsing; tap (or swipe up) to open the deck. -->
       <div class="mini" id="mini" hidden>
         <div class="mini-progress" aria-hidden="true"><div class="mini-fill" id="miniFill"></div></div>

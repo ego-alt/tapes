@@ -50,8 +50,8 @@ CREATE TABLE IF NOT EXISTS playlists (
 -- Every listen: in Tapes, or before it elsewhere (a Spotify export, brought in by a script
 -- outside the app). track_id is the library song. A play without one (a song not in the
 -- library, or no longer, an episode, an audiobook chapter) names what was played itself.
--- Nothing in the app links it later, if the song arrives. The app counts the plays with a
--- track_id.
+-- The app links the imported ones to library songs as it starts and after each rip. The app
+-- counts the plays with a track_id.
 CREATE TABLE IF NOT EXISTS plays (
 	id INTEGER NOT NULL, 
 	user_id INTEGER NOT NULL, 
@@ -68,6 +68,14 @@ CREATE TABLE IF NOT EXISTS plays (
 	UNIQUE (user_id, source, source_id, played_at), 
 	FOREIGN KEY(user_id) REFERENCES users (id), 
 	FOREIGN KEY(track_id) REFERENCES tracks (id)
+);
+-- Shortlist rows you've said you already have ("Have it"): out of the shortlist for good.
+CREATE TABLE IF NOT EXISTS dismissals (
+	user_id INTEGER NOT NULL, 
+	kind VARCHAR NOT NULL, 
+	key VARCHAR NOT NULL, 
+	PRIMARY KEY (user_id, kind, key), 
+	FOREIGN KEY(user_id) REFERENCES users (id)
 );
 CREATE TABLE IF NOT EXISTS shows (
 	id INTEGER NOT NULL, 

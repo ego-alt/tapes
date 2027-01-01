@@ -559,6 +559,9 @@ impl Worker {
         let title: String = db.query_row("SELECT title FROM tracks WHERE id = ?1", [tid], |r| r.get(0))?;
         finish(&db, job.id, "added", &title, Some(tid))?;
         link(&db, job, tid)?;
+        if let Err(e) = crate::linking::link_spotify(&db) {
+            eprintln!("spotify linking failed: {e}");
+        }
         Ok(())
     }
 
