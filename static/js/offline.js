@@ -54,7 +54,7 @@ window.Offline = (() => {
   }
 
   // ---------- filling the cache ----------
-  let running = null, again = false;
+  let running = null, again = false, coming = [];   // coming: the queue's next songs, while it plays
   // Bring down what's wanted and not here, and let go of what's here and not wanted.
   function fill() {
     if (!supported) return Promise.resolve(null);
@@ -70,7 +70,7 @@ window.Offline = (() => {
         Object.keys(state.songs).map(Number).forEach((id) => { if (!want.has(id)) delete state.songs[id]; });
         save();
         changed();
-        const first = saving() ? [] : state.ahead.slice(0, AHEAD);
+        const first = saving() ? [] : coming;
         const asked = wanted();
         const todo = [...new Set([...first, ...asked])].filter((id) => !here.has(id)).map((id) => ["song", id]).concat([
                       ...Object.keys(state.episodes).map(Number).filter((id) => !hereEp.has(id)).map((id) => ["ep", id])]);
@@ -180,10 +180,11 @@ window.Offline = (() => {
       follow(key, state.tapes[key].name, tracks);
       if (state.tapes[key].ids.join() !== before) { save(); fill(); }
     },
-    // The songs coming up in the queue, next first: brought down ahead of time.
+    // The songs coming up in the queue, next first, while it plays: brought down ahead of time.
     ahead(tracks) {
       const ids = tracks.filter((t) => t && t.kind !== "episode").slice(0, AHEAD).map((t) => t.id);
-      if (!supported || !ids.length || ids.every((id, i) => state.ahead[i] === id)) return;
+      if (!supported || !ids.length || ids.join() === coming.join()) return;
+      coming = ids;
       remember(tracks.slice(0, AHEAD));
       state.ahead = [...new Set([...ids, ...state.ahead])].slice(0, AHEAD_KEEP);
       save();

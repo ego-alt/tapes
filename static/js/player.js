@@ -1595,7 +1595,8 @@
   function prefetchNext() {
     const i = upcomingIndex(), next = i >= 0 ? queue[i] : null;
     audio.setNext(next, next ? srcUrl(next) : null, { album: next ? inAlbumRun(i) : false });
-    if (i >= 0) Offline.ahead(queue.slice(i).concat(repeatMode === "all" ? queue.slice(0, i) : []));
+    // The deck streams the next song itself; the ones after it come down to the device.
+    if (i >= 0 && !audio.paused) Offline.ahead(queue.slice(i + 1).concat(repeatMode === "all" ? queue.slice(0, i) : []));
   }
   // An album playing in order gets album gain (its quiet and loud songs keep
   // their balance): true when a neighbour in the queue is from the same album.
@@ -3106,7 +3107,7 @@
   }
 
   audio.addEventListener("play", () => {
-    cassette.classList.add("playing"); updateMini(); reels.start(); DeckFX.meter.wake();
+    cassette.classList.add("playing"); updateMini(); reels.start(); DeckFX.meter.wake(); prefetchNext();
     const t = currentTrack();
     // Play counts are a music-catalog thing (no Play row for episodes).
     if (t && t.kind !== "episode" && t.id !== lastPlayed) {
