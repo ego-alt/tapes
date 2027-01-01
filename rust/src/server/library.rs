@@ -211,67 +211,66 @@ pub async fn plays_summary(s: Session, Query(args): Args) -> Result<Response, Ab
     })))
 }
 
-/// The shelf's "Because you played" rows.
-pub async fn because(s: Session) -> Result<Response, Abort> {
-    let rows: Vec<Value> = radio::because(&s.db, s.user.id, 8)?
+/// The library's first screen in one reply: the shelf, "Because you played", and the top of
+/// the shortlist.
+pub fn home(s: &Session) -> anyhow::Result<Value> {
+    let because: Vec<Value> = radio::because(&s.db, s.user.id, 8)?
         .into_iter()
         .map(|(seed, tracks)| json!({"seed": seed, "tracks": tracks}))
         .collect();
-    Ok(ok_json(&rows))
+    Ok(json!({
+        "shelf": library::shelf(&s.db, s.user.id)?,
+        "because": because,
+        "history": ranked(&s.db, s.user.id, "songs", false, 5)?,
+    }))
+}
+
+pub async fn get_home(s: Session) -> Result<Response, Abort> {
+    Ok(ok_json(&home(&s)?))
+}
+
+/// The most played of your imported listening history, what you've dismissed left out, and
+/// what you own too if `owned`.
+fn ranked(conn: &rusqlite::Connection, uid: i64, kind: &str, owned: bool, limit: usize) -> rusqlite::Result<Vec<Value>> {
+    let dismissed: HashSet<String> =
+        rows(conn, "SELECT key FROM dismissals WHERE user_id = ?1 AND kind = ?2", rusqlite::params![uid, kind], |r| r.get(0))?
+            .into_iter()
+            .collect();
+    let found: Vec<(String, String, i64, i64, String, bool)> = rows(
+        conn,
+        "SELECT artist, name, plays, songs, since, plays_owned > 0 FROM history \
+         WHERE user_id = ?1 AND kind = ?2 AND (?3 OR plays_owned = 0) ORDER BY plays DESC, artist, name LIMIT ?4",
+        rusqlite::params![uid, kind, owned, (limit + dismissed.len()) as i64],
+        tuple,
+    )?;
+    Ok(found
+        .into_iter()
+        .filter(|(artist, name, ..)| !dismissed.contains(&linking::dismiss_key(artist, name)))
+        .take(limit)
+        .map(|(artist, name, plays, songs, since, owned)| {
+            json!({"artist": artist, "name": name, "plays": plays, "songs": songs, "since": since, "owned": owned})
+        })
+        .collect())
 }
 
 /// The shortlist: what your imported listening history says you play, ranked, with what you
-/// own marked and what you've dismissed left out. `tab` is songs or albums, `owned=0` asks
-/// for only what you don't have, `limit` how many rows, `coverage=1` how much you own in all.
+/// own marked, and how much of it that is. `tab` is songs or albums.
 pub async fn shortlist(s: Session, Query(args): Args) -> Result<Response, Abort> {
     let tab = args.get("tab").map(String::as_str).unwrap_or("songs");
     if !matches!(tab, "songs" | "albums") {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "The tab is songs or albums."));
     }
-    let unowned = if args.get("owned").map(String::as_str) == Some("0") { " HAVING sum(p.track_id IS NOT NULL) = 0" } else { "" };
-    let limit = int_arg(&args, "limit").unwrap_or(200).clamp(1, 1000) as usize;
-    let dismissed: HashSet<String> = rows(
-        &s.db,
-        "SELECT key FROM dismissals WHERE user_id = ?1 AND kind = ?2",
-        rusqlite::params![s.user.id, tab],
-        |r| r.get(0),
-    )?
-    .into_iter()
-    .collect();
-    let (name, extra) = if tab == "albums" { ("album", " AND coalesce(p.album, '') != ''") } else { ("title", "") };
-    let found: Vec<(String, String, i64, i64, String, bool)> = rows(
-        &s.db,
-        &format!(
-            "SELECT coalesce(p.artist, ''), coalesce(p.{name}, ''), count(*), count(DISTINCT p.source_id), \
-             min(p.played_at), sum(p.track_id IS NOT NULL) > 0 FROM plays p WHERE p.user_id = ?1 \
-             AND p.source = 'spotify' AND p.kind = 'song'{extra} GROUP BY 1, 2{unowned} ORDER BY 3 DESC LIMIT 2000"
-        ),
-        [s.user.id],
-        tuple,
-    )?;
-    let out: Vec<Value> = found
-        .into_iter()
-        .filter(|(artist, name, ..)| !dismissed.contains(&linking::dismiss_key(artist, name)))
-        .take(limit)
-        .map(|(artist, name, plays, songs, first, owned)| {
-            json!({"artist": artist, "name": name, "plays": plays, "songs": songs, "since": first.get(..4).unwrap_or(""), "owned": owned})
-        })
-        .collect();
-    if args.get("coverage").map(String::as_str) != Some("1") {
-        return Ok(ok_json(&json!({"rows": out})));
-    }
     let (plays, owned, songs, songs_owned): (i64, i64, i64, i64) = one(
         &s.db,
-        "SELECT count(*), coalesce(sum(track_id IS NOT NULL), 0), count(DISTINCT source_id), \
-         count(DISTINCT CASE WHEN track_id IS NOT NULL THEN source_id END) FROM plays \
-         WHERE user_id = ?1 AND source = 'spotify' AND kind = 'song'",
+        "SELECT coalesce(sum(plays), 0), coalesce(sum(plays_owned), 0), coalesce(sum(songs), 0), \
+         coalesce(sum(songs) FILTER (WHERE plays_owned > 0), 0) FROM history WHERE user_id = ?1 AND kind = 'songs'",
         [s.user.id],
-        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+        tuple,
     )?
-    .unwrap_or((0, 0, 0, 0));
+    .unwrap_or_default();
     Ok(ok_json(&json!({
         "coverage": {"pct": if plays > 0 { owned * 100 / plays } else { 0 }, "songs": songs, "owned_songs": songs_owned},
-        "rows": out,
+        "rows": ranked(&s.db, s.user.id, tab, true, 200)?,
     })))
 }
 

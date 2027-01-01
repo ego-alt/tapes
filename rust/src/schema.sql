@@ -69,6 +69,20 @@ CREATE TABLE IF NOT EXISTS plays (
 	FOREIGN KEY(user_id) REFERENCES users (id), 
 	FOREIGN KEY(track_id) REFERENCES tracks (id)
 );
+-- The shortlist's ranking: what the Spotify plays add up to, per song and per album. Made
+-- again when plays are linked (linking.rs), so showing it never adds up every play.
+CREATE TABLE IF NOT EXISTS history (
+	user_id INTEGER NOT NULL, 
+	kind VARCHAR NOT NULL, 
+	artist VARCHAR NOT NULL, 
+	name VARCHAR NOT NULL, 
+	plays INTEGER NOT NULL, 
+	plays_owned INTEGER NOT NULL, 
+	songs INTEGER NOT NULL, 
+	since VARCHAR NOT NULL, 
+	PRIMARY KEY (user_id, kind, artist, name), 
+	FOREIGN KEY(user_id) REFERENCES users (id)
+);
 -- Shortlist rows you've said you already have ("Have it"): out of the shortlist for good.
 CREATE TABLE IF NOT EXISTS dismissals (
 	user_id INTEGER NOT NULL, 
@@ -150,6 +164,8 @@ CREATE INDEX IF NOT EXISTS ix_tracks_artist ON tracks (artist);
 CREATE INDEX IF NOT EXISTS ix_playlists_user_id ON playlists (user_id);
 CREATE INDEX IF NOT EXISTS ix_plays_user_id_played_at ON plays (user_id, played_at);
 CREATE INDEX IF NOT EXISTS ix_plays_track_id ON plays (track_id);
+CREATE INDEX IF NOT EXISTS ix_plays_counts ON plays (user_id, track_id, played_at) WHERE track_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_history_plays ON history (user_id, kind, plays);
 CREATE INDEX IF NOT EXISTS ix_plays_shortlist ON plays (user_id, source, kind, artist, title, album, played_at, source_id, track_id);
 CREATE INDEX IF NOT EXISTS ix_shows_user_id ON shows (user_id);
 CREATE INDEX IF NOT EXISTS ix_shows_channel_id ON shows (channel_id);

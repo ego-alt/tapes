@@ -98,7 +98,7 @@ fn router(app: Shared) -> Router {
         .route("/api/keep-playing", post(plays::keep_playing))
         .route("/api/search", get(library::search_library))
         .route("/api/plays/summary", get(library::plays_summary))
-        .route("/api/because", get(library::because))
+        .route("/api/home", get(library::get_home))
         .route("/api/shortlist", get(library::shortlist))
         .route("/api/dismiss", post(library::dismiss))
         .route("/api/podcast/add", post(podcasts::add))

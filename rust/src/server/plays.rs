@@ -22,6 +22,10 @@ pub async fn record_play(s: Session, headers: HeaderMap, body: Bytes) -> Result<
 
 /// The deck you were last at (music or podcast): its queue, where in it, and the playhead.
 pub async fn get_playstate(s: Session) -> Result<Response, Abort> {
+    Ok(ok_json(&playstate(&s)?))
+}
+
+pub fn playstate(s: &Session) -> anyhow::Result<Value> {
     let row = one(
         &s.db,
         "SELECT context, queue_json, cursor, position_s, updated_at FROM playback_sessions WHERE user_id = ?1 \
@@ -38,7 +42,7 @@ pub async fn get_playstate(s: Session) -> Result<Response, Abort> {
         },
     )?;
     let Some((context, queue_json, cursor, position_s, updated_at)) = row else {
-        return Ok(ok_json(&json!({"queue": [], "index": 0, "position": 0})));
+        return Ok(json!({"queue": [], "index": 0, "position": 0}));
     };
     let ids: Vec<i64> = serde_json::from_str::<Vec<Value>>(queue_json.as_deref().unwrap_or("[]"))
         .unwrap_or_default()
@@ -54,10 +58,10 @@ pub async fn get_playstate(s: Session) -> Result<Response, Abort> {
     } else {
         (by_ids(&s.db, &ids)?, or_zero(position_s))
     };
-    Ok(ok_json(&json!({
+    Ok(json!({
         "queue": queue, "index": index, "position": position, "context": context,
         "updated_at": updated_at.as_deref().and_then(parse_db).map(iso_seconds),
-    })))
+    }))
 }
 
 /// Keep where the deck is. POST too, for the beacon the page sends as it closes.

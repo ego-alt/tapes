@@ -1,7 +1,8 @@
 // Offline support for Tapes.
 //
-// Three caches. "shell": the page, our static files (fonts included) and the JSON lists
-// (shelves, tapes, albums, artists, shows, episodes). Pages and JSON are network-first
+// Four caches. "shell": the page (which carries the first screen's data) and our static files,
+// fonts included. "lists": the JSON lists (tapes, albums, artists, shows, episodes), kept
+// across updates, so an update doesn't make every list slow again. Pages and JSON are network-first
 // (fresh online; the last copy offline, or when the network is slow to answer); static
 // files are stale-while-revalidate. "covers": covers by their own links (covers/<hash>),
 // which never change, so they're kept and never asked for again. "audio": the songs and
@@ -15,6 +16,7 @@
 const VERSION = '__VERSION__';   // the static files' version, filled in by server/pages.rs
 const SHELL_CACHE = `tapes-shell-${VERSION}`;
 const AUDIO_CACHE = 'tapes-audio-v1';      // kept across updates: it's what you chose to keep
+const LISTS_CACHE = 'tapes-lists-v1';      // kept across updates: bump it if the lists' JSON changes shape
 const COVER_CACHE = 'tapes-covers-v1';     // kept across updates: a link's cover never changes
 // How long a list may take before the copy from last time is shown instead.
 const PATIENCE_MS = 3000;
@@ -38,7 +40,7 @@ self.addEventListener('activate', (event) => {
     event.waitUntil(self.registration.navigationPreload?.enable());
     event.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('tapes-') && ![SHELL_CACHE, AUDIO_CACHE, COVER_CACHE].includes(k)).map((k) => caches.delete(k))))
+            .then((keys) => Promise.all(keys.filter((k) => k.startsWith('tapes-') && ![SHELL_CACHE, LISTS_CACHE, AUDIO_CACHE, COVER_CACHE].includes(k)).map((k) => caches.delete(k))))
             .then(() => self.clients.claim())
     );
 });
@@ -55,9 +57,9 @@ self.addEventListener('fetch', (event) => {
     if (PASSTHROUGH.some((p) => path.startsWith(p))) return;
 
     if (request.mode === 'navigate') {
-        event.respondWith(networkFirst(request, ROOT, event.preloadResponse));
+        event.respondWith(networkFirst(request, SHELL_CACHE, ROOT, event.preloadResponse));
     } else if (path.startsWith('api/')) {
-        event.respondWith(networkFirst(request));
+        event.respondWith(networkFirst(request, LISTS_CACHE));
     } else if (path.startsWith('covers/')) {
         event.respondWith(cacheFirst(request));
     } else if (path.startsWith('static/') || path.startsWith('podcast/cover/')
@@ -69,8 +71,8 @@ self.addEventListener('fetch', (event) => {
 // Fresh from the network; the cached copy when the network fails, or hasn't answered
 // within PATIENCE_MS (the fresh answer still lands in the cache for next time).
 // Non-OK replies (e.g. the dashboard asking you to sign in) pass through.
-async function networkFirst(request, fallbackUrl, preloaded) {
-    const cache = await caches.open(SHELL_CACHE);
+async function networkFirst(request, cacheName, fallbackUrl, preloaded) {
+    const cache = await caches.open(cacheName);
     const network = (async () => {
         const response = await preloaded || await fetch(request);
         if (response.ok) cache.put(request, response.clone());

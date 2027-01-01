@@ -25,7 +25,7 @@ const RECENT_MINUTES: i64 = 30;
 
 /// The panel's jobs: active ones newest first, then those finished lately and not
 /// dismissed. While the music disk is low, queued jobs say why they wait.
-fn panel(conn: &Connection, config: &crate::config::Config, uid: i64) -> rusqlite::Result<(Vec<Value>, bool)> {
+pub fn panel(conn: &Connection, config: &crate::config::Config, uid: i64) -> rusqlite::Result<(Vec<Value>, bool)> {
     let recent = db_stamp(now() - chrono::Duration::minutes(RECENT_MINUTES));
     let found = rows(
         conn,

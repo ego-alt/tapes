@@ -1,5 +1,5 @@
 (() => {
-  const M = window.MUSIC;
+  const M = window.MUSIC, START = window.START;
   const $ = (id) => document.getElementById(id);
   // Music plays gapless and levelled; podcasts on their own element (deck-audio.js).
   const audio = new DeckAudio($("audio"), $("episodeAudio")), cassette = $("cassette");
@@ -243,15 +243,14 @@
     sep.setAttribute("aria-hidden", "true");
     return sep;
   };
-  // The shelf draws from the last copy at once, then again only if the server's differs.
+  // The first screen comes with the page; after a change it's asked for again, whole.
+  let home = START.home;
   async function loadShelf() {
-    const had = await lastCopy("api/playlists");
-    if (had) drawShelf(had);
-    const fresh = await jget("api/playlists").catch((e) => { if (!had) throw e; return had; });
-    if (!had || JSON.stringify(fresh) !== JSON.stringify(had)) drawShelf(fresh);
+    home = await jget("api/home");
+    drawShelf();
   }
-  function drawShelf(data) {
-    shelf = data;
+  function drawShelf() {
+    shelf = home.shelf;
     const all = shelf.find((x) => x.key === "all");
     $("firstRun").hidden = !(all && all.count === 0 && !shelf.some((x) => x.kind === "user"));
     const list = $("shelfList");
@@ -262,16 +261,16 @@
     const kept = Offline.count();
     const shelves = kept ? [...shelf.filter((x) => x.kind !== "user"), { key: "device", name: "On this device", kind: "device", count: kept },
                             ...shelf.filter((x) => x.kind === "user")] : shelf;
-    // "Because you played" sits between the auto shelves and the user's own tapes, divided from both.
-    const because = document.createElement("li");
-    because.className = "because";
-    because.hidden = true;
+    // "Because you played" and the top of the shortlist sit between the auto shelves and the
+    // user's own tapes, divided from both.
+    const picks = [becauseBox(), historyBox()].filter(Boolean);
     shelves.forEach((s) => {
-      if (!because.isConnected && s.kind === "user") list.append(because, shelfSep());
+      if (s.kind === "user" && picks.length) list.append(...picks.splice(0), shelfSep());
       const li = document.createElement("li");
       li.tabIndex = 0;   // reachable by Tab; Enter opens or plays it
       li.className = "shelf-row";
       li.dataset.kind = s.kind;
+      if (s.key !== "device") li.dataset.get = s.kind === "browse" ? `api/${s.key}` : tapeUrl(s.key);
       li.innerHTML = `<span class="shelf-ico">${icon[s.key] || ICONS.tape}</span>
         <span class="shelf-name"></span><span class="shelf-count">${s.count}</span>`;
       li.querySelector(".shelf-name").textContent = s.name;
@@ -279,18 +278,13 @@
         s.kind === "browse" ? openBrowse(s.key) : openTape(s.key, s.name, s.kind));
       list.appendChild(li);
     });
-    if (!because.isConnected) list.appendChild(because);
-    fillBecause(because);
-    // The top of the shortlist, right where you look: what you play that you don't own.
-    const history = document.createElement("li");
-    history.className = "history";
-    history.hidden = true;
-    because.after(history);
-    fillHistory(history);
+    list.append(...picks);
   }
-  async function fillBecause(box) {
-    const rows = await jget("api/because").catch(() => []);
-    if (!rows.length || !box.isConnected) return;
+  function becauseBox() {
+    const rows = home.because;
+    if (!rows.length) return null;
+    const box = document.createElement("li");
+    box.className = "because";
     box.innerHTML = `<div class="shelf-sep" aria-hidden="true"></div>`;
     rows.forEach((row) => {
       const head = document.createElement("div");
@@ -312,29 +306,29 @@
       });
       box.append(head, cards);
     });
-    box.hidden = false;
+    return box;
   }
 
   // ---------- the shortlist: your history, ranked, with what you own marked ----------
   // The shelf's box and the full list read the same rows; Rip opens the search slot
   // pre-filled, so a song you play but don't own is one tap from being ripped.
-  let historyRows = null;
-  async function fillHistory(box) {
-    const data = await (historyRows ||= jget("api/shortlist?tab=songs&owned=0&limit=5").catch(() => null));
-    if (!data?.rows?.length || !box.isConnected) return;
+  function historyBox() {
+    if (!home.history.length) return null;
+    const box = document.createElement("li");
+    box.className = "history";
     box.innerHTML = `<div class="shelf-sep" aria-hidden="true"></div>`;
     const head = document.createElement("div");
     head.className = "because-head";
     head.textContent = "From your history, not owned";
     box.appendChild(head);
-    data.rows.forEach((r) => box.appendChild(slRow(r)));
+    home.history.forEach((r) => box.appendChild(slRow(r)));
     const more = document.createElement("div");
     more.className = "hit-more";
     more.tabIndex = 0;
     more.textContent = "Full shortlist ›";
     more.addEventListener("click", () => openShortlist());
     box.appendChild(more);
-    box.hidden = false;
+    return box;
   }
   // A shortlist row's second line: the artist, how much it's played, and (in the
   // full list) how many recordings that is and since when.
@@ -382,8 +376,8 @@
         e.stopPropagation();
         try { await jsend("api/dismiss", "POST", { kind: slTab, artist: r.artist, name: r.name }); }
         catch (err) { console.error(err); toast(errText(err, "Couldn't take it off the list.")); return; }
-        historyRows = null;
         row.remove();
+        loadShelf();
       });
       acts.appendChild(dismiss);
     }
@@ -403,7 +397,7 @@
     const tok = ++slToken;
     closeSlot();
     let data;
-    try { data = await jget(`api/shortlist?tab=${slTab}&coverage=1`); }
+    try { data = await jget(`api/shortlist?tab=${slTab}`); }
     catch (e) { console.error(e); toast(errText(e, "Couldn't load the shortlist.")); return; }
     if (tok !== slToken) return;
     const cov = data.coverage;
@@ -440,16 +434,18 @@
     return SORTS.some(([k]) => k === v) ? v : "default";
   }
 
+  const sortable = (key) => key === "all" || key === "singles";
+  const sortOf = (key) => sortable(key) ? savedSort(key) : "default";
+  const tapeUrl = (key) => `api/playlists/${key}/tracks?sort=${sortOf(key)}`;
   async function openTape(key, name, kind) {
     const tok = ++navToken;
-    const sortable = key === "all" || key === "singles";
-    currentSort = sortable ? savedSort(key) : "default";
+    currentSort = sortOf(key);
     const data = key === "device" ? Offline.tracks()
-      : await quickGet(`api/playlists/${key}/tracks?sort=${currentSort}`, tok, (fresh) => {
+      : await quickGet(tapeUrl(key), tok, (fresh) => {
         view = fresh; applySearch(); Offline.syncTape(key, fresh);
       });
     if (tok !== navToken) return;   // a newer view opened while we waited
-    currentTape = { key, name, kind, sortable };
+    currentTape = { key, name, kind, sortable: sortable(key) };
     view = data;
     setTapeMeta(null);
     const titleEl = $("tapeTitle");
@@ -495,13 +491,27 @@
     } catch (_) { return null; }   // no Cache API (not a secure origin) or a bad copy
   }
   async function quickGet(u, tok, update) {
-    const had = await lastCopy(u);
-    if (!had) return navGet(u);
-    jget(u).then((fresh) => {
+    const asked = ask(u), had = await lastCopy(u);
+    if (!had) return whileLoading(asked);
+    asked.then((fresh) => {
       if (tok === navToken && JSON.stringify(fresh) !== JSON.stringify(had)) update(fresh);
     }).catch(() => {});   // offline: the copy stands
     return had;
   }
+  // A list is asked for as the finger lands on its row, so it's here or nearly when it lifts.
+  const asking = new Map();
+  function ask(u) {
+    if (!asking.has(u)) {
+      const p = jget(u), forget = () => setTimeout(() => asking.delete(u), 1000);
+      p.then(forget, forget);
+      asking.set(u, p);
+    }
+    return asking.get(u);
+  }
+  sidebar.addEventListener("pointerdown", (e) => {
+    const row = e.target.closest("[data-get]");
+    if (row) ask(row.dataset.get).catch(() => {});
+  }, { passive: true });
 
   // Build a long list a chunk at a time: the first rows straight away, the
   // rest as the end of the list scrolls into view.
@@ -855,10 +865,12 @@
           <span class="browse-name"></span><span class="browse-sub"></span></span>
           <span class="shelf-count">${r.count}</span>`;
         li.querySelector(".browse-sub").textContent = [r.artist, r.year, r.genre].filter(Boolean).join(" · ");
+        li.dataset.get = `api/albums/tracks?album=${encodeURIComponent(r.name)}`;
         li.addEventListener("click", () => openAlbumTracks(r.name));
       } else {
         li.innerHTML = `<span class="shelf-ico">${ICONS.artist}</span><span class="browse-meta">
           <span class="browse-name"></span></span><span class="shelf-count">${r.count}</span>`;
+        li.dataset.get = `api/artists/tracks?artist=${encodeURIComponent(r.name)}`;
         li.addEventListener("click", () => openArtistTracks(r.name));
       }
       li.querySelector(".browse-name").textContent = r.name;
@@ -2544,7 +2556,6 @@
     if (jobs.some((j) => j.status === "queued" || j.status === "running")) openDlStream();
   }
   async function onDownloadDone() {
-    historyRows = null;
     await loadShelf();
     if (!$("tracksView").hidden) {
       const s = shelf.find((x) => x.name === $("tapeTitle").textContent);
@@ -2607,10 +2618,10 @@
     lastEpSave = now;
     saveEpisodeProgress(t);
   }
-  async function restorePlaystate() {
-    // Restores whichever context (music or podcast) was last active — the server
-    // returns the most-recently-updated session, hydrated.
-    const ps = await jget("api/playstate");
+  function restorePlaystate() {
+    // Restores whichever context (music or podcast) was last active; the page comes with it,
+    // hydrated.
+    const ps = START.playstate;
     if (!ps.queue || !ps.queue.length) return;
     const idx = Math.min(ps.index || 0, ps.queue.length - 1);
     const cur = ps.queue[idx];
@@ -3273,19 +3284,10 @@
     toast(errText(e.reason, "Something went wrong — please try again."));
   });
   historyLive = true;
-  (async () => {
-    try {
-      // The shelf and what was playing load side by side; the latter waits only for what's on the device.
-      await Promise.all([loadShelf(), Offline.ready.then(restorePlaystate)]);
-      updateUpNext();
-      Offline.init().then(() => { if (Offline.count()) loadShelf(); });   // (the rows redraw through onChange)
-      jget("api/downloads").then(handleJobs).catch(() => {});   // rips still running, or finished since last time
-      // Fetch the big lists ahead, so even their first opening is from a copy.
-      setTimeout(() => ["api/albums", "api/artists", `api/playlists/all/tracks?sort=${savedSort("all")}`]
-        .forEach((u) => jget(u).catch(() => {})), 1500);
-    } catch (e) {
-      console.error(e);
-      toast("Couldn't load your library.");
-    }
-  })();
+  drawShelf();
+  handleJobs(START.downloads);   // rips still running, or finished since last time
+  Offline.ready.then(() => { restorePlaystate(); updateUpNext(); });
+  Offline.init().then(() => { if (Offline.count()) drawShelf(); });   // (the rows redraw through onChange)
+  // Fetch the big lists ahead, so even their first opening is from a copy.
+  setTimeout(() => ["api/albums", "api/artists", tapeUrl("all")].forEach((u) => ask(u).catch(() => {})), 300);
 })();

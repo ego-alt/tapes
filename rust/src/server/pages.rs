@@ -56,8 +56,20 @@ pub async fn healthz(State(app): State<Shared>) -> Response {
     (StatusCode::OK, html, "").into_response()
 }
 
+/// What the page opens with, as JSON safe inside a script tag: the first screen, what was
+/// playing, and the downloads, so opening Tapes is one request.
+fn opening(s: &Session) -> anyhow::Result<String> {
+    let start = json!({
+        "home": super::library::home(s)?,
+        "playstate": super::plays::playstate(s)?,
+        "downloads": super::imports::panel(&s.db, &s.app.config, s.user.id)?.0,
+    });
+    Ok(start.to_string().replace('<', "\\u003c"))
+}
+
 pub async fn index(s: Session, headers: HeaderMap) -> Result<Response, Abort> {
     let app = &s.app;
+    let start = opening(&s)?;
     let root = script_root(&headers);
     let mut env = app.templates.clone();
     let weak = std::sync::Arc::downgrade(app);
@@ -65,7 +77,7 @@ pub async fn index(s: Session, headers: HeaderMap) -> Result<Response, Abort> {
         let app = weak.upgrade().ok_or_else(|| minijinja::Error::from(minijinja::ErrorKind::InvalidOperation))?;
         url_for(&app, &root, &endpoint, &args).map(Value::from_safe_string)
     });
-    let page = env.get_template("index.html").and_then(|t| t.render(()));
+    let page = env.get_template("index.html").and_then(|t| t.render(minijinja::context! { start => Value::from_safe_string(start) }));
     Ok(Html(page.map_err(|e| anyhow::anyhow!("index.html: {e:#}"))?).into_response())
 }
 

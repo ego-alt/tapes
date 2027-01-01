@@ -100,14 +100,40 @@ fn closest(found: &[usize], library: &[Song], length_ms: Option<i64>) -> Option<
     (fits.len() == 1).then(|| fits[0])
 }
 
-/// Link the Spotify plays of songs now in the library, and say so in the log.
+/// Link the Spotify plays of songs now in the library, rank the history again, and say so
+/// in the log.
 pub async fn relink(pool: Arc<Pool>) {
-    let linked = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> { Ok(link_spotify(&*pool.get()?)?) }).await;
+    let linked = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> {
+        let conn = pool.get()?;
+        let linked = link_spotify(&conn)?;
+        rank_history(&conn)?;
+        Ok(linked)
+    })
+    .await;
     match linked.unwrap_or_else(|e| Err(e.into())) {
         Ok(0) => {}
         Ok(n) => eprintln!("linked {n} spotify plays to library songs"),
         Err(e) => eprintln!("spotify linking failed: {e}"),
     }
+}
+
+/// Add up the Spotify plays per song and per album into `history`.
+pub fn rank_history(conn: &Connection) -> rusqlite::Result<()> {
+    let tx = conn.unchecked_transaction()?;
+    tx.execute("DELETE FROM history", [])?;
+    for (kind, name) in [("songs", "title"), ("albums", "album")] {
+        tx.execute(
+            &format!(
+                "INSERT INTO history (user_id, kind, artist, name, plays, plays_owned, songs, since) \
+                 SELECT user_id, ?1, coalesce(artist, ''), coalesce({name}, ''), count(*), count(track_id), \
+                 count(DISTINCT source_id), substr(min(played_at), 1, 4) FROM plays \
+                 WHERE source = 'spotify' AND kind = 'song' AND (?1 = 'songs' OR coalesce({name}, '') != '') \
+                 GROUP BY 1, 3, 4"
+            ),
+            [kind],
+        )?;
+    }
+    tx.commit()
 }
 
 /// Link every unlinked Spotify play whose song is in the library. Idempotent: plays already

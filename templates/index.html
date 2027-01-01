@@ -551,6 +551,7 @@
   </div>
 
   <script>
+    window.START = {{ start }};
     window.MUSIC = {
       streamBase: "{{ url_for('stream.stream', track_id=0) }}".slice(0, -1),
       cassetteBase: "{{ url_for('stream.cassette', track_id=0, key='k') }}".slice(0, -3),
