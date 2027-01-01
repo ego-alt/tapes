@@ -2463,6 +2463,14 @@
     if (j.outcome === "duplicate") return `Same recording as “${name}” — kept the one you have`;
     return `Added “${name}”`;
   }
+  /** A waiting job's line, and whether its step has no percentage (the bar pulses). */
+  function jobLine(j) {
+    const m = j.message, pct = Math.round(j.progress);
+    if (j.status === "queued") return [m ? `${m} · ${j.url}` : `Waiting… ${j.url}`, false];
+    if (j.kind === "podcast" || m === "downloading") return [`Downloading · ${pct}%`, false];
+    if (!m) return ["Finding the audio…", true];
+    return pct < 100 ? [`${m} · ${pct}%`, false] : [m, true];
+  }
   function handleJobs(jobs) {
     // A job we saw queued/running is now finished → announce it once and route
     // the follow-up (shelf refresh for music, play-when-ready for podcasts).
@@ -2492,14 +2500,12 @@
       if (j.status === "queued" || j.status === "running") {
         li.innerHTML = `<div class="dl-msg"></div>
           <div class="dl-bar"><div class="dl-bar-fill" style="width:${j.progress}%"></div></div>`;
-        const m = j.message, pct = Math.round(j.progress);
-        const unknown = j.status === "running" && j.kind !== "podcast" && (!m || pct >= 100);
-        li.classList.toggle("busy", unknown);
-        li.querySelector(".dl-msg").textContent = j.status === "queued" ? (m ? `${m} · ${j.url}` : `Waiting… ${j.url}`)
-          : !m && j.kind !== "podcast" ? "Finding the audio…"
-          : !m || m === "downloading" ? `Downloading · ${pct}%`
-          : pct < 100 ? `${m} · ${pct}%`
-          : m;
+        const [text, busy] = jobLine(j);
+        li.querySelector(".dl-msg").textContent = text;
+        if (busy) {
+          li.classList.add("busy");
+          li.querySelector(".dl-bar-fill").style.animationDelay = `-${performance.now() % 1400}ms`;
+        }
       } else {
         // Finished: what happened, what it was saved as, and what to do next.
         li.innerHTML = `<div class="dl-row"><div class="dl-meta"><div class="dl-msg"></div><div class="dl-sub"></div></div>
