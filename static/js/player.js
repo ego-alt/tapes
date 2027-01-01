@@ -2482,7 +2482,7 @@
         if (j.kind === "podcast") onPodcastJobDone(j.episode_id);
         else {
           musicCompleted = true;
-          if (j.status === "done") document.querySelectorAll(".yt-row").forEach((r) => { if (r.dataset.url === j.url) r.querySelector(".yt-state").replaceChildren(haveMark()); });
+          if (j.status === "done") document.querySelectorAll(`.yt-row[data-url="${CSS.escape(j.url)}"]`).forEach((r) => ytState(r, "owned"));
           toast(jobOutcomeText(j), j.track && j.status === "done" ? { action: "Play", onAction: () => playFromList([j.track], 0) } : undefined);
         }
       }
@@ -2935,21 +2935,22 @@
     li.querySelector(".yt-thumb").src = v.thumb;
     li.querySelector(".browse-name").textContent = v.title;
     li.querySelector(".browse-sub").textContent = [v.channel, v.duration && fmt(v.duration)].filter(Boolean).join(" · ");
-    const state = li.querySelector(".yt-state");
-    if (v.owned) {
-      state.appendChild(haveMark());
-    } else if (v.queued) {
-      state.textContent = "Queued";
-    } else {
-      const rip = ripBtn(async () => {
-        const msg = await startRip(v.url);
-        if (msg) { toast(msg); return; }
-        state.textContent = "Queued";
-      });
-      state.appendChild(rip);
-      li.addEventListener("click", () => { if (rip.isConnected) rip.click(); });
-    }
+    ytState(li, v.owned ? "owned" : v.queued ? "queued" : "rip");
     return li;
+  }
+  /** A YouTube row's state: owned, queued, or rippable (the whole row rips it). */
+  function ytState(li, state) {
+    const cell = li.querySelector(".yt-state");
+    li.onclick = null;
+    if (state === "owned") { cell.replaceChildren(haveMark()); return; }
+    if (state === "queued") { cell.textContent = "Queued"; return; }
+    const rip = ripBtn(async () => {
+      const msg = await startRip(li.dataset.url);
+      if (msg) { toast(msg); return; }
+      ytState(li, "queued");
+    });
+    cell.replaceChildren(rip);
+    li.onclick = () => rip.click();
   }
   $("libSearch").addEventListener("input", debounce(() => { if (slot.dataset.mode === "search") runSearch(); }, 250));
   $("modeMusic").addEventListener("click", () => setMode("music"));
