@@ -64,16 +64,18 @@ pub fn purge(conn: &Connection, config: &Config, days: i64) -> anyhow::Result<us
     for (id, file_path) in &old {
         let _ = std::fs::remove_file(trash_path(config, *id, file_path));
     }
-    conn.execute(&format!("DELETE FROM playlist_tracks WHERE playlist_id IN ({OLD_TAPES})"), [&cutoff])?;
-    forget_songs(conn, OLD_SONGS, &[&cutoff])?;
-    conn.execute(&format!("DELETE FROM playlists WHERE id IN ({OLD_TAPES})"), [&cutoff])?;
+    let tx = conn.unchecked_transaction()?;
+    tx.execute(&format!("DELETE FROM playlist_tracks WHERE playlist_id IN ({OLD_TAPES})"), [&cutoff])?;
+    forget_songs(&tx, OLD_SONGS, &[&cutoff])?;
+    tx.execute(&format!("DELETE FROM playlists WHERE id IN ({OLD_TAPES})"), [&cutoff])?;
+    tx.commit()?;
     Ok(old.len())
 }
 
 /// Remove the songs `which` selects (SQL giving their ids), with their places on tapes. Their
-/// plays stay, naming the song themselves now it's gone.
+/// plays stay, naming the song themselves now it's gone. Run in a transaction.
 pub fn forget_songs(conn: &Connection, which: &str, params: &[&dyn rusqlite::ToSql]) -> rusqlite::Result<()> {
-    conn.execute(
+    let freed = conn.execute(
         &format!(
             "UPDATE plays SET title = coalesce(plays.title, t.title), artist = coalesce(plays.artist, t.artist), \
              album = coalesce(plays.album, t.album), track_id = NULL FROM tracks t \
@@ -83,6 +85,9 @@ pub fn forget_songs(conn: &Connection, which: &str, params: &[&dyn rusqlite::ToS
     )?;
     for table in ["playlist_tracks WHERE track_id", "tracks WHERE id"] {
         conn.execute(&format!("DELETE FROM {table} IN ({which})"), params)?;
+    }
+    if freed > 0 {
+        crate::linking::rank_history(conn)?;
     }
     Ok(())
 }

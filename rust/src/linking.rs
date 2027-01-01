@@ -106,7 +106,9 @@ pub async fn relink(pool: Arc<Pool>) {
     let linked = tokio::task::spawn_blocking(move || -> anyhow::Result<usize> {
         let conn = pool.get()?;
         let linked = link_spotify(&conn)?;
-        rank_history(&conn)?;
+        let tx = conn.unchecked_transaction()?;
+        rank_history(&tx)?;
+        tx.commit()?;
         Ok(linked)
     })
     .await;
@@ -117,12 +119,12 @@ pub async fn relink(pool: Arc<Pool>) {
     }
 }
 
-/// Add up the Spotify plays per song and per album into `history`.
+/// Add up the Spotify plays per song and per album into `history`. Run in a transaction,
+/// whenever plays gain or lose their songs.
 pub fn rank_history(conn: &Connection) -> rusqlite::Result<()> {
-    let tx = conn.unchecked_transaction()?;
-    tx.execute("DELETE FROM history", [])?;
+    conn.execute("DELETE FROM history", [])?;
     for (kind, name) in [("songs", "title"), ("albums", "album")] {
-        tx.execute(
+        conn.execute(
             &format!(
                 "INSERT INTO history (user_id, kind, artist, name, plays, plays_owned, songs, since) \
                  SELECT user_id, ?1, coalesce(artist, ''), coalesce({name}, ''), count(*), count(track_id), \
@@ -133,7 +135,7 @@ pub fn rank_history(conn: &Connection) -> rusqlite::Result<()> {
             [kind],
         )?;
     }
-    tx.commit()
+    Ok(())
 }
 
 /// Link every unlinked Spotify play whose song is in the library. Idempotent: plays already
