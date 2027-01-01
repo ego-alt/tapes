@@ -62,18 +62,7 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     if config.audio_analysis {
         tokio::spawn(crate::audio::backfill(pool.clone(), config.clone()));
     }
-    {
-        let pool = pool.clone();
-        tokio::spawn(async move {
-            let Ok(conn) = pool.get() else { return };
-            match tokio::task::spawn_blocking(move || crate::linking::link_spotify(&conn)).await {
-                Ok(Ok(n)) if n > 0 => eprintln!("linked {n} spotify plays to library songs"),
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => eprintln!("spotify linking failed: {e}"),
-                Err(e) => eprintln!("spotify linking failed: {e}"),
-            }
-        });
-    }
+    crate::linking::relink_soon(pool.clone());
     let app = Arc::new(App { pool, jobs, config, templates, static_version });
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     axum::serve(listener, router(app)).with_graceful_shutdown(shutdown()).await?;

@@ -186,7 +186,7 @@ fn link(conn: &Connection, job: &Job, track_id: i64) -> rusqlite::Result<()> {
 }
 
 /// A song already ripped from this link (the same video, however the link is written).
-fn find_existing(conn: &Connection, url: &str) -> rusqlite::Result<Option<(i64, String)>> {
+pub(crate) fn find_existing(conn: &Connection, url: &str) -> rusqlite::Result<Option<(i64, String)>> {
     let exact = format!("SELECT t.id, t.title FROM tracks t WHERE {LIVE} AND t.source_url = ?1 ORDER BY t.id LIMIT 1");
     if let Some(song) = one(conn, &exact, [url], tuple)? {
         return Ok(Some(song));
@@ -559,9 +559,7 @@ impl Worker {
         let title: String = db.query_row("SELECT title FROM tracks WHERE id = ?1", [tid], |r| r.get(0))?;
         finish(&db, job.id, "added", &title, Some(tid))?;
         link(&db, job, tid)?;
-        if let Err(e) = crate::linking::link_spotify(&db) {
-            eprintln!("spotify linking failed: {e}");
-        }
+        crate::linking::relink_soon(self.pool.clone());
         Ok(())
     }
 
@@ -744,7 +742,10 @@ pub async fn retry_loop(config: Arc<Config>, pool: Arc<Pool>) {
     loop {
         match retry_missed(&config, &pool).await {
             Ok(0) => {}
-            Ok(n) => eprintln!("asked the model again about {n} missed rip(s)"),
+            Ok(n) => {
+                eprintln!("asked the model again about {n} missed rip(s)");
+                crate::linking::relink_soon(pool.clone());
+            }
             Err(e) => eprintln!("retrying missed rips failed: {e:#}"),
         }
         tokio::time::sleep(Duration::from_secs(600)).await;

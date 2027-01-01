@@ -4,10 +4,12 @@
 //! you listen to and show what you're missing. The matcher is the script's, ported as it is.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 
 use rusqlite::{Connection, params};
 
-use crate::db::{rows, tuple};
+use crate::db::{Pool, rows, tuple};
 use crate::text::{casefold, fold, hit, re, split, sub};
 
 const LENGTH_SLACK_S: f64 = 5.0;
@@ -73,8 +75,8 @@ struct Song {
     full: String,
     loose: String,
     parts: HashSet<String>,
-    /// What tells a recording apart from its twins: the bare artist and the full title.
-    key: (String, String),
+    /// With the full title, what tells a recording apart from its twins.
+    bare_artist: String,
 }
 
 fn near(duration: Option<f64>, length_ms: Option<i64>, slack: f64) -> bool {
@@ -86,7 +88,7 @@ fn closest(found: &[usize], library: &[Song], length_ms: Option<i64>) -> Option<
     if found.len() == 1 {
         return Some(found[0]);
     }
-    let same: HashSet<&(String, String)> = found.iter().map(|&i| &library[i].key).collect();
+    let same: HashSet<(&str, &str)> = found.iter().map(|&i| (library[i].bare_artist.as_str(), library[i].full.as_str())).collect();
     let known: Vec<f64> = found.iter().filter_map(|&i| library[i].duration).collect();
     if same.len() == 1 && !known.is_empty() {
         let spread = known.iter().copied().fold(f64::MIN, f64::max) - known.iter().copied().fold(f64::MAX, f64::min);
@@ -99,6 +101,37 @@ fn closest(found: &[usize], library: &[Song], length_ms: Option<i64>) -> Option<
     (fits.len() == 1).then(|| fits[0])
 }
 
+static PENDING: AtomicBool = AtomicBool::new(false);
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+/// Link in the background, one pass at a time: calls made while a pass runs fold into one more.
+pub fn relink_soon(pool: Arc<Pool>) {
+    PENDING.store(true, SeqCst);
+    if RUNNING.swap(true, SeqCst) {
+        return;
+    }
+    tokio::task::spawn_blocking(move || loop {
+        while PENDING.swap(false, SeqCst) {
+            if let Ok(conn) = pool.get() {
+                relink(&conn);
+            }
+        }
+        RUNNING.store(false, SeqCst);
+        if !PENDING.load(SeqCst) || RUNNING.swap(true, SeqCst) {
+            break;
+        }
+    });
+}
+
+/// Link the Spotify plays of songs now in the library, and say so in the log.
+fn relink(conn: &Connection) {
+    match link_spotify(conn) {
+        Ok(0) => {}
+        Ok(n) => eprintln!("linked {n} spotify plays to library songs"),
+        Err(e) => eprintln!("spotify linking failed: {e}"),
+    }
+}
+
 /// Link every unlinked Spotify play whose song is in the library. Idempotent: plays already
 /// linked are left alone, so a rip only ever adds. Returns how many plays were linked.
 pub fn link_spotify(conn: &Connection) -> rusqlite::Result<usize> {
@@ -109,11 +142,14 @@ pub fn link_spotify(conn: &Connection) -> rusqlite::Result<usize> {
         tuple,
     )?
     .into_iter()
-    .map(|(id, title, artist, duration): (i64, String, String, Option<f64>)| {
-        let full = full_title(&title);
-        let parts = artist_parts(&artist);
-        let key = (bare(&folded(&artist)), full.clone());
-        Song { id, artist, duration, loose: loose_title(&title), parts, key, full }
+    .map(|(id, title, artist, duration): (i64, String, String, Option<f64>)| Song {
+        id,
+        duration,
+        full: full_title(&title),
+        loose: loose_title(&title),
+        parts: artist_parts(&artist),
+        bare_artist: bare(&folded(&artist)),
+        artist,
     })
     .collect();
     let mut by_full: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -130,46 +166,30 @@ pub fn link_spotify(conn: &Connection) -> rusqlite::Result<usize> {
         (),
         tuple,
     )?;
+    let tx = conn.unchecked_transaction()?;
     let mut linked = 0;
     for (user_id, source_id, artist, title, length_ms) in &songs {
         let parts = artist_parts(artist);
-        let mut found: Vec<usize> = by_full
-            .get(full_title(title).as_str())
-            .into_iter()
-            .flatten()
-            .copied()
-            .filter(|&i| library[i].parts.intersection(&parts).next().is_some())
-            .collect();
-        if found.is_empty() {
-            found = by_loose
-                .get(loose_title(title).as_str())
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&i| library[i].parts.intersection(&parts).next().is_some())
-                .collect();
-        }
-        if found.is_empty() {
-            found = by_loose
-                .get(loose_title(title).as_str())
-                .into_iter()
-                .flatten()
-                .copied()
-                .filter(|&i| {
-                    other_script(&library[i].artist, artist)
-                        && near(library[i].duration, *length_ms, TITLE_ONLY_SLACK_S)
-                })
-                .collect();
-        }
+        let (full, loose) = (full_title(title), loose_title(title));
+        let owns = |i: &usize| !library[*i].parts.is_disjoint(&parts);
+        let respelled = |i: &usize| {
+            other_script(&library[*i].artist, artist) && near(library[*i].duration, *length_ms, TITLE_ONLY_SLACK_S)
+        };
+        let pick = |index: &HashMap<&str, Vec<usize>>, key: &str, keep: &dyn Fn(&usize) -> bool| -> Vec<usize> {
+            index.get(key).into_iter().flatten().copied().filter(|i| keep(i)).collect()
+        };
+        let tries = [(&by_full, &full, &owns as &dyn Fn(&usize) -> bool), (&by_loose, &loose, &owns), (&by_loose, &loose, &respelled)];
+        let found = tries.into_iter().map(|(index, key, keep)| pick(index, key, keep)).find(|f| !f.is_empty()).unwrap_or_default();
         let Some(idx) = closest(&found, &library, *length_ms) else {
             continue;
         };
-        linked += conn.execute(
+        linked += tx.execute(
             "UPDATE plays SET track_id = ?1 WHERE user_id = ?2 AND source = 'spotify' AND source_id = ?3 \
              AND track_id IS NULL",
             params![library[idx].id, user_id, source_id],
         )?;
     }
+    tx.commit()?;
     Ok(linked)
 }
 
