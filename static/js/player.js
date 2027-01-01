@@ -328,20 +328,7 @@
     head.className = "because-head";
     head.textContent = "From your history, not owned";
     box.appendChild(head);
-    data.rows.forEach((r) => {
-      const row = document.createElement("div");
-      row.className = "browse-row sl-row";
-      row.innerHTML = `${coverHtml(null, ICONS.note)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
-      row.querySelector(".browse-name").textContent = r.name;
-      row.querySelector(".browse-sub").textContent = playLine(r);
-      const rip = document.createElement("button");
-      rip.type = "button";
-      rip.className = "btn btn-act";
-      rip.textContent = "Rip";
-      rip.addEventListener("click", (e) => { e.stopPropagation(); ripSearch(r); });
-      row.appendChild(rip);
-      box.appendChild(row);
-    });
+    data.rows.forEach((r) => box.appendChild(slRow(r, "div")));
     const more = document.createElement("div");
     more.className = "hit-more";
     more.tabIndex = 0;
@@ -357,6 +344,49 @@
   const playLine = (r) => [r.artist, playsOf(r)].filter(Boolean).join(" · ");
   const fullLine = (r) => [playLine(r), `${num(r.songs)} ${r.songs === 1 ? "song" : "songs"}`, r.since && `since ${r.since}`]
     .filter(Boolean).join(" · ");
+
+  // One shortlist row: the shelf's is short, the full list's is ranked, with "Have it".
+  function slRow(r, tag, rank) {
+    const row = document.createElement(tag);
+    row.className = "browse-row sl-row";
+    row.innerHTML = (rank ? `<span class="sl-rank"></span>` : "")
+      + `${coverHtml(null, ICONS.note)}<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`;
+    if (rank) row.querySelector(".sl-rank").textContent = rank;
+    row.querySelector(".browse-name").textContent = r.name;
+    row.querySelector(".browse-sub").textContent = rank ? fullLine(r) : playLine(r);
+    if (r.owned) {
+      const have = document.createElement("span");
+      have.className = "sl-have";
+      have.title = "In your library";
+      have.innerHTML = ICONS.check;
+      row.appendChild(have);
+      return row;
+    }
+    const acts = document.createElement("span");
+    acts.className = "sl-acts";
+    const rip = document.createElement("button");
+    rip.type = "button";
+    rip.className = "btn btn-act";
+    rip.textContent = "Rip";
+    rip.addEventListener("click", (e) => { e.stopPropagation(); ripSearch(r); });
+    acts.appendChild(rip);
+    if (rank) {
+      const dismiss = document.createElement("button");
+      dismiss.type = "button";
+      dismiss.className = "btn btn-ghost";
+      dismiss.textContent = "Have it";
+      dismiss.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try { await jsend("api/dismiss", "POST", { kind: slTab, artist: r.artist, name: r.name }); }
+        catch (err) { console.error(err); toast(errText(err, "Couldn't take it off the list.")); return; }
+        historyRows = null;
+        row.remove();
+      });
+      acts.appendChild(dismiss);
+    }
+    row.appendChild(acts);
+    return row;
+  }
 
   function ripSearch(r) {
     if (currentView !== "shelf") showView("shelf");   // the hits take the shelf's place
@@ -383,52 +413,9 @@
     el.innerHTML = "";
     if (!data.rows.length) {
       el.innerHTML = `<div class="empty-note"></div>`;
-      el.firstChild.textContent = "Nothing here yet — your history shapes this list as you play.";
+      el.firstChild.textContent = "No imported listening history.";
     }
-    data.rows.forEach((r, i) => {
-      const li = document.createElement("li");
-      li.className = "browse-row sl-row";
-      li.innerHTML = `<span class="sl-rank"></span>${coverHtml(null, ICONS.note)}`;
-      li.querySelector(".sl-rank").textContent = i + 1;
-      const meta = document.createElement("span");
-      meta.className = "browse-meta";
-      const name = document.createElement("span");
-      name.className = "browse-name";
-      name.textContent = r.name;
-      const sub = document.createElement("span");
-      sub.className = "browse-sub";
-      sub.textContent = fullLine(r);
-      meta.append(name, sub);
-      li.appendChild(meta);
-      if (r.owned) {
-        const have = document.createElement("span");
-        have.className = "sl-have";
-        have.title = "In your library";
-        have.innerHTML = ICONS.check;
-        li.appendChild(have);
-      } else {
-        const acts = document.createElement("span");
-        acts.className = "sl-acts";
-        const rip = document.createElement("button");
-        rip.type = "button";
-        rip.className = "btn btn-act";
-        rip.textContent = "Rip";
-        rip.addEventListener("click", (e) => { e.stopPropagation(); ripSearch(r); });
-        const dismiss = document.createElement("button");
-        dismiss.type = "button";
-        dismiss.className = "btn btn-ghost";
-        dismiss.textContent = "Have it";
-        dismiss.addEventListener("click", async (e) => {
-          e.stopPropagation();
-          try { await jsend("api/dismiss", "POST", { kind: slTab, artist: r.artist, name: r.name }); }
-          catch (err) { console.error(err); toast(errText(err, "Couldn't take it off the list.")); return; }
-          li.remove();
-        });
-        acts.append(rip, dismiss);
-        li.appendChild(acts);
-      }
-      el.appendChild(li);
-    });
+    data.rows.forEach((r, i) => el.appendChild(slRow(r, "li", i + 1)));
     showView("shortlist");
   }
 
