@@ -2444,7 +2444,6 @@
   }
   function openDlStream() {
     if (dlEvt) return;  // already streaming
-    jget("api/downloads").then(handleJobs).catch(() => {});   // recent results too
     dlEvt = new EventSource("api/downloads/stream");
     dlEvt.onmessage = (e) => handleJobs(JSON.parse(e.data));
     dlEvt.addEventListener("done", closeDlStream);
