@@ -391,10 +391,11 @@
     return row;
   }
 
+  let ripQuery = null;
   function ripSearch(r) {
     if (currentView !== "shelf") showView("shelf");   // the hits take the shelf's place
     openSlot("search");
-    slotInput.value = [r.artist, r.name].filter(Boolean).join(" ");
+    slotInput.value = ripQuery = [r.artist, r.name].filter(Boolean).join(" ");
     runSearch();
   }
 
@@ -2894,7 +2895,7 @@
       el.innerHTML = `<div class="empty-note"></div>`;
       el.firstChild.textContent = `Nothing in your library matches “${q}”.`;
     }
-    if (!offset && !kind && !found.songs?.total) offerYouTube(q, el);
+    if (!offset && !kind && (!found.songs?.total || q === ripQuery)) offerYouTube(q, el);
   }
   // ---------- from YouTube, when the library has no such song ----------
   // A search that finds no owned songs offers the top YouTube videos too:
