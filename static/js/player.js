@@ -2909,21 +2909,19 @@
     if (!vids.length || tok !== hitToken || slot.dataset.mode !== "search" || slotInput.value.trim() !== q) return;
     const head = document.createElement("li");
     head.className = "hit-head";
-    head.innerHTML = `<span></span><span>click to rip</span>`;
-    head.firstChild.textContent = "From YouTube";
+    head.textContent = "From YouTube";
     el.appendChild(head);
     vids.forEach((v) => el.appendChild(ytRow(v)));
   }
   function ytRow(v) {
     const li = document.createElement("li");
     li.className = "yt-row";
-    li.innerHTML = `<span class="yt-thumb"><img src="${v.thumb}" alt="" loading="lazy">`
-      + (v.duration ? `<span class="yt-dur">${fmt(v.duration)}</span>` : "")
-      + `<span class="yt-play">${ICONS.play}</span></span>`
+    li.innerHTML = `<img class="yt-thumb" alt="" loading="lazy">`
       + `<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`
       + `<span class="yt-state"></span>`;
+    li.querySelector(".yt-thumb").src = v.thumb;
     li.querySelector(".browse-name").textContent = v.title;
-    li.querySelector(".browse-sub").textContent = v.channel;
+    li.querySelector(".browse-sub").textContent = [v.channel, v.duration && fmt(v.duration)].filter(Boolean).join(" · ");
     const state = li.querySelector(".yt-state");
     if (v.owned) {
       state.className = "yt-state owned";
