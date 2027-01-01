@@ -12,16 +12,17 @@ COPY rust/ ./
 RUN touch src/main.rs && cargo build --release --locked && strip target/release/tapes
 
 # ---------- yt-dlp ----------
-# The standalone build (it brings its YouTube scripts), pinned and checked against the
-# release's hashes.
+# The unpacked build (it brings its YouTube scripts), pinned and checked against the
+# release's hashes. The single-file build unpacks itself on every run: 2.5 s more a search on the Pi.
 FROM debian:bookworm-slim AS ytdlp
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip && rm -rf /var/lib/apt/lists/*
 ARG YTDLP_VERSION=2026.12.12
 WORKDIR /dl
-RUN arch="$(uname -m)"; case "$arch" in aarch64) asset=yt-dlp_linux_aarch64 ;; *) asset=yt-dlp_linux ;; esac \
+RUN arch="$(uname -m)"; case "$arch" in aarch64) name=yt-dlp_linux_aarch64 ;; *) name=yt-dlp_linux ;; esac \
     && base="https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION" \
-    && curl -fsSLO "$base/$asset" && curl -fsSL "$base/SHA2-256SUMS" | grep " $asset\$" | sha256sum -c - \
-    && install -m 755 "$asset" /usr/local/bin/yt-dlp
+    && curl -fsSLO "$base/$name.zip" && curl -fsSL "$base/SHA2-256SUMS" | grep " $name.zip\$" | sha256sum -c - \
+    && unzip -q "$name.zip" -d /opt/yt-dlp && chmod 755 "/opt/yt-dlp/$name" \
+    && ln -s "/opt/yt-dlp/$name" /usr/local/bin/yt-dlp
 
 # ---------- what runs ----------
 FROM debian:bookworm-slim
@@ -34,6 +35,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchrom
 # a challenge on the Pi grew until the machine was swapping (Nov 2026).
 COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
 ENV DENO_V8_FLAGS=--max-old-space-size=256
+COPY --from=ytdlp /opt/yt-dlp /opt/yt-dlp
 COPY --from=ytdlp /usr/local/bin/yt-dlp /usr/local/bin/yt-dlp
 WORKDIR /app
 COPY static /app/static
