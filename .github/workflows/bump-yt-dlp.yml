@@ -1,4 +1,4 @@
-# Weekly: move the image's yt-dlp (its standalone build, pinned in the Dockerfile) to the
+# Weekly: move the image's yt-dlp (its unpacked build, pinned in the Dockerfile) to the
 # newest release and open a pull request. YouTube changes often enough that a few months'
 # old yt-dlp stops ripping. Merging the PR deploys it like any commit.
 #
@@ -35,8 +35,8 @@ jobs:
         if: steps.pin.outputs.changed == 'true'
         run: |
           base="https://github.com/yt-dlp/yt-dlp/releases/download/${{ steps.pin.outputs.version }}"
-          curl -fsSLO "$base/yt-dlp_linux" && curl -fsSL "$base/SHA2-256SUMS" | grep " yt-dlp_linux$" | sha256sum -c -
-          chmod +x yt-dlp_linux && ./yt-dlp_linux --version && rm yt-dlp_linux
+          curl -fsSLO "$base/yt-dlp_linux.zip" && curl -fsSL "$base/SHA2-256SUMS" | grep " yt-dlp_linux.zip$" | sha256sum -c -
+          unzip -q yt-dlp_linux.zip -d ytd && chmod +x ytd/yt-dlp_linux && ytd/yt-dlp_linux --version && rm -r yt-dlp_linux.zip ytd
       - name: Open or update the pull request
         if: steps.pin.outputs.changed == 'true'
         env:
