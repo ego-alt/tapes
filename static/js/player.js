@@ -287,10 +287,9 @@
     because.after(history);
     fillHistory(history);
   }
-  // The rows are the same all day, so one fetch serves every shelf drawn while the page is open.
-  let becauseRows = null;
+  // Drawn afresh with the shelf, so they follow what you've played since.
   async function fillBecause(box) {
-    const rows = await (becauseRows ||= jget("api/because").catch(() => []));
+    const rows = await jget("api/because").catch(() => []);
     if (!rows.length || !box.isConnected) return;
     box.innerHTML = `<div class="shelf-sep" aria-hidden="true"></div>`;
     rows.forEach((row) => {

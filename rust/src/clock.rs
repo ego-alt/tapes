@@ -1,14 +1,10 @@
 //! The one clock, and timestamps as the database and the answers hold them: naive UTC text
 //! with microseconds in the database, ISO with +00:00 in answers.
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDateTime, Utc};
 
 pub fn now() -> DateTime<Utc> {
     Utc::now()
-}
-
-pub fn today() -> NaiveDate {
-    now().date_naive()
 }
 
 /// A moment as SQLAlchemy writes it to SQLite.

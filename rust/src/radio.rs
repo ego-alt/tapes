@@ -15,20 +15,20 @@ use chrono::Duration;
 use rusqlite::{Connection, params};
 use serde_json::Value;
 
-use crate::clock::{db_stamp, now, today};
+use crate::clock::{db_stamp, now};
 use crate::db::{id_list, rows};
 use crate::library::{LIVE, by_ids};
 
 const SESSION_MINUTES: i64 = 45;
 const RECENT_HOURS: i64 = 2;
-const LATELY_DAYS: i64 = 14;
+const LATELY_PLAYS: i64 = 20;
 const TOGETHER: f64 = 2.0;
 const ARTIST: f64 = 3.0;
 const ALBUM: f64 = 1.5;
 const FAVOURITE: f64 = 0.6;
 const CHANCE: f64 = 1.0;
 
-/// A small, quick generator (xorshift64*): chance in the picks, seeded for the day's rows.
+/// A small, quick generator (xorshift64*): chance in the picks.
 pub struct Chance(u64);
 
 impl Chance {
@@ -189,14 +189,15 @@ fn most<'a>(names: impl Iterator<Item = &'a str>) -> Option<String> {
     counts.into_iter().find(|c| c.1 == top).map(|c| c.0.to_string())
 }
 
-/// Up to two rows: the artist played most in the last fortnight, and the album most
-/// played by anyone else, each with songs that go with it but aren't its own.
+/// Up to two rows, drawn afresh each time: the artist played most in your last plays (the
+/// latest first among equals), and the album most played by anyone else, each with songs
+/// that go with it but aren't its own.
 pub fn because(conn: &Connection, uid: i64, limit: usize) -> rusqlite::Result<Vec<(String, Vec<Value>)>> {
-    let since = db_stamp(now() - Duration::days(LATELY_DAYS));
     let plays: Vec<i64> = rows(
         conn,
-        "SELECT track_id FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL AND played_at >= ?2",
-        params![uid, since],
+        "SELECT track_id FROM plays WHERE user_id = ?1 AND track_id IS NOT NULL \
+         ORDER BY played_at DESC LIMIT ?2",
+        params![uid, LATELY_PLAYS],
         |r| r.get(0),
     )?;
     let heard = Listening::read(conn, uid)?;
@@ -204,7 +205,7 @@ pub fn because(conn: &Connection, uid: i64, limit: usize) -> rusqlite::Result<Ve
     let lately: Vec<&Song> = plays.iter().filter_map(|id| by_id.get(id).copied()).collect();
     let artist = most(lately.iter().map(|s| s.artist.as_str()));
     let album = most(lately.iter().filter(|s| Some(&s.artist) != artist.as_ref()).map(|s| s.album.as_str()));
-    let mut chance = Chance::seeded(&format!("{uid}:{}", today()));
+    let mut chance = Chance::fresh();
     let mut out = Vec::new();
     for (seed, of) in [(artist, true), (album, false)] {
         let Some(seed) = seed else { continue };
