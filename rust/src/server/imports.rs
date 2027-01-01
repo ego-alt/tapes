@@ -15,7 +15,7 @@ use super::library::int_arg;
 use super::{Abort, Found, Id, Session, json_body, no_content, ok_json, reply_json, require_admin};
 use crate::clock::{db_stamp, now};
 use crate::db::{rows, tuple};
-use crate::library::{by_ids, new_tape, tape};
+use crate::library::{LIVE, by_ids, new_tape, tape};
 use crate::{jobs, metadata, net, youtube};
 
 /// How long a finished job stays in the panel (unless dismissed).
@@ -66,18 +66,43 @@ fn panel(conn: &Connection, config: &crate::config::Config, uid: i64) -> rusqlit
     Ok((out, active))
 }
 
+/// Whether a video's id already names a song in the library, or a rip of it is queued
+/// or running for this user — the same match the rip itself makes against source_url.
+fn rip_marks(conn: &Connection, uid: i64, vid: &str) -> rusqlite::Result<(bool, bool)> {
+    let owned = rows(
+        conn,
+        &format!("SELECT 1 FROM tracks t WHERE {LIVE} AND instr(t.source_url, ?1) > 0 LIMIT 1"),
+        [vid],
+        |_| Ok(()),
+    )?;
+    let queued = rows(
+        conn,
+        "SELECT 1 FROM download_jobs WHERE user_id = ?1 AND status IN ('queued', 'running') AND instr(url, ?2) > 0 LIMIT 1",
+        params![uid, vid],
+        |_| Ok(()),
+    )?;
+    Ok((!owned.is_empty(), !queued.is_empty()))
+}
+
 /// Videos on YouTube matching `q` (nothing downloaded): links to rip, and the channel each
-/// came from, to follow as a show.
+/// came from, to follow as a show. Each result also says whether that video is already
+/// owned or already queued to rip, so a search can offer the right thing to do.
 pub async fn youtube_search(s: Session, Query(args): Query<HashMap<String, String>>) -> Result<Response, Abort> {
     let query = args.get("q").map(|q| q.trim().to_string()).unwrap_or_default();
     if query.is_empty() {
         return Err(Abort::says(StatusCode::BAD_REQUEST, "Say what to search for."));
     }
-    drop(s);
     let limit = int_arg(&args, "limit").unwrap_or(10).clamp(1, 20) as usize;
-    let results = youtube::search(&query, limit)
+    let mut results = youtube::search(&query, limit)
         .await
         .ok_or_else(|| Abort::says(StatusCode::BAD_GATEWAY, "Couldn't search YouTube. Try again later."))?;
+    for v in &mut results {
+        if let Some(id) = v["id"].as_str() {
+            let (owned, queued) = rip_marks(&s.db, s.user.id, id)?;
+            v["owned"] = json!(owned);
+            v["queued"] = json!(queued);
+        }
+    }
     Ok(ok_json(&results))
 }
 
@@ -192,4 +217,39 @@ pub async fn start_enrich(s: Session) -> Result<Response, Abort> {
 /// How the library metadata pass is doing.
 pub async fn enrich_progress(_s: Session) -> Result<Response, Abort> {
     Ok(ok_json(&metadata::enrich_state()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mem_db() -> Connection {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(include_str!("../schema.sql")).unwrap();
+        conn.execute("INSERT INTO users (id, username) VALUES (7, 'one')", ()).unwrap();
+        conn
+    }
+
+    #[test]
+    fn a_search_says_which_videos_you_already_have_or_queued() {
+        let conn = mem_db();
+        conn.execute(
+            "INSERT INTO tracks (id, file_path, title, source_url) VALUES (1, '/t/1.mp3', 'Song', 'https://www.youtube.com/watch?v=abc123')",
+            (),
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO download_jobs (id, user_id, url, status) VALUES (1, 7, 'https://youtu.be/def456', 'running')",
+            (),
+        )
+        .unwrap();
+        assert_eq!(rip_marks(&conn, 7, "abc123").unwrap(), (true, false));
+        assert_eq!(rip_marks(&conn, 7, "def456").unwrap(), (false, true));
+        // Someone else's queue isn't yours, and an id you have neither is clean.
+        assert_eq!(rip_marks(&conn, 8, "def456").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, 7, "zzz999").unwrap(), (false, false));
+        // A deleted track is not owned.
+        conn.execute("UPDATE tracks SET deleted_at = CURRENT_TIMESTAMP WHERE id = 1", ()).unwrap();
+        assert_eq!(rip_marks(&conn, 7, "abc123").unwrap(), (false, false));
+    }
 }

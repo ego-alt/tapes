@@ -46,34 +46,43 @@ pub async fn flat_playlist_json(url: &str, end: usize, timeout: Duration) -> Opt
     serde_json::from_slice(&out.stdout).ok()
 }
 
+/// One yt-dlp search entry as this app reads it: the id and thumbnail the rip
+/// offers build on, and the channel for the follow-as-a-show link.
+fn entry_json(e: &Value) -> Option<Value> {
+    let id = e["id"].as_str().filter(|s| !s.is_empty())?;
+    let text = |a: &str, b: &str| e[a].as_str().filter(|s| !s.is_empty()).or(e[b].as_str()).unwrap_or("").to_string();
+    Some(json!({
+        "id": id,
+        "title": e["title"].as_str().filter(|s| !s.is_empty()).unwrap_or("(untitled)"),
+        "url": format!("https://www.youtube.com/watch?v={id}"),
+        "thumb": format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
+        "channel": text("channel", "uploader"),
+        "channel_url": text("channel_url", "uploader_url"),
+        "duration": e["duration"],
+    }))
+}
+
 /// Videos matching `query` (nothing downloaded), or None when YouTube couldn't be asked.
 pub async fn search(query: &str, limit: usize) -> Option<Vec<Value>> {
     let data = flat_playlist_json(&format!("ytsearch{limit}:{query}"), limit, Duration::from_secs(60)).await?;
-    let text = |e: &Value, a: &str, b: &str| {
-        e[a].as_str().filter(|s| !s.is_empty()).or(e[b].as_str()).unwrap_or("").to_string()
-    };
-    Some(
-        data["entries"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|e| {
-                let id = e["id"].as_str().filter(|s| !s.is_empty())?;
-                Some(json!({
-                    "title": e["title"].as_str().filter(|s| !s.is_empty()).unwrap_or("(untitled)"),
-                    "url": format!("https://www.youtube.com/watch?v={id}"),
-                    "channel": text(e, "channel", "uploader"),
-                    "channel_url": text(e, "channel_url", "uploader_url"),
-                    "duration": e["duration"],
-                }))
-            })
-            .collect(),
-    )
+    Some(data["entries"].as_array().into_iter().flatten().filter_map(entry_json).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn entries_carry_their_id_and_thumbnail() {
+        let e = json!({"id": "abc123", "title": "Song", "uploader": "Chan", "duration": 214});
+        let v = entry_json(&e).unwrap();
+        assert_eq!(v["id"], "abc123");
+        assert_eq!(v["url"], "https://www.youtube.com/watch?v=abc123");
+        assert_eq!(v["thumb"], "https://i.ytimg.com/vi/abc123/mqdefault.jpg");
+        assert_eq!(v["channel"], "Chan");
+        assert_eq!(v["duration"], 214);
+        assert!(entry_json(&json!({"title": "no id here"})).is_none());
+    }
 
     #[test]
     fn links() {

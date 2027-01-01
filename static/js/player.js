@@ -2895,7 +2895,56 @@
     if (!el.children.length) {
       el.innerHTML = `<div class="empty-note"></div>`;
       el.firstChild.textContent = `Nothing matches “${q}”.`;
+      offerYouTube(q, el);
     }
+  }
+  // ---------- from YouTube, when the library has nothing ----------
+  // A search that finds no owned music offers the top YouTube videos instead:
+  // a click rips one through the same path the rip slot uses.
+  async function offerYouTube(q, el) {
+    const tok = hitToken;
+    let vids;
+    try { vids = await jget(`api/youtube/search?q=${encodeURIComponent(q)}&limit=6`); }
+    catch (_) { return; }   // YouTube unreachable: the empty note stands on its own
+    if (!vids.length || tok !== hitToken || slot.dataset.mode !== "search" || slotInput.value.trim() !== q) return;
+    const head = document.createElement("li");
+    head.className = "hit-head";
+    head.innerHTML = `<span></span><span>click to rip</span>`;
+    head.firstChild.textContent = "From YouTube";
+    el.appendChild(head);
+    vids.forEach((v) => el.appendChild(ytRow(v)));
+  }
+  function ytRow(v) {
+    const li = document.createElement("li");
+    li.className = "yt-row";
+    li.innerHTML = `<span class="yt-thumb"><img src="${v.thumb}" alt="" loading="lazy">`
+      + (v.duration ? `<span class="yt-dur">${fmt(v.duration)}</span>` : "")
+      + `<span class="yt-play">${ICONS.play}</span></span>`
+      + `<span class="browse-meta"><span class="browse-name"></span><span class="browse-sub"></span></span>`
+      + `<span class="yt-state"></span>`;
+    li.querySelector(".browse-name").textContent = v.title;
+    li.querySelector(".browse-sub").textContent = v.channel;
+    const state = li.querySelector(".yt-state");
+    if (v.owned) {
+      state.className = "yt-state owned";
+      state.innerHTML = ICONS.check;
+      state.title = "In your library";
+    } else if (v.queued) {
+      state.textContent = "Queued";
+    } else {
+      const rip = document.createElement("button");
+      rip.className = "btn btn-act";
+      rip.textContent = "Rip";
+      rip.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        const msg = await startRip(v.url);
+        if (msg) { toast(msg); return; }
+        state.textContent = "Queued";
+      });
+      state.appendChild(rip);
+      li.addEventListener("click", () => rip.click());
+    }
+    return li;
   }
   $("libSearch").addEventListener("input", debounce(() => { if (slot.dataset.mode === "search") runSearch(); }, 250));
   $("modeMusic").addEventListener("click", () => setMode("music"));
