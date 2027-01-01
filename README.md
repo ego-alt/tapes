@@ -44,7 +44,7 @@ One Rust binary (`rust/src/`) serves the page, API and files and runs the backgr
 
 Nothing waits on the network that doesn't have to:
 
-- **The first screen** comes inside the page: the shelf, the suggestions, what was playing and the downloads, in one reply. The shortlist's ranking is kept in `history` and made again when plays are linked (`linking.rs`).
+- **The first screen** comes inside the page: the shelf, the suggestions, what was playing and the downloads, in one reply. The page opens from the device's copy at once (`sw.js`), then asks `/api/start` what has changed. The shortlist's ranking is kept in `history` and made again when plays are linked (`linking.rs`).
 - **Songs** come from nginx, from disk, on links Tapes signs (`links.rs`), kept by the browser for good. **Covers** are named by their hash. **Lists** are asked for as the finger lands on a row, carry ETags and outlast updates, and the service worker falls back to its copy after three seconds.
 - **Motion** is only ever a transform or opacity on a layer of its own, and nothing waits for it to finish: a list is a tray that slides up from its row, a drawer's contents slide out of their seam (`player.js`).
 - **Downloads resume** (`resume.js`), and the next three songs in the queue are fetched ahead (`offline.js`).

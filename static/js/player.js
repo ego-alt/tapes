@@ -244,7 +244,7 @@
     sep.setAttribute("aria-hidden", "true");
     return sep;
   };
-  // The first screen comes with the page; after a change it's asked for again, whole.
+  // The first screen comes with the page (refreshOpening checks it); after a change it's asked for again, whole.
   let home = START.home;
   async function loadShelf() {
     home = await jget("api/home");
@@ -2353,7 +2353,9 @@
 
   // ---------- playstate persistence ----------
   let saveTimer = null, sessTimer = null, lastMusicSave = 0;
+  let deckUsed = false;   // until it is, the deck only shows what was saved, and has nothing to save
   function savePlaystate() {
+    deckUsed = true;
     const cur = currentTrack();
     if (cur && cur.kind === "episode") {
       // Per-episode position is the source of truth; the session snapshot (queue +
@@ -2370,6 +2372,7 @@
   // Save just the podcast deck snapshot (no position — that rides on the episode).
   // Safe to call on load, unlike saveEpisodeProgress which would store currentTime 0.
   function savePodcastSession() {
+    deckUsed = true;
     clearTimeout(sessTimer);
     sessTimer = setTimeout(() => jsend("api/playstate", "PUT",
       { context: "podcast", queue: queue.map((t) => t.id), index: qi }), 400);
@@ -2406,10 +2409,8 @@
     lastEpSave = now;
     saveEpisodeProgress(t);
   }
-  function restorePlaystate() {
-    // Restores whichever context (music or podcast) was last active; the page comes with it,
-    // hydrated.
-    const ps = START.playstate;
+  function restorePlaystate(ps) {
+    // Restores whichever context (music or podcast) was last active, already hydrated.
     if (!ps.queue || !ps.queue.length) return;
     const idx = Math.min(ps.index || 0, ps.queue.length - 1);
     const cur = ps.queue[idx];
@@ -2422,6 +2423,16 @@
     qi = idx;
     loadCurrent(false, true);   // episode resume is handled inside loadCurrent
     if (cur.kind !== "episode") audio.currentTime = ps.position || 0;
+    updateUpNext();
+  }
+  // The page may be the device's copy from last time (sw.js): put right what has changed
+  // since, leaving the deck alone once it's in use.
+  async function refreshOpening() {
+    const now = await jget("api/start");
+    const changed = (part) => JSON.stringify(now[part]) !== JSON.stringify(START[part]);
+    if (changed("home")) { home = now.home; drawShelf(); }
+    if (changed("downloads")) handleJobs(now.downloads);
+    if (changed("playstate") && !deckUsed) restorePlaystate(now.playstate);
   }
 
   // ---------- events ----------
@@ -2906,6 +2917,7 @@
   }
 
   audio.addEventListener("play", () => {
+    deckUsed = true;
     cassette.classList.add("playing"); updateMini(); reels.start(); DeckFX.meter.wake(); prefetchNext();
     keepPlayingIfEnding();
     const t = currentTrack();
@@ -3006,7 +3018,7 @@
   // beacon (a normal fetch would be cancelled, and savePlaystate debounces).
   function beaconPlaystate() {
     const cur = currentTrack();
-    if (!cur || !navigator.sendBeacon) return;
+    if (!cur || !deckUsed || !navigator.sendBeacon) return;
     const send = (url, body) => navigator.sendBeacon(url,
       new Blob([JSON.stringify(body)], { type: "application/json" }));
     if (cur.kind === "episode") {
@@ -3076,7 +3088,10 @@
   historyLive = true;
   drawShelf();
   handleJobs(START.downloads);   // rips still running, or finished since last time
-  Offline.ready.then(() => { restorePlaystate(); updateUpNext(); });
+  Offline.ready.then(() => {
+    restorePlaystate(START.playstate);
+    return refreshOpening();
+  }).catch(() => {});   // offline: the copy stands
   Offline.init().then(() => { if (Offline.count()) drawShelf(); });   // (the rows redraw through onChange)
   // Fetch the big lists ahead, so even their first opening is from a copy.
   setTimeout(() => ["api/albums", "api/artists", tapeUrl("all")].forEach((u) => ask(u).catch(() => {})), 300);

@@ -7,8 +7,8 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
 use minijinja::value::Kwargs;
-use minijinja::{Environment, Value};
-use serde_json::json;
+use minijinja::Environment;
+use serde_json::{Value, json};
 
 use super::files::send_file;
 use super::{Abort, App, Session, Shared, reply_json, script_root, with_header};
@@ -22,7 +22,7 @@ pub fn templates(dir: &Path) -> anyhow::Result<Environment<'static>> {
 /// A route's address, as Flask's `url_for` makes it: under the app's root, a static file
 /// with the static files' version (fonts without, as their stylesheets name them).
 fn url_for(app: &App, root: &str, endpoint: &str, args: &Kwargs) -> Result<String, minijinja::Error> {
-    let arg = |name: &str| -> Result<String, minijinja::Error> { Ok(args.get::<Value>(name)?.to_string()) };
+    let arg = |name: &str| -> Result<String, minijinja::Error> { Ok(args.get::<minijinja::Value>(name)?.to_string()) };
     let path = match endpoint {
         "static" => {
             let file = arg("filename")?;
@@ -56,28 +56,31 @@ pub async fn healthz(State(app): State<Shared>) -> Response {
     (StatusCode::OK, html, "").into_response()
 }
 
-/// What the page opens with, as JSON safe inside a script tag: the first screen, what was
-/// playing, and the downloads, so opening Tapes is one request.
-fn opening(s: &Session) -> anyhow::Result<String> {
-    let start = json!({
+/// What the page opens with: the first screen, what was playing, and the downloads.
+fn opening(s: &Session) -> anyhow::Result<Value> {
+    Ok(json!({
         "home": super::library::home(s)?,
         "playstate": super::plays::playstate(s)?,
         "downloads": super::imports::panel(&s.db, &s.app.config, s.user.id)?.0,
-    });
-    Ok(start.to_string().replace('<', "\\u003c"))
+    }))
+}
+
+/// The same as it is now, for a page opened from the device's copy.
+pub async fn start(s: Session) -> Result<Response, Abort> {
+    Ok(reply_json(StatusCode::OK, &opening(&s)?))
 }
 
 pub async fn index(s: Session, headers: HeaderMap) -> Result<Response, Abort> {
     let app = &s.app;
-    let start = opening(&s)?;
+    let start = opening(&s)?.to_string().replace('<', "\\u003c");
     let root = script_root(&headers);
     let mut env = app.templates.clone();
     let weak = std::sync::Arc::downgrade(app);
     env.add_function("url_for", move |endpoint: String, args: Kwargs| {
         let app = weak.upgrade().ok_or_else(|| minijinja::Error::from(minijinja::ErrorKind::InvalidOperation))?;
-        url_for(&app, &root, &endpoint, &args).map(Value::from_safe_string)
+        url_for(&app, &root, &endpoint, &args).map(minijinja::Value::from_safe_string)
     });
-    let page = env.get_template("index.html").and_then(|t| t.render(minijinja::context! { start => Value::from_safe_string(start) }));
+    let page = env.get_template("index.html").and_then(|t| t.render(minijinja::context! { start => minijinja::Value::from_safe_string(start) }));
     Ok(Html(page.map_err(|e| anyhow::anyhow!("index.html: {e:#}"))?).into_response())
 }
 

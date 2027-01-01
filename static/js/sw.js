@@ -2,9 +2,10 @@
 //
 // Four caches. "shell": the page (which carries the first screen's data) and our static files,
 // fonts included. "lists": the JSON lists (tapes, albums, artists, shows, episodes), kept
-// across updates, so an update doesn't make every list slow again. Pages and JSON are network-first
-// (fresh online; the last copy offline, or when the network is slow to answer); static
-// files are stale-while-revalidate. "covers": covers by their own links (covers/<hash>),
+// across updates, so an update doesn't make every list slow again. The page opens from its copy
+// at once, and the copy is renewed behind it and as you leave; player.js then asks api/start for
+// what has changed. JSON is network-first (fresh online; the last copy offline, or when the
+// network is slow to answer); static files are stale-while-revalidate. "covers": covers by their own links (covers/<hash>),
 // which never change, so they're kept and never asked for again. "audio": the songs and
 // episodes kept on this device (static/js/offline.js fills it), asked for as
 // offline/<id> and offline/ep/<id> and answered from here, byte ranges included, since
@@ -22,17 +23,19 @@ const COVER_CACHE = 'tapes-covers-v1';     // kept across updates: a link's cove
 const PATIENCE_MS = 3000;
 const ROOT = new URL(self.registration.scope).pathname;   // always ends in "/"
 
-// Never touched: audio, the live rip stream, auth, health and the worker.
-const PASSTHROUGH = ['stream/', 'podcast/stream/', 'files/', 'api/downloads', 'auth/', 'login', 'logout',
+// Never touched: audio, the live rip stream, what's true right now, auth, health and the worker.
+const PASSTHROUGH = ['stream/', 'podcast/stream/', 'files/', 'api/downloads', 'api/start', 'auth/', 'login', 'logout',
                      'healthz', 'sw.js'];
 
+// A version is installed whole, the page with every file it names, or not at all.
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(SHELL_CACHE)
-            .then((cache) => Promise.all([ROOT, `${ROOT}manifest.webmanifest`]
-                .map((url) => cache.add(url).catch(() => {}))))
-            .then(() => self.skipWaiting())
-    );
+    event.waitUntil((async () => {
+        const html = await (await renewPage(fetch(ROOT))).text();
+        const files = [...html.matchAll(/(?:href|src)="([^"]*static\/[^"]*)"/g)].map((m) => m[1]);
+        const cache = await caches.open(SHELL_CACHE);
+        await cache.addAll([...new Set(files), `${ROOT}manifest.webmanifest`]);
+        await self.skipWaiting();
+    })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -47,8 +50,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-    if (request.method !== 'GET') return;
     const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === `${ROOT}api/playstate`) { leaving(event); return; }
+    if (request.method !== 'GET') return;
 
     if (url.origin !== self.location.origin || !url.pathname.startsWith(ROOT)) return;
     const path = url.pathname.slice(ROOT.length);
@@ -57,9 +61,9 @@ self.addEventListener('fetch', (event) => {
     if (PASSTHROUGH.some((p) => path.startsWith(p))) return;
 
     if (request.mode === 'navigate') {
-        event.respondWith(networkFirst(request, SHELL_CACHE, ROOT, event.preloadResponse));
+        if (!path) event.respondWith(openPage(event));
     } else if (path.startsWith('api/')) {
-        event.respondWith(networkFirst(request, LISTS_CACHE));
+        event.respondWith(networkFirst(request));
     } else if (path.startsWith('covers/')) {
         event.respondWith(cacheFirst(request));
     } else if (path.startsWith('static/') || path.startsWith('podcast/cover/')
@@ -68,17 +72,41 @@ self.addEventListener('fetch', (event) => {
     }
 });
 
+// The page's reply, kept as its copy. Anything else (signed out) is an error, or passes
+// through on opening: only the page itself may be opened from next time.
+async function renewPage(asked) {
+    const response = await asked;
+    if (!response.ok || response.redirected) throw response;
+    await (await caches.open(SHELL_CACHE)).put(ROOT, response.clone());
+    return response;
+}
+
+async function openPage(event) {
+    const fresh = renewPage((async () => await event.preloadResponse || fetch(event.request))())
+        .catch((err) => { if (err instanceof Response) return err; throw err; });
+    event.waitUntil(fresh.catch(() => {}));
+    return await (await caches.open(SHELL_CACHE)).match(ROOT) || fresh;
+}
+
+// The page's parting word on what's playing (beaconPlaystate in player.js): once that's
+// saved, the page's copy is renewed to open there.
+function leaving(event) {
+    const saved = fetch(event.request);
+    event.respondWith(saved);
+    event.waitUntil(saved.then(() => renewPage(fetch(ROOT))).catch(() => {}));
+}
+
 // Fresh from the network; the cached copy when the network fails, or hasn't answered
 // within PATIENCE_MS (the fresh answer still lands in the cache for next time).
 // Non-OK replies (e.g. the dashboard asking you to sign in) pass through.
-async function networkFirst(request, cacheName, fallbackUrl, preloaded) {
-    const cache = await caches.open(cacheName);
+async function networkFirst(request) {
+    const cache = await caches.open(LISTS_CACHE);
     const network = (async () => {
-        const response = await preloaded || await fetch(request);
+        const response = await fetch(request);
         if (response.ok) cache.put(request, response.clone());
         return response;
     })();
-    const fallback = async () => await cache.match(request) || (fallbackUrl && await cache.match(fallbackUrl));
+    const fallback = () => cache.match(request);
     const slow = new Promise((resolve) => setTimeout(resolve, PATIENCE_MS)).then(fallback);
     try {
         return await Promise.race([network, slow.then((cached) => cached || network)]);
