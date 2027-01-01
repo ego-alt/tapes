@@ -155,6 +155,7 @@
   // error carries the server's plain-language message as .userMessage.
   async function failure(r, what) {
     const err = new Error(`${what} → ${r.status}`);
+    err.status = r.status;
     try { err.userMessage = (await r.json()).error; } catch (_) { /* not JSON */ }
     return err;
   }
@@ -2887,7 +2888,7 @@
     });
     if (!el.children.length) {
       el.innerHTML = `<div class="empty-note"></div>`;
-      el.firstChild.textContent = `Nothing matches “${q}”.`;
+      el.firstChild.textContent = `Nothing in your library matches “${q}”.`;
     }
     if (!offset && !kind && !found.songs?.total) offerYouTube(q, el);
   }
@@ -2896,15 +2897,22 @@
   // a click rips one through the same path the rip slot uses.
   async function offerYouTube(q, el) {
     const tok = hitToken;
-    let vids;
-    try { vids = await jget(`api/youtube/search?q=${encodeURIComponent(q)}&limit=6`); }
-    catch (_) { return; }   // YouTube unreachable: the empty note stands on its own
-    if (!vids.length || tok !== hitToken || slot.dataset.mode !== "search") return;
     const head = document.createElement("li");
     head.className = "hit-head";
     head.textContent = "From YouTube";
-    el.appendChild(head);
-    vids.forEach((v) => el.appendChild(ytRow(v)));
+    const note = document.createElement("li");
+    note.className = "empty-note";
+    note.textContent = "Searching YouTube…";
+    el.append(head, note);
+    let vids;
+    try { vids = await jget(`api/youtube/search?q=${encodeURIComponent(q)}&limit=6`); }
+    catch (e) {
+      if (e.status !== 409) note.textContent = "Couldn't reach YouTube just now.";
+      return;
+    }
+    if (tok !== hitToken || slot.dataset.mode !== "search") return;
+    if (!vids.length) { note.textContent = "No videos found."; return; }
+    note.replaceWith(...vids.map(ytRow));
   }
   function ytRow(v) {
     const li = document.createElement("li");
