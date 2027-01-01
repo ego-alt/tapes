@@ -150,6 +150,7 @@ CREATE INDEX IF NOT EXISTS ix_tracks_artist ON tracks (artist);
 CREATE INDEX IF NOT EXISTS ix_playlists_user_id ON playlists (user_id);
 CREATE INDEX IF NOT EXISTS ix_plays_user_id_played_at ON plays (user_id, played_at);
 CREATE INDEX IF NOT EXISTS ix_plays_track_id ON plays (track_id);
+CREATE INDEX IF NOT EXISTS ix_plays_history ON plays (user_id, source, kind, artist, title, played_at, source_id, track_id);
 CREATE INDEX IF NOT EXISTS ix_shows_user_id ON shows (user_id);
 CREATE INDEX IF NOT EXISTS ix_shows_channel_id ON shows (channel_id);
 CREATE INDEX IF NOT EXISTS ix_episodes_guid ON episodes (guid);
