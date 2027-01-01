@@ -530,6 +530,9 @@ body {
 .dl-job.done .dl-msg { color: var(--color-text-primary); }
 .dl-bar { height: 4px; background: var(--color-border); border-radius: var(--radius-pill); margin-top: 4px; overflow: hidden; }
 .dl-bar-fill { height: 100%; background: var(--color-accent); transition: width 0.3s ease; }
+.dl-job.busy .dl-bar-fill { width: 100% !important; animation: dl-pulse 1.4s ease-in-out infinite; }
+@keyframes dl-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .dl-job.busy .dl-bar-fill { animation: none; opacity: 0.6; } }
 
 /* ---- menus: slots under a row or bar, aligned to its title ---- */
 .menu {

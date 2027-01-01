@@ -512,6 +512,10 @@ impl Worker {
                     progress(&self.pool, job.id, last.max(0) as f64, Some(&name));
                     title = Some(name);
                 }
+                if line.starts_with("[ExtractAudio]") {
+                    let name = title.as_deref().unwrap_or_default();
+                    progress(&self.pool, job.id, 100.0, Some(&format!("{name} · converting to MP3")));
+                }
             }
         })
         .await
@@ -526,6 +530,7 @@ impl Worker {
             }
             Some(_) => {}
         }
+        progress(&self.pool, job.id, 100.0, Some(&format!("{} · tagging", title.as_deref().unwrap_or_default())));
         let mp3 = match mp3.filter(|p| p.exists()) {
             Some(p) => p,
             None => std::fs::read_dir(work)?

@@ -2486,9 +2486,14 @@
       if (j.status === "queued" || j.status === "running") {
         li.innerHTML = `<div class="dl-msg"></div>
           <div class="dl-bar"><div class="dl-bar-fill" style="width:${j.progress}%"></div></div>`;
-        li.querySelector(".dl-msg").textContent = j.status === "queued" ? (j.message ? `${j.message} · ${j.url}` : `Waiting… ${j.url}`)
-          : j.message && j.message !== "downloading" ? `${j.message} · ${Math.round(j.progress)}%`
-          : `Starting… ${j.url}`;
+        const m = j.message, pct = Math.round(j.progress);
+        const unknown = j.status === "running" && j.kind !== "podcast" && (!m || pct >= 100);
+        li.classList.toggle("busy", unknown);
+        li.querySelector(".dl-msg").textContent = j.status === "queued" ? (m ? `${m} · ${j.url}` : `Waiting… ${j.url}`)
+          : !m && j.kind !== "podcast" ? "Finding the audio…"
+          : !m || m === "downloading" ? `Downloading · ${pct}%`
+          : pct < 100 ? `${m} · ${pct}%`
+          : m;
       } else {
         // Finished: what happened, what it was saved as, and what to do next.
         li.innerHTML = `<div class="dl-row"><div class="dl-meta"><div class="dl-msg"></div><div class="dl-sub"></div></div>
