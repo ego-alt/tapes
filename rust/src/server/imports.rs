@@ -15,7 +15,7 @@ use super::library::int_arg;
 use super::{Abort, Found, Id, Session, json_body, no_content, ok_json, reply_json, require_admin};
 use crate::clock::{db_stamp, now};
 use crate::db::{rows, tuple};
-use crate::library::{LIVE, by_ids, new_tape, tape};
+use crate::library::{by_ids, new_tape, tape};
 use crate::{jobs, metadata, net, youtube};
 
 /// How long a finished job stays in the panel (unless dismissed).
@@ -66,22 +66,20 @@ fn panel(conn: &Connection, config: &crate::config::Config, uid: i64) -> rusqlit
     Ok((out, active))
 }
 
-/// Whether a video's id already names a song in the library, or a rip of it is queued
-/// or running for this user — the same match the rip itself makes against source_url.
-fn rip_marks(conn: &Connection, uid: i64, vid: &str) -> rusqlite::Result<(bool, bool)> {
-    let owned = rows(
-        conn,
-        &format!("SELECT 1 FROM tracks t WHERE {LIVE} AND instr(t.source_url, ?1) > 0 LIMIT 1"),
-        [vid],
-        |_| Ok(()),
-    )?;
+/// Whether a video is already a song in the library (the rip's own check), or queued or
+/// running as a rip for this user.
+fn rip_marks(conn: &Connection, uid: i64, url: &str) -> rusqlite::Result<(bool, bool)> {
+    let owned = jobs::find_existing(conn, url)?.is_some();
+    let vid = youtube::video_id(url);
     let queued = rows(
         conn,
-        "SELECT 1 FROM download_jobs WHERE user_id = ?1 AND status IN ('queued', 'running') AND instr(url, ?2) > 0 LIMIT 1",
-        params![uid, vid],
-        |_| Ok(()),
-    )?;
-    Ok((!owned.is_empty(), !queued.is_empty()))
+        "SELECT url FROM download_jobs WHERE user_id = ?1 AND status IN ('queued', 'running')",
+        [uid],
+        |r| r.get::<_, String>(0),
+    )?
+    .iter()
+    .any(|u| vid.is_some() && youtube::video_id(u) == vid);
+    Ok((owned, queued))
 }
 
 /// Videos on YouTube matching `q` (nothing downloaded): links to rip, and the channel each
@@ -100,8 +98,8 @@ pub async fn youtube_search(s: Session, Query(args): Query<HashMap<String, Strin
         .ok_or_else(|| Abort::says(StatusCode::BAD_GATEWAY, "Couldn't search YouTube. Try again later."))?;
     let db = app.pool.get()?;
     for v in &mut results {
-        if let Some(id) = v["id"].as_str() {
-            let (owned, queued) = rip_marks(&db, uid, id)?;
+        if let Some(url) = v["url"].as_str() {
+            let (owned, queued) = rip_marks(&db, uid, url)?;
             v["owned"] = json!(owned);
             v["queued"] = json!(queued);
         }
@@ -246,13 +244,13 @@ mod tests {
             (),
         )
         .unwrap();
-        assert_eq!(rip_marks(&conn, 7, "abc123").unwrap(), (true, false));
-        assert_eq!(rip_marks(&conn, 7, "def456").unwrap(), (false, true));
+        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=abc123").unwrap(), (true, false));
+        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=def456").unwrap(), (false, true));
         // Someone else's queue isn't yours, and an id you have neither is clean.
-        assert_eq!(rip_marks(&conn, 8, "def456").unwrap(), (false, false));
-        assert_eq!(rip_marks(&conn, 7, "zzz999").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, 8, "https://www.youtube.com/watch?v=def456").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=zzz999").unwrap(), (false, false));
         // A deleted track is not owned.
         conn.execute("UPDATE tracks SET deleted_at = CURRENT_TIMESTAMP WHERE id = 1", ()).unwrap();
-        assert_eq!(rip_marks(&conn, 7, "abc123").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=abc123").unwrap(), (false, false));
     }
 }
