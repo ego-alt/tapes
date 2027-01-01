@@ -30,15 +30,10 @@ body {
     box-shadow: var(--seam-right);
     display: flex;
     flex-direction: column;
-    transition: width 0.18s var(--ease-slot), box-shadow 0.18s var(--ease-slot);
     overflow: hidden;
 }
-/* Sliding in and out, the library keeps its width and slides under the edge,
-   rather than squeezing (which reflows every row, every frame). */
-.sidebar > * { min-width: 320px; transition: transform 0.18s var(--ease-slot); }   /* the sidebar's width */
-.app.nav-collapsed .sidebar > * { transform: translateX(-100%); transition-timing-function: var(--ease-shut); }
+.sidebar > * { min-width: 320px; }   /* away, it keeps its width: nothing in it is laid out again */
 .app.nav-collapsed .sidebar {
-    transition-timing-function: var(--ease-shut);
     width: 0;
     box-shadow: none;
 }
@@ -55,10 +50,9 @@ body {
     /* a seam: a dark groove over a lit lip */
     border-bottom: 1px solid var(--color-recess-rim-top);
     box-shadow: 0 1px 0 var(--color-recess-rim-bottom);
-    transition: box-shadow 70ms ease calc(var(--dur-shut) - 70ms);   /* the lip comes back as a closing well reaches it */
 }
 /* With a drawer open, the seam has parted: its light passes to the well's lip. */
-.lib-bar:has(+ .slot:not([hidden])), .list-bar:has(+ .search-wrap:not([hidden])) { box-shadow: none; transition: box-shadow 70ms ease; }
+.lib-bar:has(+ .slot:not([hidden])), .list-bar:has(+ .search-wrap:not([hidden])) { box-shadow: none; }
 .list-bar { padding-left: var(--space-1); }
 /* Recessed wells: the element is the rim, ::before the well. */
 .slot-well, .search-wrap {
@@ -74,48 +68,30 @@ body {
 }
 .slot-well > *, .search-wrap > * { position: relative; z-index: 1; }
 
-/* Drawers (the slot, list searches, menus) slide open from nothing and shut
-   before they're hidden. Their contents are pinned to the moving bottom edge, so
-   they ride out of the seam with it, and back in. */
-.slot, .search-wrap, .menu {
-    flex-shrink: 0; overflow: hidden;
-    display: flex; flex-direction: column; justify-content: flex-end;
-    interpolate-size: allow-keywords; height: auto;
-    transition: height var(--dur-open) var(--ease-spring), display var(--dur-open) allow-discrete;
-}
-.slot > *, .search-wrap > *, .menu > * { flex-shrink: 0; }
-.slot[hidden], .search-wrap[hidden], .menu[hidden] { height: 0; transition: height var(--dur-shut) var(--ease-shut), display var(--dur-shut) allow-discrete; }
-@starting-style { .slot, .search-wrap, .menu:not(.steady) { height: 0; } }
-.sidebar.in-list .slot { display: none; transition: none; }   /* gone at once inside a list */
+/* Drawers (the slot, list searches, menus): full size at once, their contents sliding
+   out of the seam (slideOpen in player.js). */
+.slot, .search-wrap, .menu { flex-shrink: 0; overflow: hidden; }
+.sidebar.in-list .slot:not(.past) { display: none; }
 .slot-well { display: grid; }
-/* What the slot shows (data-show) outlasts its being open, so it rides shut with
-   the edge. Choices and field cross-fade only when switching inside an open slot. */
 .slot-choices, .slot-field {
     grid-area: 1 / 1; display: flex; align-items: center; min-height: 40px;
-    opacity: 0; visibility: hidden;
-    transition: opacity 0.14s ease, visibility 0s 0.14s;
+    visibility: hidden;
 }
 .slot[data-show="choose"] .slot-choices,
-.slot[data-show]:not([data-show="choose"]) .slot-field { opacity: 1; visibility: visible; transition: opacity 0.14s ease, visibility 0s; }
-.slot.opening .slot-choices, .slot.opening .slot-field { transition: none; }   /* opening: no fade, just the slide */
+.slot[data-show]:not([data-show="choose"]) .slot-field { visibility: visible; }
 .slot-choice {
     flex: 1 1 0; min-width: 0; height: 100%; padding: 0 var(--space-3);
     border: 0; background: none; cursor: pointer; overflow: hidden; white-space: nowrap;
     font: inherit; color: var(--color-text-secondary);
-    transition: flex-grow 0.2s var(--ease-slot), opacity 0.14s ease, color 0.2s ease, padding 0.2s var(--ease-slot);
 }
 .slot-choice + .slot-choice { box-shadow: inset 1px 0 0 var(--color-recess-rim-top), inset 2px 0 0 var(--color-recess-rim-bottom); }   /* an engraved divider */
 .slot-choice:hover { color: var(--color-text-primary); }
 .slot-choice:focus-visible { outline: 2px solid var(--color-accent-hover); outline-offset: -4px; }
-.slot-choices.folding .slot-choice:not(.picked) { flex-grow: 0.0001; padding: 0; opacity: 0; }
-.slot-choices.folding .slot-choice.picked { color: var(--color-text-muted); }
 .slot-field { gap: var(--space-2); padding: 0 var(--space-2) 0 var(--space-4); }
 .slot-msg {   /* a problem with what was typed, shown where it was typed */
     grid-area: 2 / 1; margin: 0; padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 16px + var(--space-2));
     font-size: var(--text-sm); color: var(--color-danger-hover);
 }
-@starting-style { .slot-msg { opacity: 0; } }
-.slot-msg { transition: opacity 0.16s ease; }
 .slot-ico { color: var(--color-text-muted); }
 .slot-ico svg { width: 16px; height: 16px; }
 .slot-input {
@@ -137,7 +113,7 @@ body {
     content: ""; position: absolute; left: var(--space-3); right: var(--space-3); bottom: 1px; height: 1px;
     background: var(--color-accent); opacity: 0.6; z-index: 1;
 }
-@media (prefers-reduced-motion: reduce) { .slot, .search-wrap, .menu, .slot-choice, .slot-choices, .slot-field, .lib-bar, .list-bar { transition: none !important; } }
+
 .sidebar.in-list .lib-bar { display: none; }
 .sidebar[data-depth="1"] { --surface: var(--color-depth-1); --surface-inner: var(--color-depth-2); --surface-outer: var(--color-bg-pane); }
 .sidebar[data-depth="2"] { --surface: var(--color-depth-2); --surface-inner: var(--color-depth-3); --surface-outer: var(--color-depth-1); }
@@ -547,7 +523,7 @@ body {
 }
 .menu > * { position: relative; }
 .list-bar + .menu { margin: 0; }
-.list-bar:has(+ .menu:not([hidden])) { box-shadow: none; transition: box-shadow 70ms ease; }
+.list-bar:has(+ .menu:not([hidden])) { box-shadow: none; }
 .menu-item {
     display: flex; align-items: center; min-height: 40px;
     padding: 0 var(--space-4) 0 var(--menu-indent, var(--space-4));
@@ -577,7 +553,7 @@ body {
 }
 .menu .form-card .form-actions { margin-top: 0; }
 /* A menu asking for a name shows the slot's field. */
-.menu .slot-field { opacity: 1; visibility: visible; transform: none; padding-left: var(--menu-indent, var(--space-4)); }
+.menu .slot-field { visibility: visible; padding-left: var(--menu-indent, var(--space-4)); }
 
 
 /* ---- sort selector (All Tracks / Singles) ---- */
@@ -593,10 +569,10 @@ body {
     background: var(--color-bg-pane); color: var(--color-text-primary);
     box-shadow: inset 0 1px 0 var(--color-recess-rim-top), inset 0 2px 0 var(--color-recess-rim-bottom);
     font-size: var(--text-sm); text-align: center;
-    transform: translate(-50%, 100%); clip-path: inset(0 0 100% 0);   /* cut at its resting edge: it rises out of it */
-    transition: transform var(--dur-shut) var(--ease-shut), clip-path var(--dur-shut) var(--ease-shut);
+    transform: translate(-50%, 100%); visibility: hidden;
+    transition: transform var(--dur-quick) var(--ease-slot), visibility 0s var(--dur-quick);
 }
-.toast.show { transform: translate(-50%, 0); clip-path: inset(0); transition: transform var(--dur-open) var(--ease-spring), clip-path var(--dur-open) var(--ease-spring); }
+.toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform var(--dur-quick) var(--ease-slot); }
 @media (prefers-reduced-motion: reduce) { .toast, .toast.show { transition: none; } }
 
 .form-actions .btn { font-size: var(--text-sm); font-weight: 500; min-height: 36px; }
@@ -701,7 +677,6 @@ body {
         padding-left: env(safe-area-inset-left);
         padding-right: env(safe-area-inset-right);
     }
-    .app.nav-collapsed .sidebar > * { transform: none; }   /* the phone's library never slides aside */
     /* The held tape: the deck is the screen turned a quarter, so its top runs
        down the right edge. */
     .main {
@@ -716,13 +691,13 @@ body {
         transform: translate(-50%, -50%) translateY(40dvh) rotate(0deg) scale(0.2) translateY(0);
         opacity: 0;
         visibility: hidden;
-        transition: transform var(--dur-shut) var(--ease-shut), opacity var(--dur-shut) var(--ease-shut), visibility 0s var(--dur-shut);
+        transition: transform var(--dur-quick) ease-in, opacity var(--dur-quick) ease-in, visibility 0s var(--dur-quick);
     }
     .app.deck-open .main {
         transform: translate(-50%, -50%) translateY(0) rotate(90deg) scale(1) translateY(var(--drag, 0px));
         opacity: 1;
         visibility: visible;
-        transition: transform var(--dur-lift) var(--ease-spring), opacity var(--dur-shut) ease;
+        transition: transform var(--dur-lift) var(--ease-slot), opacity var(--dur-quick) ease;
     }
     .main.dragging { transition: none; }   /* swiping the tape down: it follows the finger */
     /* The rest of the screen goes dark behind it, and stays still while it turns. */
@@ -730,7 +705,7 @@ body {
         content: ""; position: fixed; inset: 0; z-index: 34; pointer-events: none;
         background: var(--color-depth-3);
         opacity: 0;
-        transition: opacity var(--dur-shut) var(--ease-shut);
+        transition: opacity var(--dur-quick) ease;
     }
     .app.deck-open::after { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { .main { transition: none; } }
@@ -740,6 +715,7 @@ body {
     .toast.show { transform: none; }
     .mini:not([hidden]) {
         position: relative;
+        z-index: 3;   /* a tray passes under it */
         display: flex;
         align-items: center;
         gap: var(--space-2);
@@ -773,7 +749,8 @@ body {
     .mini-keys > button { width: 44px; height: 36px; }
     /* How far into the song: an orange line along the mini player's top seam. */
     .mini-progress { position: absolute; top: -1px; left: 0; right: 0; height: 3px; background: color-mix(in srgb, var(--color-accent) 22%, var(--color-depth-3)); }
-    .mini-fill { height: 100%; width: 0; background: var(--scrubber-fill); }
+    .mini-progress { overflow: hidden; }
+    .mini-fill { height: 100%; background: var(--scrubber-fill); transform: translateX(-100%); }
 
     /* 44px touch targets */
     /* + and ⋯ stay full height to tap but narrow, so the title gets the width. */
@@ -798,19 +775,6 @@ body {
 }
 @media (prefers-reduced-motion: reduce) { .dl-summary .ico svg { transition: none; } }
 
-/* Moving between lists (see showView). */
-.nav-stage { position: fixed; z-index: 50; overflow: hidden; pointer-events: none; contain: strict; }   /* its own layer: nothing in it lays out the page */
-.nav-belt { position: absolute; inset: 0; }
-.nav-belt, .nav-belt > * { will-change: transform; }   /* every moving piece on the GPU */
-.nav-copy { position: absolute !important; inset: 0 !important; width: auto !important; transition: none !important; z-index: auto !important; }   /* (no !important transform: the copies move) */
-.nav-copy * { transition: none !important; }   /* copies are frozen: nothing replays opening */
-.nav-well {
-    position: absolute; left: 0; right: 0; overflow: hidden;
-    box-shadow: inset 0 1px 0 var(--color-recess-rim-top);   /* background set in JS */
-}
-.nav-well > ul { position: absolute; top: 0; margin: 0; }
-.nav-bar-copy { position: absolute; left: 0; right: 0; }
-.nav-label { position: absolute; white-space: nowrap; display: grid; transform-origin: left bottom; }
-.nav-label > span { grid-area: 1 / 1; }
-.nav-w-bold { font-weight: 600; opacity: 0; }
-
+/* Moving between lists (see showView): the tray, over what it covers or uncovers. */
+.tray { position: relative; z-index: 2; background: var(--surface); will-change: transform; }
+.sidebar .past { display: flex !important; position: absolute; left: 0; right: 0; pointer-events: none; }

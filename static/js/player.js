@@ -132,6 +132,7 @@
         (bar || document.querySelector(".sidebar")).after(box);
       }
       box.hidden = false;
+      slideOpen(box);
       $("confirmOk").focus({ preventScroll: true });
       syncHistory();
       const done = (v) => {
@@ -478,7 +479,6 @@
       sidebar.classList.remove("loading");
     });
   }
-  const navGet = (url) => whileLoading(jget(url));
 
   // A list opened before shows at once from its last copy (the service worker keeps one),
   // then catches up when the network answers: away from home, over Tailscale, that can take
@@ -552,253 +552,67 @@
   }
 
   // ---------- view switching ----------
-  // Going into a list, a dark slot opens under the tapped row with the list in it;
-  // row and slot rise until the row clicks into the bar. Back runs in reverse.
-  // Drawn with copies on a stage over the sidebar.
+  // A list is a tray: it slides up from the row you tapped and clicks into place, and
+  // drops away again on the way back, over the view it came from. One layer moves.
   const LIST_TITLE = { tracks: "tapeTitle", browse: "browseTitle", episodes: "showTitle", shortlist: "slTitle" };
   const LIST_VIEW = { tracks: "tracksView", browse: "browseView", episodes: "episodesView", shortlist: "shortlistView" };
   const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList", shortlist: "shortlistList" };
-  let currentView = "shelf", currentShown = "shelf", pending = null;
+  let currentView = "shelf", currentShown = "shelf";
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const motionOff = () => reducedMotion() || !Element.prototype.animate;
-  const rowLabel = (row) => row?.querySelector(".shelf-name, .browse-name");
   const rowKey = (li) => li.dataset.id || li.dataset.job || "";   // a song, episode or download
-  const ease = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
-  const durMs = (v) => parseFloat(ease(v));   // a duration token, in ms
-  // The spring's sampled stops (the values inside --ease-spring's linear()).
-  const springStops = () => (ease("--ease-spring").match(/-?[\d.]+(?=\s*(?:,|\)|$))/g) || ["0", "1"]).map(Number);
-  const surface = (which) => getComputedStyle(sidebar).getPropertyValue(which).trim();
-  const shutting = (extra) => ({ duration: parseFloat(ease("--dur-shut")), easing: ease("--ease-shut"), fill: "forwards", ...extra });   // every drawer closes alike
-  // A tall slot gets more time than a small one (with the square root of its
-  // height), so it never races: small ones keep the base time.
-  const forHeight = (h, base, most) => Math.round(Math.min(most, Math.max(base, base * 0.55 + 9.5 * Math.sqrt(h))));
-  // The shared spring (tokens.css); the detent curve where linear() isn't supported.
-  const SPRING = CSS.supports("animation-timing-function", "linear(0, 1)") ? ease("--ease-spring") : null;
-  const tick = () => { try { navigator.vibrate?.(10); } catch (_) { /* not on this device */ } };
-  // Where an element sits within the sidebar.
-  function inSidebar(el) {
-    const s = sidebar.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { top: r.top - s.top, bottom: r.bottom - s.top, left: r.left - s.left, height: r.height };
+  const TRAY_IN = { duration: 200, easing: "cubic-bezier(0.25, 1.15, 0.45, 1)" };
+  const TRAY_OUT = { duration: 140, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" };
+  const DRAWER = { duration: 130, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" };
+  // A drawer is its full size at once; only its contents slide, out of the seam it opens from.
+  function slideOpen(drawer, from = "-100%") {
+    if (reducedMotion()) return;
+    [...drawer.children].forEach((c) => c.animate([{ transform: `translateY(${from})` }, { transform: "none" }], DRAWER));
   }
-  const stripIds = (el) => { el.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id")); el.removeAttribute("id"); return el; };
-  // The copies hold only what's on screen: a hidden view, or rows scrolled out of
-  // sight, would cost cloning and layout at the very moment the motion starts.
-  const onScreen = (el) => !el.hidden && getComputedStyle(el).display !== "none";
-  function trimRows(orig, copy) {
-    const top = orig.scrollTop - orig.clientHeight, bottom = orig.scrollTop + orig.clientHeight * 2;
-    const keep = [...orig.children].map((li) => li.offsetTop + li.offsetHeight >= top && li.offsetTop <= bottom);
-    [...copy.children].forEach((li, i) => { if (keep[i] === false) li.remove(); });
-    // what's left keeps its place: a spacer stands in for the rows above
-    const first = keep.indexOf(true);
-    if (first > 0) { const pad = document.createElement("li"); pad.style.cssText = `height:${orig.children[first].offsetTop}px;padding:0;margin:0;border:0`; pad.setAttribute("aria-hidden", "true"); copy.prepend(pad); }
-  }
-  function sidebarCopy() {
-    const c = sidebar.cloneNode(false);
-    for (const child of sidebar.children) if (onScreen(child)) c.appendChild(child.cloneNode(true));
-    const lists = [...sidebar.querySelectorAll("ul")].filter((u) => u.offsetParent);
-    [...c.querySelectorAll("ul")].forEach((u, i) => lists[i] && trimRows(lists[i], u));
-    stripIds(c).classList.add("nav-copy");
-    return c;
-  }
-  function listCopy(list) {
-    const c = list.cloneNode(true);
-    trimRows(list, c);
-    stripIds(c).style.cssText = `left:${list.offsetLeft}px;width:${list.offsetWidth}px;height:${list.offsetHeight}px`;
-    return c;
-  }
-  // Scroll positions, read before a swap and given to the copies.
-  const scrollsOf = (root) => [...root.querySelectorAll("ul")].filter((u) => u.offsetParent).map((u) => u.scrollTop);
-  const setScrolls = (root, v) => root.querySelectorAll("ul").forEach((u, i) => { u.scrollTop = v[i] || 0; });
-  // The stage: the sidebar above and below a row, with a well between.
-  function stage(copy, row) {
-    const s = sidebar.getBoundingClientRect(), r = inSidebar(row), scrolls = scrollsOf(sidebar);
-    const el = document.createElement("div");
-    el.className = "nav-stage";
-    el.style.cssText = `top:${s.top}px;left:${s.left}px;width:${s.width}px;height:${s.height}px`;
-    const belt = document.createElement("div"), well = document.createElement("div"), above = copy, below = copy.cloneNode(true);
-    belt.className = "nav-belt";
-    well.className = "nav-well";
-    // Full height from the start, under the copy below the row: the slot opens as
-    // that copy slides down off it (a transform, which the GPU runs; animating the
-    // well's height would lay the page out again on every frame).
-    well.style.top = `${r.bottom}px`;
-    well.style.height = `${s.height}px`;
-    well.style.right = edge();   // leave the sidebar's border showing
-    above.style.clipPath = `inset(0 0 calc(100% - ${r.bottom}px) 0)`;
-    below.style.clipPath = `inset(${r.bottom}px 0 0 0)`;
-    belt.append(above, well, below);
-    el.appendChild(belt);
-    document.body.appendChild(el);
-    setScrolls(above, scrolls);
-    setScrolls(below, scrolls);
-    // The label travels on top of everything as its own piece; the copy's is hidden.
-    const copyRow = above.querySelector("[data-nav-row]"), real = rowLabel(row), lr = inSidebar(real), cs = getComputedStyle(real);
-    // Regular and bold stacked: the title's weight changes by crossfading the two
-    // (animating font-weight would re-set the text on every frame).
-    const label = document.createElement("div");
-    label.className = "nav-label";
-    label.innerHTML = '<span class="nav-w-regular"></span><span class="nav-w-bold"></span>';
-    label.querySelectorAll("span").forEach((sp) => { sp.textContent = real.textContent; });
-    label.style.cssText = `top:${lr.top}px;left:${lr.left}px;height:${lr.height}px;line-height:${lr.height}px;color:${cs.color};font-size:${cs.fontSize};font-weight:${cs.fontWeight};letter-spacing:${cs.letterSpacing}`;
-    belt.appendChild(label);
-    if (copyRow) rowLabel(copyRow).style.visibility = "hidden";
-    const lean = Math.atan(new DOMMatrix(cs.transform === "none" ? undefined : cs.transform).c) * 180 / Math.PI;
-    label.style.transform = `skewX(${lean}deg)`;
-    return { el, belt, well, above, below, r, label, lean, rowBits: copyRow ? [...copyRow.children] : [] };
-  }
-  const centre = (r) => r.top + r.height / 2;
-  // The moving title as its row draws it (leaning, the row's size) and as the list's
-  // title (upright, the title's size, moved dx along), kept centred on its line.
-  function looks(st, title, dx) {
-    const k = parseFloat(getComputedStyle(title).fontSize) / parseFloat(st.label.style.fontSize), h = st.label.offsetHeight;
-    return [
-      { transform: `translate(0px, 0px) skewX(${st.lean}deg) scale(1)` },
-      { transform: `translate(${dx}px, ${-(1 - k) * h / 2}px) skewX(0deg) scale(${k})` },
-    ];
-  }
-  // The moving title from regular to bold (going in) or back (toBack).
-  function crossfade(label, toBack, timing) {
-    const [regular, bold] = label.children, shown = [{ opacity: 0 }, { opacity: 1 }], gone = [{ opacity: 1 }, { opacity: 0 }];
-    regular.animate(toBack ? shown : gone, timing);
-    bold.animate(toBack ? gone : shown, timing);
-  }
-  const edge = () => getComputedStyle(sidebar).borderRightWidth;
-  // A copy of a list's bar, its title hidden (the moving label stands in for it).
-  function barCopy(view, top) {
-    const c = stripIds($(LIST_VIEW[view]).querySelector(".list-bar").cloneNode(true));
-    c.classList.add("nav-bar-copy");
-    c.style.top = `${top}px`;
-    c.style.right = edge();
-    c.querySelector(".tape-title").style.visibility = "hidden";
-    return c;
-  }
-  // Back from a list with a drawer open (a menu, a form, its search) shuts that
-  // first, then leaves: inner slot, then outer.
+  const viewOf = (name) => $(LIST_VIEW[name] || { shelf: "shelfView", podcasts: "podcastsView" }[name]);
+  let tappedAt = 0, tray = null;
+  sidebar.addEventListener("click", (e) => {
+    const row = e.target.closest(".shelf-row, .browse-row, .hit-row, .hit-more");
+    tappedAt = row ? row.getBoundingClientRect().top - sidebar.getBoundingClientRect().top : 0;
+  }, true);
+
+  // Back from a list closes what's open in it first; unsaved changes ask.
   document.addEventListener("click", async (e) => {
     const btn = e.target.closest(".back-btn");
     const view = btn?.closest(".tracks-view, .browse-view, .episodes-view");
     if (!view) return;
     const search = view.querySelector(".search-wrap:not([hidden]) input");
-    const menuOpen = !menu.hidden && view.contains(menu);
-    if (!menuOpen && !search) return;
-    e.stopPropagation();
-    if (editing && Object.keys(editChanges()).length) { await dismissEdit(); if (editing) return; }
-    else if (albumEditing) { await dismissAlbum(); if (albumEditing) return; }
-    else if (menuOpen) closeMenu();
-    // A menu in the list rides along while it shuts (slideBack carries it); one
-    // under the bar, or a search, finishes shutting first.
-    const inList = menuOpen && [...view.querySelectorAll("ul")].some((u) => u.contains(menu));
     if (search) closeSearch(search);
-    setTimeout(() => btn.click(), motionOff() ? 0 : inList && !search ? 90 : 190);
-  }, true);
-  // A tap opens the slot at once; the list follows when loaded.
-  document.addEventListener("click", (e) => {
-    const row = e.target.closest(".sidebar .shelf-row, .sidebar .browse-row");
-    if (!row || motionOff() || e.target.closest("button")) return;
-    if (pending) { pending.st.el.remove(); pending = null; }
-    const slotH = slot.hidden ? 0 : slot.offsetHeight;   // an open search shuts as the row rises
-    row.dataset.navRow = "";
-    const st = stage(sidebarCopy(), row);
-    delete row.dataset.navRow;
-    st.well.style.background = surface("--surface-inner");
-    const h = sidebar.clientHeight - st.r.bottom;
-    const open = { duration: forHeight(h, 170, 260), easing: ease("--ease-slot"), fill: "forwards" };
-    st.below.animate([{ transform: "none" }, { transform: `translateY(${h}px)` }], open);
-    // An open search shuts as the row rises: everything below it moves up with it.
-    if (slotH) {
-      const shut = shutting(), b = st.r.bottom;
-      [st.above, st.below].forEach((c) => c.querySelector(".slot")?.animate([{ height: `${slotH}px` }, { height: "0px" }], shut));
-      st.above.animate([{ clipPath: `inset(0 0 calc(100% - ${b}px) 0)` }, { clipPath: `inset(0 0 calc(100% - ${b - slotH}px) 0)` }], shut);
-      st.below.animate([{ clipPath: `inset(${b}px 0 0 0)` }, { clipPath: `inset(${b - slotH}px 0 0 0)` }], shut);
-      [st.well, st.label].forEach((el) => el.animate([{ translate: "0 0" }, { translate: `0 ${-slotH}px` }], shut));
-    }
-    const label = inSidebar(rowLabel(row));
-    pending = { st, label, slotH, h };
-    // Nothing came of it: close the slot again.
-    pending.timer = setTimeout(() => {
-      if (!pending || pending.st !== st) return;
-      pending = null;
-      const shut = shutting({ duration: forHeight(h, 200, 380) });
-      st.below.animate([{ transform: `translateY(${h}px)` }, { transform: "none" }], shut).finished.then(() => st.el.remove());
-    }, 2500);
+    if (menu.hidden || !view.contains(menu)) return;
+    if (!editing && !albumEditing) { closeMenu(); return; }
+    e.stopPropagation();
+    await (editing ? dismissEdit() : dismissAlbum());
+    if (!editing && !albumEditing) btn.click();
   }, true);
 
   function showView(name) {
-    const from = currentView;
+    const from = currentView, forward = name in LIST_VIEW && (!(from in LIST_VIEW) || name === "tracks");
     currentView = name;
-    const forward = !!LIST_TITLE[name] && (!LIST_TITLE[from] || (from === "browse" && name === "tracks"));
-    const back = !forward && !!LIST_TITLE[from];
-    const p = pending;
-    pending = null;
-    if (p) clearTimeout(p.timer);
-    if (forward && p && !motionOff()) { riseInto(name, p); return; }
-    if (p) p.st.el.remove();
-    if (back && from !== name && !motionOff()) slideBack(from, name);
-    else applyView(name);
-  }
-  // Going in: the list fades into the slot, and row and slot rise, the label landing
-  // exactly on the title and the bar's controls gathering round it; the copies end
-  // pixel-identical to the real view, so the handover is invisible.
-  function riseInto(name, { st, label, slotH, h }) {
-    const fromBg = surface("--surface");
+    tray?.finish();
+    if (from === name || reducedMotion() || !(forward || from in LIST_VIEW)) { applyView(name); return; }
+    // What's being left stays where it was, out of the layout, until the tray has passed.
+    const past = (from in LIST_VIEW ? [] : [document.querySelector(".lib-bar"), slot]).concat(viewOf(from)).filter((el) => el.offsetHeight);
+    past.map((el) => [el, el.offsetTop, el.offsetHeight]).forEach(([el, top, height]) => {
+      el.classList.add("past");
+      el.style.top = `${top}px`;
+      el.style.height = `${height}px`;
+    });
     applyView(name);
-    const toBg = surface("--surface"), list = $(LIST_ID[name]), title = inSidebar($(LIST_TITLE[name]));
-    const dy = Math.round(centre(label) - slotH - centre(title)), dx = Math.round(title.left - label.left), L = inSidebar(list);
-    const rise = { duration: 420, delay: 60, easing: SPRING || ease("--ease-detent"), fill: "forwards" };
-    const inner = listCopy(list);
-    st.well.appendChild(inner);
-    inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" });
-    st.el.style.background = toBg;   // no gaps showing the view underneath
-    const settle = { ...rise, easing: "ease-out", duration: 200 };
-    st.well.animate([{ transform: "none" }, { transform: `translateY(${L.top + dy + slotH - st.r.bottom}px)` }], settle);
-    st.below.animate([{ transform: `translateY(${h}px)` }, { transform: `translateY(${sidebar.clientHeight + Math.abs(dy)}px)` }], settle);   // on out of sight under the list
-    const bar = barCopy(name, inSidebar($(LIST_VIEW[name]).querySelector(".list-bar")).top + dy);
-    bar.style.background = fromBg;   // the row's colour: only the list goes darker
-    st.belt.insertBefore(bar, st.label);
-    bar.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 200, fill: "both", easing: "ease-out" });
-    st.label.animate(looks(st, $(LIST_TITLE[name]), dx), { ...rise, fill: "both" });
-    crossfade(st.label, false, { ...rise, easing: "ease-out", duration: 300 });
-    st.rowBits.forEach((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, delay: 60, fill: "forwards" }));
-    setTimeout(tick, 290);
-    st.belt.animate([{ transform: "none" }, { transform: `translateY(${-dy}px)` }], rise).finished.then(() => st.el.remove(), () => st.el.remove());
-  }
-  // Going back: the bar drops to its row carrying the list, then the slot closes.
-  function slideBack(from, name) {
-    const oldList = $(LIST_ID[from]), title = inSidebar($(LIST_TITLE[from])), L = inSidebar(oldList);
-    const text = $(LIST_TITLE[from]).textContent.trim(), barTop = inSidebar($(LIST_VIEW[from]).querySelector(".list-bar")).top;
-    // A drawer still shutting in the list goes along in the copy, finishing as it travels.
-    const halfShut = !menu.hidden || !oldList.contains(menu) ? 0 : menu.getBoundingClientRect().height;
-    const leaving = listCopy(oldList), scroll = oldList.scrollTop, fromBg = surface("--surface"), bar = barCopy(from, 0);
-    const copyMenu = halfShut && leaving.querySelector(".menu");
-    if (copyMenu) {
-      copyMenu.removeAttribute("hidden");
-      copyMenu.animate([{ height: `${halfShut}px` }, { height: "0px" }], shutting({ duration: 120 }));
-    }
-    applyView(name);
-    const row = [...$(LIST_ID[name]).querySelectorAll(".shelf-row, .browse-row")].find((x) => rowLabel(x)?.textContent.trim() === text);
-    if (!row) return;   // nothing to land on: just the swap
-    row.dataset.navRow = "";
-    const st = stage(sidebarCopy(), row);
-    delete row.dataset.navRow;
-    const label = inSidebar(rowLabel(row)), dy = Math.round(centre(label) - centre(title)), dx = Math.round(title.left - label.left), h = sidebar.clientHeight - L.top;
-    Object.assign(st.well.style, { top: `${L.top + dy}px`, background: fromBg });
-    st.el.style.background = surface("--surface");
-    st.well.appendChild(leaving);
-    leaving.scrollTop = scroll;
-    bar.style.top = `${barTop + dy}px`;
-    bar.style.background = surface("--surface");
-    st.belt.insertBefore(bar, st.label);
-    const drop = { duration: 420, easing: SPRING || ease("--ease-detent"), fill: "both" };
-    const shut = shutting({ delay: 160, duration: forHeight(h, 200, 380), fill: "both" });
-    bar.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "both", easing: "ease-in" });
-    st.belt.animate([{ transform: `translateY(${-dy}px)` }, { transform: "none" }], drop);
-    // The list is drawn up and fades early, so a tall slot reads as a dark band closing.
-    leaving.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-16px)", opacity: 0 }], { ...shut, duration: shut.duration * 0.6 });
-    st.label.animate(looks(st, $(LIST_TITLE[from]), dx).reverse(), drop);
-    crossfade(st.label, true, { duration: 300, easing: "ease-out", fill: "both" });
-    st.rowBits.forEach((c) => c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 120, fill: "both" }));
-    setTimeout(tick, 240);
-    st.below.animate([{ transform: `translateY(${h}px)` }, { transform: "none" }], shut).finished.then(() => st.el.remove(), () => st.el.remove());
+    const moving = viewOf(forward ? name : from);
+    moving.classList.add("tray");
+    const away = { transform: `translateY(${forward ? Math.round(tappedAt) || 48 : sidebar.clientHeight}px)` };
+    const still = { transform: "none" };
+    tray = moving.animate(forward ? [away, still] : [still, away], forward ? TRAY_IN : TRAY_OUT);
+    tray.onfinish = () => {
+      tray = null;
+      moving.classList.remove("tray");
+      past.forEach((el) => { el.classList.remove("past"); el.style.top = el.style.height = ""; });
+    };
+    tappedAt = 0;
   }
   // Each list remembers its scroll position for coming back.
   const scrollMem = {};
@@ -1386,10 +1200,16 @@
   const holding = () => isMobile() && app.classList.contains("deck-open");
   const along = (r, e) => holding() ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
   const heldDelta = (dx, dy) => holding() ? [dy, -dx] : [dx, dy];
-  const openDeck = () => { app.classList.add("deck-open"); DeckFX.hold(true); };
+  // Whether the cassette is on screen: what moves on it stops when it isn't.
+  const deckShown = () => !document.hidden && (!isMobile() || app.classList.contains("deck-open"));
+  const deckSeen = () => { reels.seen(); DeckFX.meter.wake(); };
+  document.addEventListener("visibilitychange", deckSeen);
+  phoneQuery.addEventListener("change", deckSeen);
+  const openDeck = () => { app.classList.add("deck-open"); DeckFX.hold(true); deckSeen(); };
   const closeDeck = () => {
     if (app.classList.contains("deck-open")) DeckFX.hold(false);
     app.classList.remove("deck-open");
+    deckSeen();
   };
 
   // The phone mini-player mirrors the deck: art, title, play/pause.
@@ -1462,7 +1282,7 @@
     }
     loadCurrent(true);
   }
-  function loadCurrent(autoplay) {
+  function loadCurrent(autoplay, restoring = false) {
     if (queue[qi] && !playableNow(queue[qi])) {
       // Offline: on to the next song that's on this device (newer, for episodes).
       const step = activeIsEpisode() ? -1 : 1;
@@ -1489,11 +1309,11 @@
     markActive();
     // Persist the deck snapshot. For episodes, only the session (queue+cursor) —
     // the position rides on the episode and mustn't be saved as 0 before the seek.
-    if (isEp) savePodcastSession(); else savePlaystate();
+    if (!restoring) { if (isEp) savePodcastSession(); else savePlaystate(); }
     prefetchNext();
     updateUpNext();
     updateMini();
-    keepPlayingIfEnding();
+    if (!restoring) keepPlayingIfEnding();
   }
   // The label, the page title and the lock screen for what's in the deck.
   function paintLabel(t) {
@@ -1524,7 +1344,7 @@
     const CORE = 36, FULL = 80, CX = { L: 95.75, R: 234.25 }, CY = 92.25;
     const TAPE_SPEED = 55;   // view-box units per second at the tape surface
     const el = (id) => document.getElementById(id);
-    const packL = el("packL"), packR = el("packR"), reelL = el("reelL"), reelR = el("reelR");
+    const packL = el("packL"), packR = el("packR");
     // A few winding layers just inside each pack's edge, each a slightly
     // different shade, like the edge of a real pack of tape.
     const LAYERS = [[1.6, 0.18, "#7a6a5c"], [3.1, 0.12, "#000"], [4.4, 0.14, "#6b5b4e"],
@@ -1543,45 +1363,52 @@
       c.setAttribute("r", Math.max(0, rr));
       c.setAttribute("visibility", rr > CORE ? "visible" : "hidden");
     });
-    // A skip or seek spins the reels fast for a moment, like fast-forward or
-    // rewind, even while paused; `playing` is whether the tape itself runs.
-    const WHIR_MS = 450, WHIR_SPEED = 14;
-    let angL = 0, angR = 0, last = 0, raf = 0, playing = false, whirDir = 0, whirEnd = 0;
     const radius = (share) => Math.sqrt(CORE * CORE + share * (FULL * FULL - CORE * CORE));
-    function setPacks() {
+    // Each hub turns on its own layer at a set rate, without this page's script: its box for
+    // the playing, its drawing inside for a skip's whir. Only the packs are drawn again, when
+    // one has visibly grown.
+    const hubs = [el("hubL"), el("hubR")].map((box) => {
+      const spin = box.animate([{ transform: "none" }, { transform: "rotate(360deg)" }], { duration: 1000, iterations: Infinity });
+      spin.pause();
+      return { spin, drawing: box.firstElementChild, angle: 0 };
+    });
+    let playing = false, drawn = -1;
+    const sizes = () => {
       const p = audio.duration ? Math.min(1, Math.max(0, audio.currentTime / audio.duration)) : 0;
-      const rL = radius(1 - p), rR = radius(p);
-      packL.setAttribute("r", rL);
-      packR.setAttribute("r", rR);
-      placeLayers(ringsL, rL);
-      placeLayers(ringsR, rR);
-      return [rL, rR];
+      return [radius(1 - p), radius(p)];
+    };
+    function sync() {
+      const r = sizes();
+      hubs.forEach(({ spin }, i) => {
+        const rate = TAPE_SPEED * (audio.playbackRate || 1) / r[i] / (2 * Math.PI);   // turns a second
+        if (Math.abs(spin.playbackRate - rate) > rate / 50) spin.updatePlaybackRate(rate);
+      });
+      if (Math.abs(r[1] - drawn) < 0.25) return;
+      drawn = r[1];
+      packL.setAttribute("r", r[0]);
+      packR.setAttribute("r", r[1]);
+      placeLayers(ringsL, r[0]);
+      placeLayers(ringsR, r[1]);
     }
-    function frame(t) {
-      const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
-      last = t;
-      const [rL, rR] = setPacks();
-      const whir = Math.max(0, (whirEnd - t) / WHIR_MS);   // 1 → 0 as the whir dies away
-      if (!reducedMotion()) {
-        const rate = (playing ? audio.playbackRate || 1 : 0) + whirDir * WHIR_SPEED * whir * whir;
-        const speed = TAPE_SPEED * rate * dt;
-        angL = (angL + (speed / rL) * 180 / Math.PI) % 360;
-        angR = (angR + (speed / rR) * 180 / Math.PI) % 360;
-        reelL.setAttribute("transform", `rotate(${angL} ${CX.L} ${CY})`);
-        reelR.setAttribute("transform", `rotate(${angR} ${CX.R} ${CY})`);
-      }
-      raf = playing || whir > 0 ? requestAnimationFrame(frame) : 0;
-    }
-    const run = () => { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
     return {
-      start() { playing = true; run(); },
-      stop() { playing = false; setPacks(); },
-      /** dir: 1 forward (next, seek ahead), -1 back. */
-      whir(dir) { if (reducedMotion() || !dir) return; whirDir = Math.sign(dir); whirEnd = performance.now() + WHIR_MS; run(); },
-      sync: setPacks,
+      start() { playing = true; sync(); if (deckShown() && !reducedMotion()) hubs.forEach((h) => h.spin.play()); },
+      stop() { playing = false; hubs.forEach((h) => h.spin.pause()); },
+      /** The deck came into sight or went: nothing turns unseen. */
+      seen() { if (playing && deckShown()) this.start(); else hubs.forEach((h) => h.spin.pause()); },
+      /** A skip or seek: a quick turn. dir: 1 forward (next, seek ahead), -1 back. */
+      whir(dir) {
+        if (reducedMotion() || !dir || !deckShown()) return;
+        sizes().forEach((r, i) => {
+          const h = hubs[i], from = h.angle;
+          h.angle += Math.sign(dir) * 6600 / r;
+          h.drawing.style.transform = `rotate(${h.angle}deg)`;
+          h.drawing.animate([{ transform: `rotate(${from}deg)` }, { transform: `rotate(${h.angle}deg)` }], { duration: 300, easing: "ease-out" });
+        });
+      },
+      sync,
     };
   })();
-  ["loadedmetadata", "seeked", "emptied"].forEach((ev) => audio.addEventListener(ev, reels.sync));
+  ["loadedmetadata", "seeked", "emptied", "timeupdate"].forEach((ev) => audio.addEventListener(ev, reels.sync));
   reels.sync();
 
   // Long titles on the paper label drift slowly sideways (and back) so the
@@ -1590,9 +1417,16 @@
     [labelTitle, labelArtist].forEach((el) => {
       el.title = el.textContent;
       el.classList.remove("drift");
+      el.textContent = el.textContent;   // without the last drift's wrapper
       el.style.removeProperty("--drift");
       const inner = el.scrollWidth - el.clientWidth;
-      if (inner > 4) { el.style.setProperty("--drift", `-${inner}px`); el.classList.add("drift"); }
+      if (inner > 4) { 
+        const text = document.createElement("span");
+        text.textContent = el.textContent;
+        el.replaceChildren(text);
+        el.style.setProperty("--drift", `-${inner}px`);
+        el.classList.add("drift");
+      }
     });
   }
   window.addEventListener("resize", () => { if (currentTrack()) fitLabel(); });
@@ -1802,7 +1636,7 @@
   const toggleUpNext = () => setUpNext(!upnext.classList.contains("expanded"));
   function setUpNext(open) {
     upnext.classList.toggle("expanded", open);
-    if (open) renderQueue();
+    if (open) { renderQueue(); slideOpen(document.querySelector(".upnext-panel"), "100%"); }
   }
   // Tapping outside the open queue closes it (it's a sheet on phones).
   document.addEventListener("click", (e) => {
@@ -2083,9 +1917,7 @@
     return s;
   }
   // ---------- menus ----------
-  // A menu opens as a slot under its row or bar, aligned to the row's title. An
-  // open one slides shut first.
-  let menuWait = 0;
+  // A menu opens as a slot under its row or bar, aligned to the row's title.
   const formHome = $("formHome");
   // Forms go back home before the menu is reused.
   function clearMenu() {
@@ -2094,16 +1926,7 @@
   }
   // Starts a menu; false (closing it) if it's already open.
   function beginMenu(key) {
-    menuWait = 0;
     if (!menu.hidden && menu.dataset.for === String(key)) { closeMenu(); return false; }
-    if (!menu.hidden && menu.isConnected) {
-      const shutting = stripIds(menu.cloneNode(true));
-      shutting.classList.add("steady");   // no opening animation
-      menu.replaceWith(shutting);
-      requestAnimationFrame(() => { shutting.hidden = true; });
-      setTimeout(() => shutting.remove(), durMs("--dur-shut") + 60);
-      menuWait = reducedMotion() ? 0 : durMs("--dur-shut") / 2;   // the new one starts as the old is half shut
-    }
     menu.hidden = true;
     menu.dataset.for = key;
     clearMenu();
@@ -2118,48 +1941,21 @@
   }
   function openMenuUnder(anchor) {
     if (!anchor) return;
-    const open = () => {
-      anchor.after(menu);
-      menu.dataset.row = rowKey(anchor);
-      const title = anchor.querySelector(".tl-meta, .shelf-name, .browse-meta, .dl-meta, .tape-title");
-      const edge = anchor.parentElement.getBoundingClientRect().left;   // the menu runs edge to edge
-      menu.style.setProperty("--menu-indent", title ? `${Math.round(title.getBoundingClientRect().left - edge)}px` : "");
-      menu.hidden = false;
-      revealOpening(menu, anchor);
-    };
-    const wait = menuWait;
-    menuWait = 0;
-    if (wait) setTimeout(open, wait); else open();
-  }
-  // A drawer opening near the bottom of a scrolling list: measure its final height
-  // up front and scroll by exactly what it needs, alongside the opening, on the
-  // same spring (read from --ease-spring, so CSS and JS move as one).
-  function revealOpening(drawer, anchor) {
-    const list = anchor.closest("ul");
-    if (!list) return;
-    // (its contents are pinned to its bottom edge, so add them up rather than read scrollHeight)
-    const height = [...drawer.children].reduce((h, c) => h + c.offsetHeight, 0);
-    const need = anchor.getBoundingClientRect().bottom + height + 8 - list.getBoundingClientRect().bottom;
-    if (need <= 0) return;
-    const from = list.scrollTop, to = Math.min(from + need, list.scrollHeight);   // (it can grow into the space the drawer adds)
-    if (reducedMotion()) { list.scrollTop = to; return; }
-    const curve = springStops(), dur = durMs("--dur-open"), t0 = performance.now();
-    const step = (now) => {
-      const p = Math.min(1, (now - t0) / dur), i = p * (curve.length - 1), k = Math.floor(i);
-      const v = k >= curve.length - 1 ? 1 : curve[k] + (curve[k + 1] - curve[k]) * (i - k);
-      list.scrollTop = from + (to - from) * v;
-      if (p < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    anchor.after(menu);
+    menu.dataset.row = rowKey(anchor);
+    const title = anchor.querySelector(".tl-meta, .shelf-name, .browse-meta, .dl-meta, .tape-title");
+    const edge = anchor.parentElement.getBoundingClientRect().left;   // the menu runs edge to edge
+    menu.style.setProperty("--menu-indent", title ? `${Math.round(title.getBoundingClientRect().left - edge)}px` : "");
+    menu.hidden = false;
+    if (anchor.closest("ul")) menu.scrollIntoView({ block: "nearest" });
+    slideOpen(menu);
   }
   // A redrawn list keeps its open menu under the same row.
   function keepMenu(list) {
     if (menu.hidden || menu.isConnected || !menu.dataset.row) return;
     const row = [...list.children].find((li) => rowKey(li) === menu.dataset.row);
     if (!row) { closeMenu(); return; }
-    menu.classList.add("steady");
     row.after(menu);
-    requestAnimationFrame(() => menu.classList.remove("steady"));
   }
   // A menu that needs a name (New show…) becomes a field.
   // A field's → shows once there's something to add (its trigger closes it, so no ×).
@@ -2201,7 +1997,7 @@
     if (!navigator.onLine) { toast("Connect to keep it on this device."); return; }
     toast(`Keeping ${what} on this device…`);
     const r = await keep();
-    loadShelf();
+    drawShelf();
     if (!r) return;
     if (r.full) toast("This device is out of room for more. Remove something from it first.");
     else if (r.failed) toast(`${r.got} of ${r.total} came down; the rest will when the connection's better.`);
@@ -2211,7 +2007,7 @@
     const stays = Offline.forgetSong(t.id);
     toast(stays ? `“${t.title}” stays on this device with a tape you kept` : `Removed “${t.title}” from this device`);
     if (currentTape?.key === "device" && !stays) { view = view.filter((x) => x.id !== t.id); applySearch(); }
-    loadShelf();
+    drawShelf();
   }
   async function removeFromTape(t) {
     const tape = currentTape;
@@ -2244,7 +2040,7 @@
     menu.hidden = true;
     delete menu.dataset.for;
     editing = null; albumEditing = false;
-    setTimeout(() => { if (menu.hidden) clearMenu(); }, durMs("--dur-shut") + 60);   // after it slides shut
+    setTimeout(() => { if (menu.hidden) clearMenu(); }, 0);   // once the tap that closed it is done
   };
   // A tap elsewhere closes a menu, but not a form.
   document.addEventListener("click", (e) => {
@@ -2277,10 +2073,10 @@
   function setSlot(m) {
     const opening = !!m && slot.hidden;
     slot.dataset.mode = m;
-    if (m) slot.dataset.show = m;   // (kept while it shuts, so the contents ride in with the edge)
-    if (opening) { slot.classList.add("opening"); requestAnimationFrame(() => requestAnimationFrame(() => slot.classList.remove("opening"))); }
+    slot.dataset.show = m;
     slotMessage("");
     slot.hidden = !m;
+    if (opening) slideOpen(slot);
     if (m !== "search") showHits(false);
     $("libSearchBtn").setAttribute("aria-expanded", String(m === "search"));
     $("dlToggle").setAttribute("aria-expanded", String(!!m && m !== "search"));
@@ -2312,19 +2108,13 @@
   }
   function chooseSlot() {
     const box = $("slotChoices");
-    box.classList.remove("folding");
     box.innerHTML = "";
     SLOT_CHOICES[mode].forEach(([m, label]) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "slot-choice";
       b.textContent = label;
-      b.addEventListener("click", () => {
-        // The other choice narrows away as the field fades in over them: no wait.
-        b.classList.add("picked");
-        box.classList.add("folding");
-        openSlot(m);
-      });
+      b.addEventListener("click", () => openSlot(m));
       box.appendChild(b);
     });
     closeMenu();
@@ -2360,7 +2150,7 @@
     if (currentTape?.kind === "user" && Offline.supported) {
       const tape = currentTape;
       acts.push(Offline.keepsTape(tape.key)
-        ? ["Remove from this device", () => { Offline.forgetTape(tape.key); toast(`“${tape.name}” isn't kept on this device now`); loadShelf(); }]
+        ? ["Remove from this device", () => { Offline.forgetTape(tape.key); toast(`“${tape.name}” isn't kept on this device now`); drawShelf(); }]
         : ["Keep on this device", () => keepOnDevice(`“${tape.name}”`, () => Offline.keepTape(tape.key, tape.name, view))]);
     }
     if (currentTape?.kind === "user") acts.push(["Delete tape", deleteCurrentTape, false, { danger: true }]);
@@ -2389,6 +2179,7 @@
   function openSearch(input) {
     closeMenu();
     input.closest(".search-wrap").hidden = false;
+    slideOpen(input.closest(".search-wrap"));
     searchBtn(input)?.setAttribute("aria-expanded", "true");
     input.focus();
   }
@@ -2632,7 +2423,7 @@
     queue = ps.queue;   // already hydrated server-side
     baseQueue = queue.slice();
     qi = idx;
-    loadCurrent(false);   // episode resume is handled inside loadCurrent
+    loadCurrent(false, true);   // episode resume is handled inside loadCurrent
     if (cur.kind !== "episode") audio.currentTime = ps.position || 0;
   }
 
@@ -2785,7 +2576,7 @@
   };
   sideways.addEventListener("change", onSideways);
   onSideways();
-  DeckFX.meter.attach(audio);
+  DeckFX.meter.attach(audio, deckShown);
   $("orderBtn").addEventListener("click", () => {
     const modes = Object.keys(ORDERS);
     setOrder(modes[(modes.indexOf(playOrder()) + 1) % modes.length]);
@@ -2794,7 +2585,7 @@
     if (!currentTape) return;
     currentSort = v;
     try { localStorage.setItem(`tapes-sort-${currentTape.key}`, currentSort); } catch (_) { /* private mode */ }
-    view = await navGet(`api/playlists/${currentTape.key}/tracks?sort=${currentSort}`);
+    view = await whileLoading(jget(tapeUrl(currentTape.key)));
     applySearch();   // re-render, honouring any active search text
   }
   // Back to Albums or Artists fetches the list again: an edit, rename or delete
@@ -3119,6 +2910,7 @@
 
   audio.addEventListener("play", () => {
     cassette.classList.add("playing"); updateMini(); reels.start(); DeckFX.meter.wake(); prefetchNext();
+    keepPlayingIfEnding();
     const t = currentTrack();
     // Play counts are a music-catalog thing (no Play row for episodes).
     if (t && t.kind !== "episode" && t.id !== lastPlayed) {
@@ -3152,10 +2944,11 @@
   let scrubbing = false;
   const scrubFrac = (e) => Math.min(1, Math.max(0, along(scrub.getBoundingClientRect(), e)));
   function paintScrub(frac) {
-    scrubFill.style.width = frac * 100 + "%";
-    $("scrubThumb").style.left = frac * 100 + "%";
+    const at = `translateX(${(frac * 100).toFixed(2)}%)`, filled = `translateX(${(frac * 100 - 100).toFixed(2)}%)`;
+    scrubFill.style.transform = filled;
+    $("scrubAt").style.transform = at;
     scrub.setAttribute("aria-valuenow", String(Math.round(frac * 100)));
-    $("miniFill").style.width = frac * 100 + "%";
+    $("miniFill").style.transform = filled;
   }
   scrub.addEventListener("pointerdown", (e) => {
     if (!audio.duration) return;

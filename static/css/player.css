@@ -13,14 +13,24 @@
     aspect-ratio: 330 / 206;
     max-width: 94vw;
     container-type: inline-size;   /* label text scales with the deck, not the window */
-    filter: drop-shadow(0 18px 34px var(--art-shadow));
     cursor: pointer;               /* a tap goes full screen (deck-fx.js) */
-    transition: height 0.35s ease;
 }
+.cassette::before { content: ""; position: absolute; inset: 0; border-radius: 2.1% / 3.4%; box-shadow: 0 18px 34px var(--art-shadow); }   /* painted once, not with every turn of the reels */
 .cassette-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-/* The packs wind from left to right as the song plays and the hubs spin at
-   the speed real tape would turn them (see the reels code in player.js). */
+/* The moving parts are layers of their own over the still drawing, so the graphics chip turns
+   them and the drawing isn't painted again. Places are fractions of the 330×206 cassette. */
+.hub { position: absolute; width: 9.394%; height: 15.049%; top: 37.257%; }
+.hub svg { display: block; width: 100%; height: 100%; }
+#hubL { left: 24.318%; }
+#hubR { left: 66.288%; }
+.hub, .hub svg { will-change: transform; }
+.vu { position: absolute; left: 38.182%; top: 47.767%; width: 23.636%; height: 3.204%; overflow: hidden; }
+.vu-needle {   /* turns about a pivot below the label; only its tip shows */
+    position: absolute; left: 50%; bottom: -681.818%; width: 0.77%; height: 818.182%; margin-left: -0.385%;
+    background: #f05a32; transform-origin: 50% 100%; transform: rotate(37deg);
+    transition: transform 0.1s linear; will-change: transform;
+}
 .tape-pack { stroke: rgba(0,0,0,0.55); stroke-width: 0.5; }
 
 /* ---- the writing area of the paper label (drawn in the SVG) ----
@@ -74,17 +84,16 @@
 /* A title too long for the label drifts across and back, slowly, like
    reading a hand-written spine. Off for reduced motion (the tooltip stays). */
 .label-title, .label-artist { flex-shrink: 0; }
-.label-title.drift, .label-artist.drift {
-    text-overflow: clip;
-    animation: label-drift 14s ease-in-out 2s infinite;
-}
+.drift { text-overflow: clip; }
+.drift > span { display: inline-block; animation: label-drift 14s ease-in-out 2s infinite; }
 @keyframes label-drift {
-    0%, 15%   { text-indent: 0; }
-    50%, 65%  { text-indent: var(--drift); }
-    100%      { text-indent: 0; }
+    0%, 15%   { transform: none; }
+    50%, 65%  { transform: translateX(var(--drift)); }
+    100%      { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .label-title.drift, .label-artist.drift { animation: none; text-overflow: ellipsis; }
+    .drift > span { display: inline; animation: none; }
+    .drift { text-overflow: ellipsis; }
 }
 
 /* ---- controls ---- */
@@ -106,6 +115,8 @@
 }
 /* A 44px-tall invisible hit area around the 6px line. */
 .scrub::before { content: ""; position: absolute; inset: -19px 0; }
+.scrub-clip { height: 100%; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.scrub-at { position: absolute; inset: 0; pointer-events: none; }   /* as wide as the line, moved along it */
 .scrub-thumb {
     position: absolute;
     top: 50%;
@@ -124,10 +135,9 @@
 .scrub:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 6px; }
 .scrub-fill {
     height: 100%;
-    width: 0;
     background: var(--scrubber-fill);
     border-radius: var(--radius-pill);
-    pointer-events: none;
+    transform: translateX(-100%);
 }
 .times {
     width: 100%;
@@ -182,7 +192,7 @@
 .upnext-ico .icn { width: 16px; height: 16px; }
 .upnext-count { font-family: var(--font-mono); color: var(--color-text-muted); }
 .upnext-count:empty { display: none; }
-.upnext-caret { display: inline-flex; color: var(--color-text-muted); transition: transform var(--dur-shut) var(--ease-shut); }
+.upnext-caret { display: inline-flex; color: var(--color-text-muted); }
 .upnext-caret .icn { width: 14px; height: 14px; }
 .upnext.expanded .upnext-caret { transform: rotate(180deg); }
 
@@ -193,17 +203,14 @@
     justify-content: flex-end;   /* the rows ride the moving edge, like any drawer */
     overflow: hidden;
     background: linear-gradient(var(--color-recess-rim-top), var(--color-well-lip));
-    interpolate-size: allow-keywords;
     height: 0;
-    transition: height var(--dur-shut) var(--ease-shut);
 }
-.upnext.expanded .upnext-panel { height: auto; transition: height var(--dur-open) var(--ease-spring); }
+.upnext.expanded .upnext-panel { height: auto; }
 .upnext-panel::before {   /* the well */
     content: ""; position: absolute; inset: 0 0 1px; pointer-events: none;
     background: linear-gradient(var(--color-recess-shade), transparent 14px), var(--color-deck-well);
 }
 .upnext-panel > * { position: relative; flex-shrink: 0; }
-@media (prefers-reduced-motion: reduce) { .upnext-caret, .upnext-panel { transition: none; } }
 
 .queue-list { max-height: min(50vh, 360px); overflow-y: auto; list-style: none; margin: 0; padding: var(--space-2) 0; }
 .q-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); cursor: pointer; }   /* square, edge to edge */
@@ -249,11 +256,9 @@
 }
 
 /* ---- the cover's colour, as a glow behind the tape ---- */
-@property --art-glow { syntax: "<color>"; inherits: true; initial-value: transparent; }
-:root { transition: --art-glow 1.2s ease; }
 .main::before {
     content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-    background: radial-gradient(55% 50% at 50% 45%, var(--art-glow), transparent 72%);
+    background: radial-gradient(55% 50% at 50% 45%, var(--art-glow, transparent), transparent 72%);
     opacity: 0.28;
 }
 .deck { position: relative; z-index: 1; }
@@ -267,7 +272,7 @@
 }
 
 /* ---- full screen: tap the tape and the rest steps back ---- */
-.controls, .nav-toggle, .upnext { transition: opacity 0.3s ease; }
+.controls, .nav-toggle, .upnext { transition: opacity var(--dur-base) ease; }
 .app.immersive .controls, .app.immersive .nav-toggle, .app.immersive .upnext { opacity: 0; pointer-events: none; }
 .app.immersive .controls { position: absolute; }   /* out of the layout, so the tape centres */
 .app.immersive .cassette { height: min(94vh, calc(98vw * 206 / 330)); }
@@ -279,7 +284,7 @@
     .app.immersive .tl-num, .app.immersive .tl-dur { display: none; }   /* room for the titles */
     .app.immersive:not(.nav-collapsed) .cassette { height: min(94vh, calc(64vw * 206 / 330)); }
 }
-@media (prefers-reduced-motion: reduce) { .cassette, .controls, .nav-toggle, .upnext { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .controls, .nav-toggle, .upnext { transition: none; } }
 /* No text selection or long-press menu on the tape: a long press winds it. */
 .cassette { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
@@ -289,7 +294,7 @@
     display: inline-flex; align-items: center; justify-content: center;
     min-width: 48px; height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
     background: rgba(15, 15, 15, 0.55); color: #f4ede0; font-size: var(--text-sm); font-weight: 600;
-    opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease;
+    opacity: 0; pointer-events: none; transition: opacity var(--dur-base) ease, transform var(--dur-base) ease;
 }
 .gesture-hint.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .gesture-hint .icn { width: 22px; height: 22px; }

@@ -44,6 +44,8 @@ One Rust binary (`rust/src/`) serves the page, API and files and runs the backgr
 
 Nothing waits on the network that doesn't have to:
 
-- **Songs** come from nginx, from disk, on links Tapes signs (`links.rs`), kept by the browser for good. **Covers** are named by their hash. **Lists** carry ETags, and the service worker falls back to its copy after three seconds.
+- **The first screen** comes inside the page: the shelf, the suggestions, what was playing and the downloads, in one reply. The shortlist's ranking is kept in `history` and made again when plays are linked (`linking.rs`).
+- **Songs** come from nginx, from disk, on links Tapes signs (`links.rs`), kept by the browser for good. **Covers** are named by their hash. **Lists** are asked for as the finger lands on a row, carry ETags and outlast updates, and the service worker falls back to its copy after three seconds.
+- **Motion** is only ever a transform or opacity on a layer of its own, and nothing waits for it to finish: a list is a tray that slides up from its row, a drawer's contents slide out of their seam (`player.js`).
 - **Downloads resume** (`resume.js`), and the next three songs in the queue are fetched ahead (`offline.js`).
 - **Gapless**: one MediaSource stream, trimmed by encoder delay and padding (`deck-audio.js`). A jump past what's loaded asks where that frame starts (`/api/tracks/<id>/seek`) and streams on from there.

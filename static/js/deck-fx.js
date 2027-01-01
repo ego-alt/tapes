@@ -5,7 +5,7 @@
  * - VU needle: a meter needle seen through a slot over the printed scale,
  *   driven by the music's level (the levelling graph in deck-audio.js); with
  *   no graph to read (podcasts) it sways with the playing.
- * - Tape changes: a new tape ejects and the next slides in; Keep playing
+ * - Tape changes: the next tape drops in, already labelled; Keep playing
  *   flips to side B.
  * - Lock screen: the cassette, label and all, drawn to an image once per
  *   label and stored (server/stream.rs), so the lock screen shows the tape.
@@ -79,7 +79,7 @@
       write.style.setProperty("--hand-shift", `${shift.toFixed(2)}%`);
     }
     const tok = ++labelToken, glow = await glowFor(artUrl);
-    if (tok === labelToken) document.documentElement.style.setProperty("--art-glow", glow);
+    if (tok === labelToken) document.querySelector(".main").style.setProperty("--art-glow", glow);
     return glow;
   }
 
@@ -87,11 +87,11 @@
   // Rest on 0 (right), full on 100 (left): the needle turns about a pivot
   // below the label and only its tip shows through the slot.
   const REST = 37, FULL = -37;
+  const METER_MS = 100;   // read ten times a second; the needle's own transition fills in between
   const meter = (() => {
-    let audio = null, v = 0, last = 0, raf = 0, phase = 0;
-    const needle = () => $("vuNeedle");
+    let audio = null, shown = () => true, v = 0, timer = 0, phase = 0;
     function target(dt) {
-      if (!audio || audio.paused) return 0;
+      if (audio.paused || !shown()) return 0;
       const rms = audio.level ? audio.level() : null;
       if (rms == null) {   // nothing to read: sway as if playing
         phase += dt;
@@ -100,64 +100,32 @@
       const db = 20 * Math.log10(Math.max(rms, 1e-5));
       return Math.min(1.05, Math.max(0, (db + 38) / 32));   // -38 dBFS .. -6 dBFS
     }
-    function frame(t) {
-      const dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016;
-      last = t;
-      const goal = target(dt);
+    function read() {
+      const dt = METER_MS / 1000, goal = target(dt);
       const tau = goal > v ? 0.07 : 0.32;   // quick up, slow fall, like a real VU
       v += (goal - v) * (1 - Math.exp(-dt / tau));
-      const n = needle();
-      if (n) n.setAttribute("transform", `rotate(${(REST + (FULL - REST) * Math.min(1, v)).toFixed(2)} 165 150)`);
-      if ((audio && !audio.paused) || v > 0.004) raf = requestAnimationFrame(frame);
-      else { raf = 0; v = 0; }
+      if (!goal && v < 0.01) { clearInterval(timer); timer = v = 0; }
+      $("vuNeedle").style.transform = `rotate(${(REST + (FULL - REST) * Math.min(1, v)).toFixed(1)}deg)`;
     }
     return {
-      attach(a) { audio = a; },
-      wake() { if (!raf && !still.matches) { last = 0; raf = requestAnimationFrame(frame); } },
+      attach(a, isShown) { audio = a; shown = isShown; },
+      wake() { if (!timer && !still.matches && !audio.paused && shown()) timer = setInterval(read, METER_MS); },
     };
   })();
 
   // ---------- tape changes ----------
-  // One movement of the cassette: animate out, `swap` what it shows, animate
-  // back in. Queued, so a quick second change waits for the first.
+  // The change is made at once, then the cassette moves into place: nothing waits on it.
   let busy = Promise.resolve();
-  function move(out, back, swap) {
-    const el = $("cassette");
-    if (still.matches || !el || !el.animate) { swap(); return; }
-    busy = busy.then(async () => {
-      // Cancelled by reference: once the second replaces the first, the
-      // browser stops listing the first, which would hold the tape hidden.
-      const moves = [];
-      let swapped = false;
-      try {
-        moves.push(el.animate(out.frames, { ...out.timing, fill: "forwards" }));
-        await moves[0].finished;
-        swap(); swapped = true;
-        moves.push(el.animate(back.frames, { ...back.timing, fill: "forwards" }));
-        await moves[1].finished;
-      } catch (e) {
-        console.warn("Tape animation:", e);
-        if (!swapped) swap();
-      } finally {
-        moves.forEach((m) => m.cancel());   // never leave the tape faded out
-      }
-    });
+  function move(from, swap) {
+    swap();
+    if (still.matches) return;
+    busy = $("cassette").animate([from, { transform: "none", opacity: 1 }], { duration: 180, easing: "cubic-bezier(0.25, 1.15, 0.45, 1)" })
+      .finished.catch(() => {});
   }
-  // Out goes the old tape, in slides the new one (with its label written).
-  function changeTape(swap) {
-    move({ frames: [{ transform: "none", opacity: 1 }, { transform: "translateY(14%) scale(0.97)", opacity: 0 }],
-           timing: { duration: 240, easing: "cubic-bezier(.5,0,.75,0)" } },
-         { frames: [{ transform: "translateY(-10%) scale(0.98)", opacity: 0 }, { transform: "translateY(1.5%)", opacity: 1, offset: 0.75 }, { transform: "none", opacity: 1 }],
-           timing: { duration: 420, easing: "cubic-bezier(.2,.8,.3,1)" } },
-         swap);
-  }
+  // The next tape drops in (with its label written).
+  const changeTape = (swap) => move({ transform: "translateY(-8%)", opacity: 0 }, swap);
   // Turn the tape over: side A to B (Keep playing) or back.
-  function flip(side) {
-    const turn = (from, to) => [{ transform: `perspective(1200px) rotateY(${from})` }, { transform: `perspective(1200px) rotateY(${to})` }];
-    move({ frames: turn("0deg", "90deg"), timing: { duration: 230, easing: "ease-in" } },
-         { frames: turn("-90deg", "0deg"), timing: { duration: 280, easing: "ease-out" } },
-         () => { $("sideLetter").textContent = side; });
-  }
+  const flip = (side) => move({ transform: "perspective(1200px) rotateY(-90deg)", opacity: 1 }, () => { $("sideLetter").textContent = side; });
 
   // ---------- the cassette as lock-screen artwork ----------
   const ART = 512;
@@ -168,7 +136,7 @@
     const clone = svg.cloneNode(true);
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     clone.setAttribute("width", 330 * 3); clone.setAttribute("height", 206 * 3);
-    clone.querySelector("#vuNeedle")?.setAttribute("transform", `rotate(${REST} 165 150)`);
+    clone.querySelectorAll(".moving").forEach((el) => el.removeAttribute("display"));
     const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
     try {
       const shell = await loadImage(url);
