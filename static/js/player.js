@@ -2471,7 +2471,10 @@
       const finished = j.status === "done" || j.status === "error";
       if (prev && !prev.finished && finished) {
         if (j.kind === "podcast") onPodcastJobDone(j.episode_id);
-        else { musicCompleted = true; toast(jobOutcomeText(j)); }
+        else {
+          musicCompleted = true;
+          toast(jobOutcomeText(j), j.track && j.status === "done" ? { action: "Play", onAction: () => playFromList([j.track], 0) } : undefined);
+        }
       }
     }
     dlPrev = {};
