@@ -560,10 +560,10 @@ impl Worker {
             }
         }
         let title: String = db.query_row("SELECT title FROM tracks WHERE id = ?1", [tid], |r| r.get(0))?;
-        finish(&db, job.id, "added", &title, Some(tid))?;
         link(&db, job, tid)?;
-        crate::linking::relink_soon(self.pool.clone());
-        Ok(())
+        let pool = self.pool.clone();
+        tokio::task::spawn_blocking(move || pool.get().map(|conn| crate::linking::relink(&conn))).await??;
+        Ok(finish(&db, job.id, "added", &title, Some(tid))?)
     }
 
     /// Fetch one episode's audio: an RSS enclosure over HTTP, or a YouTube video's by yt-dlp.

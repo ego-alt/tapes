@@ -130,7 +130,7 @@ pub fn generation() -> u64 {
 }
 
 /// Link the Spotify plays of songs now in the library, and say so in the log.
-fn relink(conn: &Connection) {
+pub fn relink(conn: &Connection) {
     match link_spotify(conn) {
         Ok(0) => {}
         Ok(n) => {
