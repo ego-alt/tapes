@@ -20,6 +20,8 @@
   <div class="app" id="app">
     <aside class="sidebar" data-depth="0">
       <!-- The library's one bar: Music or Podcasts, search, and + to add anything. -->
+      <!-- the library: what a list slides up over -->
+      <div class="library" id="libraryView">
       <div class="lib-bar">
         <h1 class="lib-logo"><span aria-hidden="true">▰▰</span><span class="sr-only">Tapes</span></h1>
         <div class="lib-tabs" role="tablist" aria-label="Library">
@@ -30,7 +32,7 @@
         <button class="bar-btn" id="dlToggle" type="button" aria-label="Add" aria-expanded="false" aria-controls="libSlot"><span class="ico" data-icon="plus"></span></button>
       </div>
 
-      <!-- The slot under the bar: search, or +'s two choices folding into one field. -->
+      <!-- The slot under the bar: search, or +'s two choices and the field for the picked one. -->
       <div class="slot" id="libSlot" data-mode="" hidden>
         <div class="slot-well">
           <div class="slot-choices" id="slotChoices"></div>
@@ -67,6 +69,13 @@
         </div>
       </div>
 
+      <!-- podcasts: shows list -->
+      <div class="podcasts-view" id="podcastsView" hidden>
+        <ul class="shelf-list" id="showList"></ul>
+      </div>
+
+      </div>
+
       <!-- tracks within a tape -->
       <div class="tracks-view" id="tracksView" hidden>
         <div class="list-bar">
@@ -82,11 +91,6 @@
         </div>
         <div class="tape-meta" id="tapeMeta" hidden></div>
         <ul class="track-list" id="trackList"></ul>
-      </div>
-
-      <!-- podcasts: shows list -->
-      <div class="podcasts-view" id="podcastsView" hidden>
-        <ul class="shelf-list" id="showList"></ul>
       </div>
 
       <!-- episodes within a show -->
@@ -552,8 +556,8 @@
     </div>
   </div>
 
+  <script id="start" type="application/json">{{ start }}</script>
   <script>
-    window.START = {{ start }};
     window.MUSIC = {
       streamBase: "{{ url_for('stream.stream', track_id=0) }}".slice(0, -1),
       cassetteBase: "{{ url_for('stream.cassette', track_id=0, key='k') }}".slice(0, -3),

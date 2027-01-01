@@ -225,10 +225,6 @@ pub fn home(s: &Session) -> anyhow::Result<Value> {
     }))
 }
 
-pub async fn get_home(s: Session) -> Result<Response, Abort> {
-    Ok(ok_json(&home(&s)?))
-}
-
 /// The most played of your imported listening history, what you've dismissed left out, and
 /// what you own too if `owned`.
 fn ranked(conn: &rusqlite::Connection, uid: i64, kind: &str, owned: bool, limit: usize) -> rusqlite::Result<Vec<Value>> {

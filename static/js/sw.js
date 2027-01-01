@@ -1,11 +1,12 @@
 // Offline support for Tapes.
 //
-// Four caches. "shell": the page (which carries the first screen's data) and our static files,
-// fonts included. "lists": the JSON lists (tapes, albums, artists, shows, episodes), kept
-// across updates, so an update doesn't make every list slow again. The page opens from its copy
-// at once, and the copy is renewed behind it and as you leave; player.js then asks api/start for
-// what has changed. JSON is network-first (fresh online; the last copy offline, or when the
-// network is slow to answer); static files are stale-while-revalidate. "covers": covers by their own links (covers/<hash>),
+// Four caches. "shell": the page and our static files, fonts included, installed whole with
+// each version, and the page's data (api/start). The page opens from here at once, with that
+// data put in it; player.js then asks api/start for what has changed, which is kept for next
+// time. "lists": the JSON lists (tapes, albums, artists, shows, episodes), kept across
+// updates, so an update doesn't make every list slow again; they're network-first (fresh
+// online; the last copy offline, or when the network is slow to answer). Static
+// files are stale-while-revalidate. "covers": covers by their own links (covers/<hash>),
 // which never change, so they're kept and never asked for again. "audio": the songs and
 // episodes kept on this device (static/js/offline.js fills it), asked for as
 // offline/<id> and offline/ep/<id> and answered from here, byte ranges included, since
@@ -17,30 +18,34 @@
 const VERSION = '__VERSION__';   // the static files' version, filled in by server/pages.rs
 const SHELL_CACHE = `tapes-shell-${VERSION}`;
 const AUDIO_CACHE = 'tapes-audio-v1';      // kept across updates: it's what you chose to keep
-const LISTS_CACHE = 'tapes-lists-v1';      // kept across updates: bump it if the lists' JSON changes shape
+const LISTS_CACHE = 'tapes-lists-v2';      // kept across updates: bump it if the lists' JSON changes shape
 const COVER_CACHE = 'tapes-covers-v1';     // kept across updates: a link's cover never changes
 // How long a list may take before the copy from last time is shown instead.
 const PATIENCE_MS = 3000;
 const ROOT = new URL(self.registration.scope).pathname;   // always ends in "/"
+const START = `${ROOT}api/start`;
+const LISTS = /^api\/(playlists\/[^/]+\/tracks|(albums|artists)(\/tracks)?|shortlist|podcast\/.+)$/;
 
-// Never touched: audio, the live rip stream, what's true right now, auth, health and the worker.
-const PASSTHROUGH = ['stream/', 'podcast/stream/', 'files/', 'api/downloads', 'api/start', 'auth/', 'login', 'logout',
+// Never touched: audio, the live rip stream, auth, health and the worker.
+const PASSTHROUGH = ['stream/', 'podcast/stream/', 'files/', 'api/downloads', 'auth/', 'login', 'logout',
                      'healthz', 'sw.js'];
 
 // A version is installed whole, the page with every file it names, or not at all.
 self.addEventListener('install', (event) => {
     event.waitUntil((async () => {
-        const html = await (await renewPage(fetch(ROOT))).text();
+        const page = await fetch(ROOT);
+        if (!page.ok || page.redirected) throw new Error('signed out');
+        const html = await page.clone().text();
         const files = [...html.matchAll(/(?:href|src)="([^"]*static\/[^"]*)"/g)].map((m) => m[1]);
         const cache = await caches.open(SHELL_CACHE);
+        await cache.put(ROOT, page);
         await cache.addAll([...new Set(files), `${ROOT}manifest.webmanifest`]);
         await self.skipWaiting();
     })());
 });
 
 self.addEventListener('activate', (event) => {
-    // The browser asks for the page while this worker is still starting.
-    event.waitUntil(self.registration.navigationPreload?.enable());
+    event.waitUntil(self.registration.navigationPreload?.disable());   // (earlier versions used it)
     event.waitUntil(
         caches.keys()
             .then((keys) => Promise.all(keys.filter((k) => k.startsWith('tapes-') && ![SHELL_CACHE, LISTS_CACHE, AUDIO_CACHE, COVER_CACHE].includes(k)).map((k) => caches.delete(k))))
@@ -62,7 +67,9 @@ self.addEventListener('fetch', (event) => {
 
     if (request.mode === 'navigate') {
         if (!path) event.respondWith(openPage(event));
-    } else if (path.startsWith('api/')) {
+    } else if (url.pathname === START) {
+        event.respondWith(freshStart(request));
+    } else if (LISTS.test(path)) {
         event.respondWith(networkFirst(request));
     } else if (path.startsWith('covers/')) {
         event.respondWith(cacheFirst(request));
@@ -72,28 +79,28 @@ self.addEventListener('fetch', (event) => {
     }
 });
 
-// The page's reply, kept as its copy. Anything else (signed out) is an error, or passes
-// through on opening: only the page itself may be opened from next time.
-async function renewPage(asked) {
-    const response = await asked;
-    if (!response.ok || response.redirected) throw response;
-    await (await caches.open(SHELL_CACHE)).put(ROOT, response.clone());
+async function openPage(event) {
+    const cache = await caches.open(SHELL_CACHE);
+    const [page, start] = await Promise.all([cache.match(ROOT), cache.match(START)]);
+    if (!page) return fetch(event.request);
+    if (!start) return page;
+    const data = (await start.text()).replaceAll('<', '\\u003c');
+    const html = (await page.text()).replace(/(<script id="start"[^>]*>)[^<]*/, (_, tag) => tag + data);
+    return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+}
+
+async function freshStart(request) {
+    const response = await fetch(request);
+    if (response.ok) await (await caches.open(SHELL_CACHE)).put(START, response.clone());
     return response;
 }
 
-async function openPage(event) {
-    const fresh = renewPage((async () => await event.preloadResponse || fetch(event.request))())
-        .catch((err) => { if (err instanceof Response) return err; throw err; });
-    event.waitUntil(fresh.catch(() => {}));
-    return await (await caches.open(SHELL_CACHE)).match(ROOT) || fresh;
-}
-
 // The page's parting word on what's playing (beaconPlaystate in player.js): once that's
-// saved, the page's copy is renewed to open there.
+// saved, the page's data is fetched again, to open there.
 function leaving(event) {
     const saved = fetch(event.request);
     event.respondWith(saved);
-    event.waitUntil(saved.then(() => renewPage(fetch(ROOT))).catch(() => {}));
+    event.waitUntil(saved.then(() => freshStart(START)).catch(() => {}));
 }
 
 // Fresh from the network; the cached copy when the network fails, or hasn't answered

@@ -12,7 +12,6 @@
     /* Corners */
     --radius-sm: 4px;       /* inputs, small chrome */
     --radius-md: 8px;       /* cards, buttons, modals */
-    --radius-lg: 16px;      /* the phone's bottom sheet */
     --radius-pill: 9999px;  /* pills, round buttons */
 
     /* Type: five sizes. The cassette label's handwriting scales with the
@@ -36,14 +35,12 @@
     --color-bg-elevated: #1a1a1a;
     --color-bg-pane: #0a0a0a;          /* the library sidebar */
     --color-bg-inset: rgba(255, 255, 255, 0.05);
-    --color-bg-overlay: rgba(10, 10, 10, 0.88);
     --color-border: #262626;
     --color-text-primary: #e8e6e3;     /* off-white: crisp on black without glare */
     --color-text-secondary: #cbc8c4;
     --color-text-muted: #85827e;
     --color-accent: #f2661f;
     --color-accent-hover: #d2561a;
-    --color-danger: #cc241d;
     --color-danger-hover: #fb4934;
     --color-highlight-soft: rgba(255, 255, 255, 0.05);
     --color-shadow: rgba(0, 0, 0, 0.35);

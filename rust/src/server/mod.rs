@@ -32,7 +32,7 @@ pub struct App {
     /// Download jobs to run (rips and podcast episodes), by id.
     pub jobs: tokio::sync::mpsc::UnboundedSender<i64>,
     pub templates: Environment<'static>,
-    /// A short hash of every static file, which their addresses carry (?v=).
+    /// A short hash of the page and every static file, which their addresses carry (?v=).
     pub static_version: String,
 }
 
@@ -47,7 +47,7 @@ const REPLY_LIMIT: usize = 64 * 1024 * 1024;
 pub async fn serve(config: Config, port: u16) -> Result<()> {
     std::fs::create_dir_all(config.cover_dir())?;
     std::fs::create_dir_all(&config.podcast_dir)?;
-    let static_version = files::static_version(&config.root.join("static"))?;
+    let static_version = files::static_version(&config.root)?;
     let templates = pages::templates(&config.root.join("templates"))?;
     let config = Arc::new(config);
     let (jobs, queued) = tokio::sync::mpsc::unbounded_channel();
@@ -99,7 +99,6 @@ fn router(app: Shared) -> Router {
         .route("/api/search", get(library::search_library))
         .route("/api/plays/summary", get(library::plays_summary))
         .route("/api/start", get(pages::start))
-        .route("/api/home", get(library::get_home))
         .route("/api/shortlist", get(library::shortlist))
         .route("/api/dismiss", post(library::dismiss))
         .route("/api/podcast/add", post(podcasts::add))

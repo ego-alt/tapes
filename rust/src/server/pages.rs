@@ -11,7 +11,7 @@ use minijinja::Environment;
 use serde_json::{Value, json};
 
 use super::files::send_file;
-use super::{Abort, App, Session, Shared, reply_json, script_root, with_header};
+use super::{Abort, App, Session, Shared, ok_json, reply_json, script_root, with_header};
 
 pub fn templates(dir: &Path) -> anyhow::Result<Environment<'static>> {
     let mut env = Environment::new();
@@ -67,7 +67,7 @@ fn opening(s: &Session) -> anyhow::Result<Value> {
 
 /// The same as it is now, for a page opened from the device's copy.
 pub async fn start(s: Session) -> Result<Response, Abort> {
-    Ok(reply_json(StatusCode::OK, &opening(&s)?))
+    Ok(ok_json(&opening(&s)?))
 }
 
 pub async fn index(s: Session, headers: HeaderMap) -> Result<Response, Abort> {

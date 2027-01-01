@@ -71,14 +71,13 @@ body {
 /* Drawers (the slot, list searches, menus): full size at once, their contents sliding
    out of the seam (slideOpen in player.js). */
 .slot, .search-wrap, .menu { flex-shrink: 0; overflow: hidden; }
-.sidebar.in-list .slot:not(.past) { display: none; }
 .slot-well { display: grid; }
 .slot-choices, .slot-field {
     grid-area: 1 / 1; display: flex; align-items: center; min-height: 40px;
     visibility: hidden;
 }
-.slot[data-show="choose"] .slot-choices,
-.slot[data-show]:not([data-show="choose"]) .slot-field { visibility: visible; }
+.slot[data-mode="choose"] .slot-choices,
+.slot:not([data-mode="choose"]) .slot-field { visibility: visible; }
 .slot-choice {
     flex: 1 1 0; min-width: 0; height: 100%; padding: 0 var(--space-3);
     border: 0; background: none; cursor: pointer; overflow: hidden; white-space: nowrap;
@@ -114,7 +113,6 @@ body {
     background: var(--color-accent); opacity: 0.6; z-index: 1;
 }
 
-.sidebar.in-list .lib-bar { display: none; }
 .sidebar[data-depth="1"] { --surface: var(--color-depth-1); --surface-inner: var(--color-depth-2); --surface-outer: var(--color-bg-pane); }
 .sidebar[data-depth="2"] { --surface: var(--color-depth-2); --surface-inner: var(--color-depth-3); --surface-outer: var(--color-depth-1); }
 .list-bar { background: var(--surface-outer); }   /* a list's bar keeps the colour of the row it came from */
@@ -318,12 +316,12 @@ body {
 .sidebar.loading::after { opacity: 1; animation: loading-bar 1s ease-in-out infinite; }
 .sidebar.loading .shelf, .sidebar.loading .tracks-view, .sidebar.loading .browse-view,
 .sidebar.loading .podcasts-view, .sidebar.loading .episodes-view { opacity: 0.55; transition: opacity 0.15s; }
-@keyframes loading-bar { from { left: -30%; } to { left: 100%; } }
+@keyframes loading-bar { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
 @media (prefers-reduced-motion: reduce) { .sidebar.loading::after { animation: none; left: 0; width: 100%; opacity: 0.6; } }
 .list-more { height: 1px; list-style: none; }
 
 /* ---- shelf ---- */
-.shelf, .tracks-view, .browse-view, .podcasts-view, .episodes-view, .shortlist-view {
+.library, .shelf, .tracks-view, .browse-view, .podcasts-view, .episodes-view, .shortlist-view {
     display: flex; flex-direction: column; min-height: 0; flex: 1;
 }
 
@@ -461,7 +459,6 @@ body {
 /* ---- download panel ---- */
 /* Downloads: one quiet row under the bar while there are any, the list on a tap. */
 .dl-panel { box-shadow: var(--seam-below); padding: 0 var(--space-2); }
-.sidebar.in-list .dl-panel { display: none; }
 .dl-summary {
     display: flex;
     align-items: center;
@@ -670,8 +667,6 @@ body {
         inset: 0;
         z-index: 30;
         width: 100%;
-        transform: none;
-        border-right: 0;
         padding-top: env(safe-area-inset-top);
         padding-left: env(safe-area-inset-left);
         padding-right: env(safe-area-inset-right);
@@ -689,6 +684,7 @@ body {
     .app.deck-open .main {
         transform: translateY(var(--drag, 0px));
         visibility: visible;
+        will-change: transform;
         transition: transform var(--dur-lift) var(--ease-slot);
     }
     .main.dragging { transition: none; }   /* swiping the deck down: it follows the finger */
@@ -732,8 +728,7 @@ body {
     .mini-keys { flex-shrink: 0; }
     .mini-keys > button { width: 44px; height: 36px; }
     /* How far into the song: an orange line along the mini player's top seam. */
-    .mini-progress { position: absolute; top: -1px; left: 0; right: 0; height: 3px; background: color-mix(in srgb, var(--color-accent) 22%, var(--color-depth-3)); }
-    .mini-progress { overflow: hidden; }
+    .mini-progress { overflow: hidden; position: absolute; top: -1px; left: 0; right: 0; height: 3px; background: color-mix(in srgb, var(--color-accent) 22%, var(--color-depth-3)); }
     .mini-fill { height: 100%; background: var(--scrubber-fill); transform: translateX(-100%); }
 
     /* 44px touch targets */
@@ -753,9 +748,6 @@ body {
     .slot-act { width: 44px; height: 44px; }
     .menu-item { min-height: 44px; }
     .search-wrap .input { height: 44px; }
-
-
-    /* Edit dialog: anchored to the top so the keyboard never covers Save. */
 }
 @media (prefers-reduced-motion: reduce) { .dl-summary .ico svg { transition: none; } }
 

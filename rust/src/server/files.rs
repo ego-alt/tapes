@@ -12,15 +12,17 @@ use sha2::{Digest, Sha256};
 
 use super::{Abort, Shared, with_header};
 
-/// A short hash of every file under `folder`, in the order Python sorts their paths
+/// A short hash of every file under `root`'s static and templates folders, in the order Python sorts their paths
 /// (by their parts), each hashed with its relative path.
-pub fn static_version(folder: &Path) -> Result<String> {
+pub fn static_version(root: &Path) -> Result<String> {
     let mut files = Vec::new();
-    walk(folder, &mut files)?;
+    for folder in ["static", "templates"] {
+        walk(&root.join(folder), &mut files)?;
+    }
     let mut parts: Vec<(Vec<String>, PathBuf)> = files
         .into_iter()
         .map(|p| {
-            let rel = p.strip_prefix(folder).unwrap_or(&p).to_path_buf();
+            let rel = p.strip_prefix(root).unwrap_or(&p).to_path_buf();
             (rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect(), p)
         })
         .collect();

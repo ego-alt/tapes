@@ -113,13 +113,15 @@
     };
   })();
 
+  const CLICK = "cubic-bezier(0.25, 1.15, 0.45, 1)";   // past its place and back: a tape or a list clicking home
+
   // ---------- tape changes ----------
   // The change is made at once, then the cassette moves into place: nothing waits on it.
   let busy = Promise.resolve();
   function move(from, swap) {
     swap();
     if (still.matches) return;
-    busy = $("cassette").animate([from, { transform: "none", opacity: 1 }], { duration: 180, easing: "cubic-bezier(0.25, 1.15, 0.45, 1)" })
+    busy = $("cassette").animate([from, { transform: "none", opacity: 1 }], { duration: 180, easing: CLICK })
       .finished.catch(() => {});
   }
   // The next tape drops in (with its label written).
@@ -193,7 +195,7 @@
     if (ready.get(url)) return url;
     try {
       if ((await fetch(url, { method: "HEAD" })).ok) { ready.set(url, true); onReady(url); return url; }
-      await busy;                       // a tape change still swapping the label
+      await busy;                       // a tape change still moving the cassette
       await document.fonts.ready;
       await $("labelArt").decode?.().catch(() => {});
       if ($("labelTitle").textContent !== title) return null;   // moved on to another song
@@ -216,7 +218,7 @@
       } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
     } catch (_) { /* not allowed now */ }
   }
-  /** The whole screen, kept awake: for the tape full screen, or held. */
+  /** The whole screen, kept awake: for the tape full screen, or the phone's deck. */
   function hold(on) {
     holdScreen(on);
     const root = document.documentElement;
@@ -232,5 +234,5 @@
   // Leaving the browser's full screen (the back gesture) leaves ours too.
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && immersive()) setImmersive(false); });
 
-  window.DeckFX = { setLabel, meter, changeTape, flip, lockArt, setImmersive, hold };
+  window.DeckFX = { CLICK, setLabel, meter, changeTape, flip, lockArt, setImmersive, hold };
 })();

@@ -198,9 +198,6 @@
 
 .upnext-panel {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;   /* the rows ride the moving edge, like any drawer */
     overflow: hidden;
     background: linear-gradient(var(--color-recess-rim-top), var(--color-well-lip));
     height: 0;
@@ -210,7 +207,7 @@
     content: ""; position: absolute; inset: 0 0 1px; pointer-events: none;
     background: linear-gradient(var(--color-recess-shade), transparent 14px), var(--color-deck-well);
 }
-.upnext-panel > * { position: relative; flex-shrink: 0; }
+.upnext-panel > * { position: relative; }
 
 .queue-list { max-height: min(50vh, 360px); overflow-y: auto; list-style: none; margin: 0; padding: var(--space-2) 0; }
 .q-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); cursor: pointer; }   /* square, edge to edge */

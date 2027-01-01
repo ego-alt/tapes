@@ -1,6 +1,6 @@
 (() => {
-  const M = window.MUSIC, START = window.START;
   const $ = (id) => document.getElementById(id);
+  const M = window.MUSIC, START = JSON.parse($("start").textContent);
   // Music plays gapless and levelled; podcasts on their own element (deck-audio.js).
   const audio = new DeckAudio($("audio"), $("episodeAudio")), cassette = $("cassette");
   const labelArt = $("labelArt"), labelTitle = $("labelTitle"), labelArtist = $("labelArtist");
@@ -90,9 +90,9 @@
     [() => upnext.classList.contains("expanded"), () => setUpNext(false)],
     [() => app.classList.contains("immersive") && !isMobile() && !app.classList.contains("nav-collapsed"), () => app.classList.add("nav-collapsed")],
     [() => app.classList.contains("immersive"), () => DeckFX.setImmersive(false)],
-    [() => isMobile() && app.classList.contains("deck-open"), closeDeck],
+    [() => holding(), closeDeck],
     [() => !$("dlList").hidden, () => setDlList(false)],
-    [() => slotOpen(), closeSlot],
+    [() => slotOpen() && !library.hidden, closeSlot],
     [() => !!openSearchInput(), () => closeSearch(openSearchInput())],
     [() => !$("tracksView").hidden, () => $("backBtn").click()],
     [() => !$("browseView").hidden, () => $("browseBack").click()],
@@ -247,7 +247,7 @@
   // The first screen comes with the page (refreshOpening checks it); after a change it's asked for again, whole.
   let home = START.home;
   async function loadShelf() {
-    home = await jget("api/home");
+    home = (await jget("api/start")).home;
     drawShelf();
   }
   function drawShelf() {
@@ -438,6 +438,8 @@
   const sortable = (key) => key === "all" || key === "singles";
   const sortOf = (key) => sortable(key) ? savedSort(key) : "default";
   const tapeUrl = (key) => `api/playlists/${key}/tracks?sort=${sortOf(key)}`;
+  const albumUrl = (name) => `api/albums/tracks?album=${encodeURIComponent(name)}`;
+  const artistUrl = (name) => `api/artists/tracks?artist=${encodeURIComponent(name)}`;
   async function openTape(key, name, kind) {
     const tok = ++navToken;
     currentSort = sortOf(key);
@@ -482,23 +484,20 @@
 
   // A list opened before shows at once from its last copy (the service worker keeps one),
   // then catches up when the network answers: away from home, over Tailscale, that can take
-  // a second or two, and the slot would sit open and empty. `update` gets the fresh list
+  // a second or two. `update` gets the fresh list
   // only if it changed and the view is still the one that asked.
-  async function lastCopy(u) {
-    try {
-      const r = await caches.match(new URL(u, location.href).href, { ignoreVary: true });
-      return r ? await r.json() : null;
-    } catch (_) { return null; }   // no Cache API (not a secure origin) or a bad copy
-  }
+  const copyOf = (u) => window.caches?.match(new URL(u, location.href).href, { ignoreVary: true });   // (none on an insecure origin)
+  const differs = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
   async function quickGet(u, tok, update) {
-    const asked = ask(u), had = await lastCopy(u);
+    const asked = ask(u), had = await (await copyOf(u))?.json();
     if (!had) return whileLoading(asked);
     asked.then((fresh) => {
-      if (tok === navToken && JSON.stringify(fresh) !== JSON.stringify(had)) update(fresh);
+      if (tok === navToken && differs(fresh, had)) update(fresh);
     }).catch(() => {});   // offline: the copy stands
     return had;
   }
-  // A list is asked for as the finger lands on its row, so it's here or nearly when it lifts.
+  // A list with no copy is asked for as the finger lands on its row, so it's here or nearly
+  // when it lifts.
   const asking = new Map();
   function ask(u) {
     if (!asking.has(u)) {
@@ -508,9 +507,10 @@
     }
     return asking.get(u);
   }
+  const askAhead = async (u) => { if (!await copyOf(u)) ask(u).catch(() => {}); };
   sidebar.addEventListener("pointerdown", (e) => {
     const row = e.target.closest("[data-get]");
-    if (row) ask(row.dataset.get).catch(() => {});
+    if (row) askAhead(row.dataset.get);
   }, { passive: true });
 
   // Build a long list a chunk at a time: the first rows straight away, the
@@ -555,12 +555,11 @@
   // A list is a tray: it slides up from the row you tapped and clicks into place, and
   // drops away again on the way back, over the view it came from. One layer moves.
   const LIST_TITLE = { tracks: "tapeTitle", browse: "browseTitle", episodes: "showTitle", shortlist: "slTitle" };
-  const LIST_VIEW = { tracks: "tracksView", browse: "browseView", episodes: "episodesView", shortlist: "shortlistView" };
   const LIST_ID = { shelf: "shelfList", podcasts: "showList", tracks: "trackList", browse: "browseList", episodes: "episodeList", shortlist: "shortlistList" };
   let currentView = "shelf", currentShown = "shelf";
   const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const rowKey = (li) => li.dataset.id || li.dataset.job || "";   // a song, episode or download
-  const TRAY_IN = { duration: 200, easing: "cubic-bezier(0.25, 1.15, 0.45, 1)" };
+  const TRAY_IN = { duration: 200, easing: DeckFX.CLICK };
   const TRAY_OUT = { duration: 140, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" };
   const DRAWER = { duration: 130, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" };
   // A drawer is its full size at once; only its contents slide, out of the seam it opens from.
@@ -568,8 +567,9 @@
     if (reducedMotion()) return;
     [...drawer.children].forEach((c) => c.animate([{ transform: `translateY(${from})` }, { transform: "none" }], DRAWER));
   }
-  const viewOf = (name) => $(LIST_VIEW[name] || { shelf: "shelfView", podcasts: "podcastsView" }[name]);
-  let tappedAt = 0, tray = null;
+  const library = $("libraryView");   // the shelf or the shows, with their bar: what a list slides up over
+  const viewOf = (name) => name in LIST_TITLE ? $(`${name}View`) : library;
+  let tappedAt = 0, settle = null;
   sidebar.addEventListener("click", (e) => {
     const row = e.target.closest(".shelf-row, .browse-row, .hit-row, .hit-more");
     tappedAt = row ? row.getBoundingClientRect().top - sidebar.getBoundingClientRect().top : 0;
@@ -590,28 +590,33 @@
   }, true);
 
   function showView(name) {
-    const from = currentView, forward = name in LIST_VIEW && (!(from in LIST_VIEW) || name === "tracks");
+    const from = currentView, forward = name in LIST_TITLE && (!(from in LIST_TITLE) || name === "tracks");
     currentView = name;
-    tray?.finish();
-    if (from === name || reducedMotion() || !(forward || from in LIST_VIEW)) { applyView(name); return; }
+    settle?.();
+    if (from === name || reducedMotion() || !(forward || from in LIST_TITLE)) {
+      applyView(name);
+      if (library.hidden) closeSlot();
+      return;
+    }
     // What's being left stays where it was, out of the layout, until the tray has passed.
-    const past = (from in LIST_VIEW ? [] : [document.querySelector(".lib-bar"), slot]).concat(viewOf(from)).filter((el) => el.offsetHeight);
-    past.map((el) => [el, el.offsetTop, el.offsetHeight]).forEach(([el, top, height]) => {
-      el.classList.add("past");
-      el.style.top = `${top}px`;
-      el.style.height = `${height}px`;
-    });
+    const past = viewOf(from), moving = viewOf(forward ? name : from);
+    past.style.top = `${past.offsetTop}px`;
+    past.style.height = `${past.offsetHeight}px`;
+    past.classList.add("past");
     applyView(name);
-    const moving = viewOf(forward ? name : from);
     moving.classList.add("tray");
     const away = { transform: `translateY(${forward ? Math.round(tappedAt) || 48 : sidebar.clientHeight}px)` };
     const still = { transform: "none" };
-    tray = moving.animate(forward ? [away, still] : [still, away], forward ? TRAY_IN : TRAY_OUT);
-    tray.onfinish = () => {
-      tray = null;
+    const tray = moving.animate(forward ? [away, still] : [still, away], forward ? TRAY_IN : TRAY_OUT);
+    settle = () => {
+      settle = tray.onfinish = null;
+      tray.cancel();
       moving.classList.remove("tray");
-      past.forEach((el) => { el.classList.remove("past"); el.style.top = el.style.height = ""; });
+      past.classList.remove("past");
+      past.style.top = past.style.height = "";
+      if (library.hidden) closeSlot();
     };
+    tray.onfinish = settle;
     tappedAt = 0;
   }
   // Each list remembers its scroll position for coming back.
@@ -621,18 +626,16 @@
     const was = currentShown, oldList = was && $(LIST_ID[was]);
     if (oldList && oldList.offsetParent) scrollMem[scrollKey(was)] = oldList.scrollTop;
     currentShown = name;
-    $("shelfView").hidden = name !== "shelf";
-    $("browseView").hidden = name !== "browse";
-    $("tracksView").hidden = name !== "tracks";
-    $("podcastsView").hidden = name !== "podcasts";
-    $("episodesView").hidden = name !== "episodes";
-    $("shortlistView").hidden = name !== "shortlist";
     // Inside a tape, a browse list or a show, its own bar replaces the library's.
-    sidebar.classList.toggle("in-list", name in LIST_VIEW);
+    library.hidden = name in LIST_TITLE;
+    Object.keys(LIST_TITLE).forEach((v) => { viewOf(v).hidden = v !== name; });
+    if (!library.hidden) {
+      $("shelfView").hidden = name !== "shelf";
+      $("podcastsView").hidden = name !== "podcasts";
+    }
     // Depth: each level in is a step darker.
     sidebar.dataset.depth = name === "browse" || name === "episodes" || name === "shortlist" ? 1
       : name === "tracks" ? (trackParent === "albums" || trackParent === "artists" ? 2 : 1) : 0;
-    if (sidebar.classList.contains("in-list")) closeSlot();
     const back = scrollMem[scrollKey(name)], list = $(LIST_ID[name]);
     if (back != null) {
       if (back > list.scrollHeight - list.clientHeight) list.fillNow?.();   // rows still to come
@@ -679,12 +682,12 @@
           <span class="browse-name"></span><span class="browse-sub"></span></span>
           <span class="shelf-count">${r.count}</span>`;
         li.querySelector(".browse-sub").textContent = [r.artist, r.year, r.genre].filter(Boolean).join(" · ");
-        li.dataset.get = `api/albums/tracks?album=${encodeURIComponent(r.name)}`;
+        li.dataset.get = albumUrl(r.name);
         li.addEventListener("click", () => openAlbumTracks(r.name));
       } else {
         li.innerHTML = `<span class="shelf-ico">${ICONS.artist}</span><span class="browse-meta">
           <span class="browse-name"></span></span><span class="shelf-count">${r.count}</span>`;
-        li.dataset.get = `api/artists/tracks?artist=${encodeURIComponent(r.name)}`;
+        li.dataset.get = artistUrl(r.name);
         li.addEventListener("click", () => openArtistTracks(r.name));
       }
       li.querySelector(".browse-name").textContent = r.name;
@@ -698,7 +701,7 @@
   }
   async function openAlbumTracks(album) {
     const tok = ++navToken;
-    const data = await quickGet(`api/albums/tracks?album=${encodeURIComponent(album)}`, tok, (fresh) => { view = fresh; applySearch(); });
+    const data = await quickGet(albumUrl(album), tok, (fresh) => { view = fresh; applySearch(); });
     if (tok !== navToken) return;
     view = data;
     const years = data.map((t) => t.year).filter(Boolean);
@@ -715,7 +718,7 @@
   }
   async function openArtistTracks(artist) {
     const tok = ++navToken;
-    const data = await quickGet(`api/artists/tracks?artist=${encodeURIComponent(artist)}`, tok, (fresh) => { view = fresh; applySearch(); });
+    const data = await quickGet(artistUrl(artist), tok, (fresh) => { view = fresh; applySearch(); });
     if (tok !== navToken) return;
     view = data;
     openTrackList(artist, "artists", "Artists");
@@ -1198,7 +1201,7 @@
   const holding = () => isMobile() && app.classList.contains("deck-open");
   const along = (r, e) => (e.clientX - r.left) / r.width;
   // Whether the cassette is on screen: what moves on it stops when it isn't.
-  const deckShown = () => !document.hidden && (!isMobile() || app.classList.contains("deck-open"));
+  const deckShown = () => !document.hidden && (!isMobile() || holding());
   const deckSeen = () => { reels.seen(); DeckFX.meter.wake(); };
   document.addEventListener("visibilitychange", deckSeen);
   phoneQuery.addEventListener("change", deckSeen);
@@ -1279,21 +1282,30 @@
     }
     loadCurrent(true);
   }
-  function loadCurrent(autoplay, restoring = false) {
+  // Play what the queue points at: into the deck, and saved as what's playing.
+  function loadCurrent(autoplay) {
+    if (!showCurrent(autoplay)) return;
+    // For episodes, only the session (queue+cursor): the position rides on the episode and
+    // mustn't be saved as 0 before the seek.
+    if (activeIsEpisode()) savePodcastSession(); else savePlaystate();
+    keepPlayingIfEnding();
+  }
+  // Put it in the deck. Whether there was something to put there.
+  function showCurrent(autoplay) {
     if (queue[qi] && !playableNow(queue[qi])) {
       // Offline: on to the next song that's on this device (newer, for episodes).
       const step = activeIsEpisode() ? -1 : 1;
       let j = qi;
       do { j += step; } while (queue[j] && !playableNow(queue[j]));
-      if (!queue[j]) { audio.pause(); toast("Nothing more on this device to play offline."); return; }
+      if (!queue[j]) { audio.pause(); toast("Nothing more on this device to play offline."); return false; }
       qi = j;
     }
     const t = queue[qi];
-    if (!t) return;
+    if (!t) return false;
     const isEp = t.kind === "episode";
     // Reached an episode that isn't downloaded yet (e.g. auto-advance / queue jump):
     // kick off the fetch and let onPodcastJobDone resume playback when it's ready.
-    if (isEp && t.status !== "ready" && !canStreamRemote(t)) { loadPendingEpisode(t); return; }
+    if (isEp && t.status !== "ready" && !canStreamRemote(t)) { loadPendingEpisode(t); return false; }
     if (isEp && t.status !== "ready") fetchEpisodeQuietly(t);   // stream now, keep a copy
     audio.open(t, srcUrl(t), { album: inAlbumRun(qi) });
     $("cassette").closest(".deck").classList.toggle("is-episode", isEp);
@@ -1304,13 +1316,10 @@
     if (tapeChanging) { tapeChanging = false; DeckFX.changeTape(() => paintLabel(t)); } else paintLabel(t);
     if (t.radio && side === "A") { side = "B"; DeckFX.flip(side); }
     markActive();
-    // Persist the deck snapshot. For episodes, only the session (queue+cursor) —
-    // the position rides on the episode and mustn't be saved as 0 before the seek.
-    if (!restoring) { if (isEp) savePodcastSession(); else savePlaystate(); }
     prefetchNext();
     updateUpNext();
     updateMini();
-    if (!restoring) keepPlayingIfEnding();
+    return true;
   }
   // The label, the page title and the lock screen for what's in the deck.
   function paintLabel(t) {
@@ -1417,7 +1426,7 @@
       el.textContent = el.textContent;   // without the last drift's wrapper
       el.style.removeProperty("--drift");
       const inner = el.scrollWidth - el.clientWidth;
-      if (inner > 4) { 
+      if (inner > 4) {
         const text = document.createElement("span");
         text.textContent = el.textContent;
         el.replaceChildren(text);
@@ -1827,12 +1836,9 @@
   async function reloadCurrentList() {
     if ($("tracksView").hidden) return;
     if (currentTape) {
-      view = await jget(`api/playlists/${currentTape.key}/tracks?sort=${currentSort}`);
+      view = await jget(tapeUrl(currentTape.key));
     } else if (trackParent === "albums" || trackParent === "artists") {
-      const name = $("tapeTitle").textContent;
-      view = await jget(trackParent === "albums"
-        ? `api/albums/tracks?album=${encodeURIComponent(name)}`
-        : `api/artists/tracks?artist=${encodeURIComponent(name)}`);
+      view = await jget((trackParent === "albums" ? albumUrl : artistUrl)($("tapeTitle").textContent));
     }
     applySearch();
   }
@@ -2054,7 +2060,7 @@
   }
   // ---------- the slot under the library bar ----------
   // Search and + share one slot: search is a field; + offers two choices, and the
-  // picked one folds into the field.
+  // picked one shows the field.
   const slot = $("libSlot"), slotInput = $("libSearch");
   const SLOT_FIELDS = {
     search: { hint: "Search your library", icon: "search", type: "search", key: "search" },
@@ -2070,7 +2076,6 @@
   function setSlot(m) {
     const opening = !!m && slot.hidden;
     slot.dataset.mode = m;
-    slot.dataset.show = m;
     slotMessage("");
     slot.hidden = !m;
     if (opening) slideOpen(slot);
@@ -2421,7 +2426,7 @@
     queue = ps.queue;   // already hydrated server-side
     baseQueue = queue.slice();
     qi = idx;
-    loadCurrent(false, true);   // episode resume is handled inside loadCurrent
+    showCurrent(false);   // (an episode resumes itself)
     if (cur.kind !== "episode") audio.currentTime = ps.position || 0;
     updateUpNext();
   }
@@ -2429,7 +2434,7 @@
   // since, leaving the deck alone once it's in use.
   async function refreshOpening() {
     const now = await jget("api/start");
-    const changed = (part) => JSON.stringify(now[part]) !== JSON.stringify(START[part]);
+    const changed = (part) => differs(now[part], START[part]);
     if (changed("home")) { home = now.home; drawShelf(); }
     if (changed("downloads")) handleJobs(now.downloads);
     if (changed("playstate") && !deckUsed) restorePlaystate(now.playstate);
@@ -2918,7 +2923,7 @@
 
   audio.addEventListener("play", () => {
     deckUsed = true;
-    cassette.classList.add("playing"); updateMini(); reels.start(); DeckFX.meter.wake(); prefetchNext();
+    updateMini(); reels.start(); DeckFX.meter.wake(); prefetchNext();
     keepPlayingIfEnding();
     const t = currentTrack();
     // Play counts are a music-catalog thing (no Play row for episodes).
@@ -2927,7 +2932,7 @@
     }
   });
   audio.addEventListener("pause", () => {
-    cassette.classList.remove("playing"); updateMini(); savePlaystate(); reels.stop();
+    updateMini(); savePlaystate(); reels.stop();
   });
   audio.addEventListener("ended", () => {
     const t = currentTrack();
@@ -3030,7 +3035,6 @@
       });
     }
   }
-  window.addEventListener("pagehide", beaconPlaystate);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") beaconPlaystate();
   });
@@ -3093,6 +3097,6 @@
     return refreshOpening();
   }).catch(() => {});   // offline: the copy stands
   Offline.init().then(() => { if (Offline.count()) drawShelf(); });   // (the rows redraw through onChange)
-  // Fetch the big lists ahead, so even their first opening is from a copy.
-  setTimeout(() => ["api/albums", "api/artists", tapeUrl("all")].forEach((u) => ask(u).catch(() => {})), 300);
+  // The big lists, so even their first opening is from a copy.
+  setTimeout(() => ["api/albums", "api/artists", tapeUrl("all")].forEach(askAhead), 300);
 })();
