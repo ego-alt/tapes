@@ -44,7 +44,7 @@ fn loose_title(t: &str) -> String {
 fn artist_parts(a: &str) -> HashSet<String> {
     let folded = folded(a);
     let mut keys: HashSet<String> =
-        split(re!(r"\s*(?:&|,|、|/|\bx\b|×|\band\b|\bfeat\b\.?|\bft\b\.?|\bwith\b)\s*"), &folded)
+        split(re!(r"\s*(?:&|,|;|；|、|/|\bx\b|×|\band\b|\bfeat\b\.?|\bft\b\.?|\bwith\b)\s*"), &folded)
             .iter()
             .map(|p| bare(p))
             .filter(|p| !p.is_empty())
@@ -255,11 +255,14 @@ mod tests {
         add_track(&conn, 2, "無條件", "陳奕迅", Some(265.0));
         add_play(&conn, "sp1", "Dominic Fike", "Don't Forget About Me (Demos)", Some(180_000));
         add_play(&conn, "sp2", "Eason Chan", "無條件", Some(265_000));
+        add_track(&conn, 3, "白月光与朱砂痣 (中英文版)", "大籽; 嘿人李逵Noisemakers", Some(240.0));
         add_play(&conn, "sp3", "Nobody", "Nothing At All", None);
-        assert_eq!(link_spotify(&conn).unwrap(), 2);
+        add_play(&conn, "sp4", "大籽", "白月光与朱砂痣 - 中英文版", Some(240_000));
+        assert_eq!(link_spotify(&conn).unwrap(), 3);
         assert_eq!(linked(&conn, "sp1"), Some(1));
         assert_eq!(linked(&conn, "sp2"), Some(2));
         assert_eq!(linked(&conn, "sp3"), None);
+        assert_eq!(linked(&conn, "sp4"), Some(3));
     }
 
     #[test]
