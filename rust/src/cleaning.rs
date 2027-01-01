@@ -336,14 +336,18 @@ fn loose_splits() -> &'static [Regex] {
 
 /// Cleaned (title, artist). `artist` is the uploader-derived tag (often the channel);
 /// `known` are trusted names (the library's artists, the playlist's) that tell "Song -
-/// Artist" from "Artist - Song" and see past leading noise.
+/// Artist" from "Artist - Song" and see past leading noise. Of artists joined with ";", the
+/// first is the artist and the rest are credited in the title as "feat.".
 pub fn clean_meta(title: &str, artist: &str, known: &[String]) -> (String, String) {
-    if let Some((lead, guests)) = artist.split_once(';') {
-        let (t, a) = clean_meta(title, lead, known);
-        let guests: Vec<&str> = guests.split(';').map(str::trim).filter(|g| !g.is_empty() && !t.contains(g)).collect();
-        let t = if guests.is_empty() || hit(feat(), &t) { t } else { format!("{t} (feat. {})", guests.join(", ")) };
-        return (t, a);
-    }
+    let mut names = artist.split(';');
+    let (t, a) = clean_one(title, names.next().unwrap_or_default(), known);
+    let guests: Vec<&str> = names.map(str::trim).filter(|g| !g.is_empty() && !t.contains(g)).collect();
+    let t = if guests.is_empty() || hit(feat(), &t) { t } else { format!("{t} (feat. {})", guests.join(", ")) };
+    (t, a)
+}
+
+/// One title and one artist, cleaned.
+fn clean_one(title: &str, artist: &str, known: &[String]) -> (String, String) {
     let mut channel = tidy_artist(artist);
     let mut hints: Vec<String> =
         std::iter::once(channel.clone()).chain(known.iter().cloned()).filter(|h| !h.is_empty()).collect();
