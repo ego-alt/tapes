@@ -30,10 +30,9 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 # Deno: yt-dlp runs YouTube's player JavaScript in it to get the audio; without a JS
-# runtime YouTube answers 403 to the download. Its heap has a ceiling: without one, solving
-# a challenge on the Pi grew until the machine was swapping (Nov 2026).
+# runtime YouTube answers 403 to the download. The container's memory ceiling (homestack.toml)
+# bounds it: a V8 flag to cap its heap made every rip 7 s slower on the Pi.
 COPY --from=denoland/deno:bin-2.9.8 /deno /usr/local/bin/deno
-ENV DENO_V8_FLAGS=--max-old-space-size=256
 COPY --from=ytdlp /opt/yt-dlp /opt/yt-dlp
 ENV YTDLP=/opt/yt-dlp/yt-dlp
 WORKDIR /app
