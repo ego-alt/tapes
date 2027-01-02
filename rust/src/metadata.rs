@@ -86,10 +86,9 @@ impl Source {
 /// A song's title and artist, and whether the model still has to be asked.
 async fn name(pool: &Arc<Pool>, path: &Path, tags: &Tags, source: &Source) -> anyhow::Result<(String, String, bool)> {
     let known = distinct_artists(&*pool.get()?)?;
-    let said = |asked: [&Option<String>; 3]| asked.into_iter().find_map(Clone::clone).unwrap_or_default();
     let (title, artist) = clean_meta(
-        &said([&source.track, &source.video, &tags.title]),
-        &said([&source.artist, &source.channel, &tags.artist]),
+        source.track.as_deref().or(source.video.as_deref()).or(tags.title.as_deref()).unwrap_or(""),
+        source.artist.as_deref().or(source.channel.as_deref()).or(tags.artist.as_deref()).unwrap_or(""),
         &known,
     );
     let video = source.video.clone().unwrap_or_else(|| stem(path));
@@ -133,42 +132,55 @@ fn place_tags(place: Place) -> [(Field, String); 4] {
     ]
 }
 
+/// A rip's place: on the album it or its playlist names, numbered by the playlist when that's
+/// the album.
+async fn place_rip(
+    config: &Config,
+    pool: &Arc<Pool>,
+    title: &str,
+    artist: &str,
+    album: Option<String>,
+    source: &Source,
+) -> anyhow::Result<Place> {
+    let playlist = source.playlist.as_ref();
+    let named =
+        album.map(|album| Guess { album, trusted: true }).or_else(|| playlist.and_then(|p| albums::guess(p, artist)));
+    let mut place = place(config, pool, title, artist, named).await?.unwrap_or_default();
+    if playlist.is_some_and(|p| albums::is_album_order(p, artist, &place.album)) {
+        place.track_no = place.track_no.or(source.playlist_index);
+    }
+    Ok(place)
+}
+
 /// Name and place a rip, in its file's tags, with its album's cover. True when the model or
 /// MusicBrainz didn't answer: the song is asked about again later, and has no place till then.
 pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> anyhow::Result<bool> {
     let tags = Tags::read(path);
-    let (title, artist, missed) = name(pool, path, &tags, source).await?;
+    let (title, artist, mut missed) = name(pool, path, &tags, source).await?;
     let album = source.album.clone().or(filled(tags.album));
-    let known = [
-        (Field::Title, title.clone()),
-        (Field::Artist, artist.clone()),
-        (Field::Album, album.clone().unwrap_or_default()),
-        (Field::Date, source.year.map(|y| y.to_string()).unwrap_or_default()),
-    ];
-    tags::update(path, &known, false)?;
-    if missed {
-        return Ok(true);
-    }
-    let playlist = source.playlist.as_ref();
-    let named =
-        album.map(|album| Guess { album, trusted: true }).or_else(|| playlist.and_then(|p| albums::guess(p, &artist)));
-    let mut place = match place(config, pool, &title, &artist, named).await {
-        Ok(place) => place.unwrap_or_default(),
-        Err(e) => {
-            eprintln!("{title} couldn't be placed: {e:#}");
-            return Ok(true);
+    let mut fields = vec![(Field::Title, title.clone()), (Field::Artist, artist.clone())];
+    fields.extend(place_tags(Place {
+        album: album.clone().unwrap_or_default(),
+        year: source.year,
+        ..Default::default()
+    }));
+    if !missed {
+        match place_rip(config, pool, &title, &artist, album, source).await {
+            Ok(place) => fields.extend(place_tags(place)),
+            Err(e) => {
+                eprintln!("{title} couldn't be placed: {e:#}");
+                missed = true;
+            }
         }
-    };
-    if playlist.is_some_and(|p| albums::is_album_order(p, &artist, &place.album)) {
-        place.track_no = place.track_no.or(source.playlist_index);
     }
-    tags::update(path, &place_tags(place), false)?;
-    if config.art_lookup
+    tags::update(path, &fields, false)?;
+    if !missed
+        && config.art_lookup
         && let Some(jpeg) = cover_for(path).await
     {
         let _ = tags::embed_cover(path, &jpeg);
     }
-    Ok(false)
+    Ok(missed)
 }
 
 /// The cover MusicBrainz has for a file's album, when its tags name one it knows.
