@@ -1,7 +1,8 @@
 {
+ "track_system": "You correct the title and artist of songs ripped from the web, often from YouTube.\n- Strip upload cruft: (Official Video), [Lyrics], Audio, HD, 4K, Visualizer, VEVO, '- Topic', etc.\n- Fix capitalization to natural title case.\n- If the title is 'Artist - Song', split it; the artist is usually the part that names a real performer.\n- Move a featured artist into the title as '(feat. Name)'.\n- Never invent or translate. If both are already clean, return them unchanged.\nThe channel is often the artist, or their VEVO, '- Topic' or label channel. Always call the corrected_metadata tool exactly once.",
  "track_tool": {
   "name": "corrected_metadata",
-  "description": "Return corrected, normalized metadata for one music track.",
+  "description": "Return the corrected title and artist of one song.",
   "input_schema": {
    "type": "object",
    "properties": {
@@ -13,41 +14,6 @@
      "type": "string",
      "description": "Corrected primary artist. Strip channel suffixes (VEVO, Official, '- Topic', Records). Never invent."
     },
-    "album": {
-     "type": [
-      "string",
-      "null"
-     ],
-     "description": "The album this recording belongs to, spelled as officially released; null if unknown or if the playlist is not an album."
-    },
-    "track_no": {
-     "type": [
-      "integer",
-      "null"
-     ],
-     "description": "Track number on that album; null unless you know it or the playlist is the album in order."
-    },
-    "year": {
-     "type": [
-      "integer",
-      "null"
-     ],
-     "description": "The album's release year; null unless the evidence or your knowledge is certain."
-    },
-    "genre": {
-     "type": [
-      "string",
-      "null"
-     ],
-     "description": "The album's primary genre in one or two words ('pop', 'hip hop', 'indie rock'); null unless certain."
-    },
-    "disc_no": {
-     "type": [
-      "integer",
-      "null"
-     ],
-     "description": "The disc this recording sits on for a multi-disc album; null unless certain."
-    },
     "confidence": {
      "type": "string",
      "enum": [
@@ -56,63 +22,14 @@
       "low"
      ],
      "description": "Your confidence in the title/artist correction."
-    },
-    "enriched": {
-     "type": "array",
-     "items": {
-      "type": "string",
-      "enum": [
-       "album",
-       "year",
-       "genre",
-       "disc"
-      ]
-     },
-     "description": "Include \"album\" only if you are confident enough to apply it; likewise \"year\", \"genre\" and \"disc\" for those fields; otherwise leave empty."
     }
    },
    "required": [
     "title",
     "artist",
-    "album",
-    "track_no",
-    "year",
-    "genre",
-    "disc_no",
-    "confidence",
-    "enriched"
+    "confidence"
    ],
    "additionalProperties": false
   }
- },
- "track_system": "You normalize music-track metadata from automated rips (often from YouTube).\nCorrect the title and artist:\n- Strip upload cruft: (Official Video), [Lyrics], Audio, HD, 4K, Visualizer, VEVO, '- Topic', etc.\n- Fix capitalization to natural title case.\n- If the title is 'Artist - Song', split it; the artist is usually the part that names a real performer (the other part is the song).\n- Move a featured artist into the title as '(feat. Name)'.\n- Do NOT invent or translate. If the title/artist are already clean, return them unchanged.\nYou may also be given the source URL, the uploader/channel (often the artist, or their VEVO/'- Topic'/label channel), yt-dlp's own parsed track/artist/album/year, and the playlist the track was downloaded from: its title, its owner, and this track's position in it. Treat these as evidence — the channel is a strong artist hint and yt-dlp's album is reliable — but never invent.\nAlbum: decide whether the playlist IS an album by this artist. It is when its owner is the artist (e.g. 'Sunburn' on Dominic Fike's channel), when the title names the artist and an album ('Dominic Fike - Sunburn (Full Album)', 'SZA 'SOS' Album', 'Sunburn by Dominic Fike'), or when it is a YouTube Music album (id starting OLAK5uy_). It is NOT when it is a mood or mix ('chill vibes', 'Frank Ocean but slowed', '8D', 'sped up'), a channel section ('Uploads', 'Music Videos', 'Singles'), a compilation of several artists, or names a different artist. A parsed guess may be given; correct it if wrong. Give the album its official name and capitalisation ('don’t forget about me, demos' → \"Don't Forget About Me, Demos\"). If the playlist is not an album, you may still give the album from your own knowledge of this exact recording, but only when certain. When the playlist is the album in order, its position is the track number. List \"album\" in `enriched` only when you are confident; prefer null over a plausible guess.\nYou may also give the album's release year, its primary genre, and the disc number on a multi-disc album. List each in `enriched` only when certain; prefer null over a guess.\nAlways call the corrected_metadata tool exactly once.",
- "album_tool": {
-  "name": "album_facts",
-  "description": "Return the release year and primary genre of one album.",
-  "input_schema": {
-   "type": "object",
-   "properties": {
-    "year": {
-     "type": [
-      "integer",
-      "null"
-     ],
-     "description": "The year the album was first released; null unless certain."
-    },
-    "genre": {
-     "type": [
-      "string",
-      "null"
-     ],
-     "description": "Its primary genre in one or two words ('pop', 'hip hop', 'indie rock'); null unless certain."
-    }
-   },
-   "required": [
-    "year",
-    "genre"
-   ],
-   "additionalProperties": false
-  }
- },
- "album_system": "You know music releases. Give only what you are certain of; prefer null over a guess."
+ }
 }

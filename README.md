@@ -10,7 +10,7 @@ A personal music and podcast player for the home stack, built around a cassette:
 
 - **On the phone**: a mini player; tap it and the deck slides up, the tape as wide as the screen with its keys and Up Next under it. Tap to play or pause, swipe for next or previous, hold a side to rewind or fast-forward, swipe up for Up Next, down to put it back, shake to shuffle.
 - **Plays** gapless, at one loudness (EBU R128). When a list runs out, related songs follow; radio on an artist or album keeps to it.
-- **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and fingerprint. Tags are cleaned by rules, then the stack's model; covers come from MusicBrainz.
+- **Rips** any link to MP3 (`yt-dlp`, `ffmpeg`); a playlist link becomes a tape. Duplicates are caught by URL and fingerprint. Each is named (by rules, then the stack's model) and placed on its album by MusicBrainz, which also gives the cover.
 - **Podcasts** from RSS feeds and YouTube channels, checked every six hours.
 - **Offline**: keep a tape, song or episode on the device; the next songs in the queue come down ahead of time.
 - Deletes wait 30 days in the trash. Eight label designs; an album always gets the same one.
@@ -29,7 +29,7 @@ Run from the repo's root (it serves `static/` and `templates/`), or set `TAPES_R
 | Setting | Does |
 |---|---|
 | `MUSIC_DIR` | Where the MP3s live (default `./music`), filed as `Artist/Album/NN Title.mp3` |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model for tag cleaning; without all three, rules only |
+| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | The model for titles and artists; without all three, rules only |
 | `TAPES_ADMINS` | Who may delete songs and rename artists library-wide |
 | `MUSICBRAINZ_CONTACT` | Contact for MusicBrainz's user-agent policy |
 | `ART_LOOKUP`, `FINGERPRINT_DEDUP`, `AUDIO_ANALYSIS`, `PODCAST_AUTO_REFRESH` | `0` turns that background pass off |
@@ -38,7 +38,7 @@ Served at `/music/` behind the [dashboard](../dashboard)'s nginx. Commits to `ma
 
 ## How it works
 
-One Rust binary (`rust/src/`) serves the page, API and files and runs the background work; the page is plain JavaScript (`static/`, `templates/index.html`). `server/` has the routes; `db.rs` and `library.rs` the SQLite (`instance/music.db`, schema in `schema.sql`); `jobs.rs` the rip queue, behind a local proxy that refuses the home network; `cleaning.rs`, `albums.rs`, `correct.rs` the tags; `podcasts.rs`, `feeds.rs` the shows; `audio.rs`, `mp3.rs` loudness and gapless figures.
+One Rust binary (`rust/src/`) serves the page, API and files and runs the background work; the page is plain JavaScript (`static/`, `templates/index.html`). `server/` has the routes; `db.rs` and `library.rs` the SQLite (`instance/music.db`, schema in `schema.sql`); `jobs.rs` the rip queue, behind a local proxy that refuses the home network; `metadata.rs` what a song is called and where it belongs, with `cleaning.rs`, `correct.rs`, `albums.rs` and `art.rs`; `podcasts.rs`, `feeds.rs` the shows; `audio.rs`, `mp3.rs` loudness and gapless figures.
 
 `plays` holds every listen, Tapes' own and an imported Spotify history. Only plays linked to a library song (`track_id`) count.
 

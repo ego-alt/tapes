@@ -55,16 +55,6 @@ fn resting() -> bool {
     MISSES.lock().ok().and_then(|m| m.1).is_some_and(|until| Instant::now() < until)
 }
 
-/// Calls are set up.
-pub fn enabled() -> bool {
-    settings().is_some()
-}
-
-/// Calls are set up and the model isn't being left alone.
-pub fn available() -> bool {
-    enabled() && !resting()
-}
-
 fn client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT

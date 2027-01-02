@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::db::{id_list, in_order, one, rows, tuple};
 
 /// The columns `track` reads, from `tracks t`.
-pub const TRACK_COLS: &str = "t.id, t.title, t.artist, t.album, t.track_no, t.year, t.disc_no, t.genre, t.duration_s, \
+pub const TRACK_COLS: &str = "t.id, t.title, t.artist, t.album, t.track_no, t.year, t.disc_no, t.duration_s, \
      t.has_cover, t.source_url, t.loudness_lufs, t.true_peak_db, t.album_loudness_lufs, t.album_peak_db, \
      t.sample_rate, t.enc_delay, t.enc_padding, t.audio_samples, t.file_path, t.mtime, t.file_hash";
 
@@ -37,11 +37,11 @@ pub fn cover_link(has_cover: bool, hash: Option<String>) -> Value {
 /// A song as the page gets it (Track.to_dict), from a row of TRACK_COLS.
 pub fn track(r: &Row) -> rusqlite::Result<Value> {
     let text = |i: usize| -> rusqlite::Result<String> { Ok(r.get::<_, Option<String>>(i)?.unwrap_or_default()) };
-    let samples: Option<i64> = r.get(18)?;
+    let samples: Option<i64> = r.get(17)?;
     let gapless = match samples {
         Some(n) if n != 0 => json!({
-            "rate": r.get::<_, Option<i64>>(15)?, "delay": r.get::<_, Option<i64>>(16)?,
-            "padding": r.get::<_, Option<i64>>(17)?, "samples": n,
+            "rate": r.get::<_, Option<i64>>(14)?, "delay": r.get::<_, Option<i64>>(15)?,
+            "padding": r.get::<_, Option<i64>>(16)?, "samples": n,
         }),
         _ => Value::Null,
     };
@@ -53,17 +53,16 @@ pub fn track(r: &Row) -> rusqlite::Result<Value> {
         "track_no": r.get::<_, Option<i64>>(4)?,
         "year": r.get::<_, Option<i64>>(5)?,
         "disc": r.get::<_, Option<i64>>(6)?,
-        "genre": text(7)?,
-        "duration": or_zero(r.get(8)?),
-        "has_cover": r.get::<_, Option<bool>>(9)?.unwrap_or(false),
-        "source_url": text(10)?,
-        "lufs": r.get::<_, Option<f64>>(11)?,
-        "peak": r.get::<_, Option<f64>>(12)?,
-        "album_lufs": r.get::<_, Option<f64>>(13)?,
-        "album_peak": r.get::<_, Option<f64>>(14)?,
+        "duration": or_zero(r.get(7)?),
+        "has_cover": r.get::<_, Option<bool>>(8)?.unwrap_or(false),
+        "source_url": text(9)?,
+        "lufs": r.get::<_, Option<f64>>(10)?,
+        "peak": r.get::<_, Option<f64>>(11)?,
+        "album_lufs": r.get::<_, Option<f64>>(12)?,
+        "album_peak": r.get::<_, Option<f64>>(13)?,
         "gapless": gapless,
-        "src": crate::links::music(&r.get::<_, String>(19)?, &crate::links::version(r.get(20)?)),
-        "cover": cover_link(r.get::<_, Option<bool>>(9)?.unwrap_or(false), r.get(21)?),
+        "src": crate::links::music(&r.get::<_, String>(18)?, &crate::links::version(r.get(19)?)),
+        "cover": cover_link(r.get::<_, Option<bool>>(8)?.unwrap_or(false), r.get(20)?),
     }))
 }
 
@@ -203,13 +202,13 @@ pub fn shelf(conn: &Connection, uid: i64) -> rusqlite::Result<Vec<Value>> {
     Ok(out)
 }
 
-/// Every album: its artist (or Various Artists), songs, year, genre and a cover song.
+/// Every album: its artist (or Various Artists), songs, year and a cover song.
 pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
     rows(
         conn,
         &format!(
             "SELECT a.*, c.file_hash FROM (SELECT t.album, count(t.id), count(DISTINCT t.artist), min(t.artist), \
-         min(t.year), max(nullif(t.genre, '')), min(CASE WHEN t.has_cover IS 1 THEN t.id END) AS cover_id \
+         min(t.year), min(CASE WHEN t.has_cover IS 1 THEN t.id END) AS cover_id \
          FROM tracks t WHERE {LIVE} AND t.album IS NOT NULL AND t.album != '' GROUP BY t.album) a \
          LEFT JOIN tracks c ON c.id = a.cover_id ORDER BY a.album"
         ),
@@ -219,8 +218,7 @@ pub fn album_rows(conn: &Connection) -> rusqlite::Result<Vec<Value>> {
             let artist =
                 if artists > 1 { "Various Artists".into() } else { r.get::<_, Option<String>>(3)?.unwrap_or_default() };
             Ok(json!({"name": r.get::<_, String>(0)?, "artist": artist, "count": r.get::<_, i64>(1)?,
-                  "cover": cover_link(true, r.get(7)?), "year": r.get::<_, Option<i64>>(4)?,
-                  "genre": r.get::<_, Option<String>>(5)?}))
+                  "cover": cover_link(true, r.get(6)?), "year": r.get::<_, Option<i64>>(4)?}))
         },
     )
 }
@@ -251,7 +249,7 @@ pub fn distinct_artists(conn: &Connection) -> rusqlite::Result<Vec<String>> {
     )
 }
 
-/// The albums this artist already has, to snap a new spelling onto.
+/// The albums you already have by this artist.
 pub fn artist_albums(conn: &Connection, artist: Option<&str>) -> rusqlite::Result<Vec<String>> {
     rows(
         conn,
@@ -281,7 +279,10 @@ pub fn place_on_tape(conn: &Connection, pid: i64, track_id: i64, at: Option<i64>
         return Ok(false);
     }
     if let Some(at) = at {
-        conn.execute("UPDATE playlist_tracks SET position = position + 1 WHERE playlist_id = ?1 AND position >= ?2", params![pid, at])?;
+        conn.execute(
+            "UPDATE playlist_tracks SET position = position + 1 WHERE playlist_id = ?1 AND position >= ?2",
+            params![pid, at],
+        )?;
     }
     conn.execute(
         "INSERT INTO playlist_tracks (playlist_id, track_id, position) VALUES (?1, ?2, ?3)",

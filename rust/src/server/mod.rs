@@ -56,9 +56,7 @@ pub async fn serve(config: Config, port: u16) -> Result<()> {
     if config.podcast_auto_refresh {
         tokio::spawn(crate::podcasts::refresh_loop(pool.clone()));
     }
-    if crate::llm::enabled() {
-        tokio::spawn(crate::jobs::retry_loop(config.clone(), pool.clone()));
-    }
+    tokio::spawn(crate::jobs::retry_loop(config.clone(), pool.clone()));
     if config.audio_analysis {
         tokio::spawn(crate::audio::backfill(pool.clone(), config.clone()));
     }

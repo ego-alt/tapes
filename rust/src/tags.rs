@@ -15,7 +15,6 @@ pub enum Field {
     Album,
     TrackNumber,
     Date,
-    Genre,
     Disc,
 }
 
@@ -28,7 +27,6 @@ impl Field {
             Field::Album => "album",
             Field::TrackNumber => "track_no",
             Field::Date => "year",
-            Field::Genre => "genre",
             Field::Disc => "disc_no",
         }
     }
@@ -40,7 +38,6 @@ impl Field {
             Field::Album => "TALB",
             Field::TrackNumber => "TRCK",
             Field::Date => "TDRC",
-            Field::Genre => "TCON",
             Field::Disc => "TPOS",
         }
     }
@@ -63,7 +60,6 @@ pub struct Tags {
     pub track_no: Option<i64>,
     pub year: Option<i64>,
     pub disc_no: Option<i64>,
-    pub genre: Option<String>,
     pub cover: Option<Vec<u8>>,
 }
 
@@ -94,7 +90,6 @@ impl Tags {
             track_no: first("TRCK").as_deref().and_then(number),
             year,
             disc_no: first("TPOS").as_deref().and_then(number),
-            genre: first("TCON"),
             cover: tag.pictures().next().map(|p| p.data.clone()),
         }
     }

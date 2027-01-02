@@ -1,16 +1,17 @@
-//! Album art and album names from MusicBrainz and the Cover Art Archive (no key). Their
-//! etiquette is kept: a descriptive User-Agent and at most one lookup a second. A miss is
-//! None, so callers keep what they had.
+//! MusicBrainz and the Cover Art Archive (no key): which album a song is on, and album art.
+//! Their etiquette is kept: a descriptive User-Agent and at most one lookup a second.
 
-use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use crate::cleaning::feat;
+use crate::text::sub;
 use crate::{images, net};
 
 const MIN_SCORE: i64 = 85;
+const TRIES: u64 = 5;
 
 static UA: LazyLock<String> = LazyLock::new(|| {
     std::env::var("MUSICBRAINZ_UA").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| {
@@ -41,13 +42,29 @@ async fn throttle() {
     *last = Some(Instant::now());
 }
 
+/// A MusicBrainz search, asked again a few times while it says it's busy.
+async fn search(what: &str, query: &str, limit: &str) -> anyhow::Result<Value> {
+    let mut url = reqwest::Url::parse("https://musicbrainz.org/ws/2/")?.join(what)?;
+    url.query_pairs_mut().append_pair("query", query).append_pair("fmt", "json").append_pair("limit", limit);
+    let mut tries = 1;
+    loop {
+        throttle().await;
+        match get(url.as_str(), "application/json").await {
+            Ok(raw) => return Ok(serde_json::from_slice(&raw)?),
+            Err(e) if tries == TRIES => return Err(e),
+            Err(_) => tokio::time::sleep(Duration::from_secs(2 * tries)).await,
+        }
+        tries += 1;
+    }
+}
+
+fn phrase(s: &str) -> String {
+    format!("\"{}\"", s.replace(['"', '\\'], ""))
+}
+
 /// Releases by this artist with this title that MusicBrainz is sure of.
 pub async fn releases(artist: &str, album: &str) -> anyhow::Result<Vec<Value>> {
-    let query = format!("artist:\"{}\" AND release:\"{}\"", artist.replace('"', ""), album.replace('"', ""));
-    let mut url = reqwest::Url::parse("https://musicbrainz.org/ws/2/release/")?;
-    url.query_pairs_mut().append_pair("query", &query).append_pair("fmt", "json").append_pair("limit", "5");
-    throttle().await;
-    let data: Value = serde_json::from_slice(&get(url.as_str(), "application/json").await?)?;
+    let data = search("release", &format!("artist:{} AND release:{}", phrase(artist), phrase(album)), "5").await?;
     Ok(data["releases"]
         .as_array()
         .into_iter()
@@ -61,32 +78,71 @@ fn norm(s: &str) -> String {
     s.to_lowercase().replace('’', "'").chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
-/// Albums asked about, by (artist, album), and MusicBrainz's name for each.
-type Confirmed = HashMap<(String, String), Option<String>>;
+/// A song's place on an album.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Place {
+    pub album: String,
+    pub track_no: Option<i64>,
+    pub disc_no: Option<i64>,
+    pub year: Option<i64>,
+}
 
-/// MusicBrainz's name for `album` by `artist` when it has a release by that name: the
-/// check on an album read from a playlist title, and its proper spelling. Remembered.
-pub async fn confirm_album(artist: &str, album: &str) -> Option<String> {
-    static SEEN: LazyLock<Mutex<Confirmed>> = LazyLock::new(Default::default);
-    if artist.is_empty() || album.is_empty() {
-        return None;
+fn bare(title: &str) -> String {
+    norm(&sub(feat(), title, ""))
+}
+
+fn credit(v: &Value) -> String {
+    let names = v["artist-credit"].as_array().into_iter().flatten().filter_map(|c| c["name"].as_str());
+    norm(&names.collect::<Vec<_>>().join(" "))
+}
+
+/// The places in a recording search's answer, the artist's own albums first, then EPs, then
+/// soundtracks, each earliest first. Compilations, live records, remixes, videos and songs
+/// of another name don't count.
+fn read_places(found: &Value, artist: &str, title: &str) -> Vec<Place> {
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let (who, song) = (norm(artist), bare(title));
+    let mut places = Vec::new();
+    for r in list(&found["recordings"]) {
+        let same = bare(r["title"].as_str().unwrap_or("")) == song && credit(&r).contains(&who);
+        let live = r["disambiguation"].as_str().is_some_and(|d| d.to_lowercase().starts_with("live"));
+        if !same || live || r["video"] == true {
+            continue;
+        }
+        for release in list(&r["releases"]) {
+            let group = &release["release-group"];
+            let kinds = list(&group["secondary-types"]);
+            let rank = match (group["primary-type"].as_str(), kinds.as_slice()) {
+                (Some("Album"), []) => 0,
+                (Some("EP"), []) => 1,
+                (Some("Album" | "EP"), [kind]) if kind == "Soundtrack" => 2,
+                _ => continue,
+            };
+            let Some(album) = release["title"].as_str().filter(|_| release["status"] == "Official") else { continue };
+            let date = release["date"].as_str().filter(|d| !d.is_empty()).unwrap_or("9999").to_string();
+            let disc = &release["media"][0];
+            let place = Place {
+                album: album.replace('’', "'"),
+                track_no: disc["track-offset"].as_i64().map(|n| n + 1),
+                disc_no: disc["position"].as_i64(),
+                year: date.get(..4).and_then(|y| y.parse().ok()).filter(|y| *y != 9999),
+            };
+            places.push((rank, date, place));
+        }
     }
-    let key = (artist.to_string(), album.to_string());
-    if let Some(known) = SEEN.lock().ok()?.get(&key) {
-        return known.clone();
-    }
-    let found = releases(artist, album).await.ok()?.iter().find_map(|r| {
-        let title = r["title"].as_str().unwrap_or("");
-        let credit: Vec<&str> =
-            r["artist-credit"].as_array().into_iter().flatten().filter_map(|c| c["name"].as_str()).collect();
-        (norm(title) == norm(album) && norm(&credit.join(" ")).contains(&norm(artist))).then(|| title.to_string())
-    });
-    let mut seen = SEEN.lock().ok()?;
-    if seen.len() >= 256 {
-        seen.clear();
-    }
-    seen.insert(key, found.clone());
-    found
+    places.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    places.into_iter().map(|p| p.2).collect()
+}
+
+/// Every album MusicBrainz has this song on, best first. Err when it couldn't be asked.
+pub async fn places(artist: &str, title: &str) -> anyhow::Result<Vec<Place>> {
+    let song = sub(feat(), title, "");
+    let query = format!(
+        "recording:{} AND artist:{} AND status:official AND (primarytype:album OR primarytype:ep)",
+        phrase(song.trim()),
+        phrase(artist)
+    );
+    Ok(read_places(&search("recording", &query, "25").await?, artist, title))
 }
 
 /// The front cover, as JPEG, of the best release by this artist with this title that has one.
@@ -105,10 +161,35 @@ pub async fn fetch_cover(artist: &str, album: &str) -> Option<Vec<u8>> {
     None
 }
 
-/// The year MusicBrainz gives a release by this artist with this title.
-pub async fn year(artist: &str, album: &str) -> Option<i64> {
-    releases(artist, album).await.ok()?.iter().find_map(|r| {
-        let head: String = r["date"].as_str().unwrap_or("").chars().take(4).collect();
-        head.chars().all(|c| c.is_ascii_digit()).then(|| head.parse().ok()).flatten()
-    })
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn recording(title: &str, releases: Value) -> Value {
+        json!({"title": title, "artist-credit": [{"name": "Glass Animals"}], "releases": releases})
+    }
+
+    fn release(title: &str, kind: &str, secondary: Value, date: &str, offset: i64) -> Value {
+        json!({"title": title, "status": "Official", "date": date, "media": [{"position": 1, "track-offset": offset}],
+               "release-group": {"primary-type": kind, "secondary-types": secondary}})
+    }
+
+    #[test]
+    fn the_first_proper_album_comes_first() {
+        let found = json!({"recordings": [
+            recording("Pools", json!([
+                release("Summer Hits", "Album", json!(["Compilation"]), "2013", 4),
+                release("Pools EP", "EP", json!([]), "2014-01-01", 0),
+                release("ZABA", "Album", json!([]), "", 2),
+                release("ZABA", "Album", json!([]), "2014-06-09", 2),
+            ])),
+            recording("Pools (live at SXSW)", json!([release("Sessions", "Album", json!([]), "2012", 0)])),
+        ]});
+        let places = read_places(&found, "Glass Animals", "Pools (feat. Someone)");
+        let albums: Vec<&str> = places.iter().map(|p| p.album.as_str()).collect();
+        assert_eq!(albums, ["ZABA", "ZABA", "Pools EP"]);
+        assert_eq!(places[0], Place { album: "ZABA".into(), track_no: Some(3), disc_no: Some(1), year: Some(2014) });
+        assert!(read_places(&found, "Someone Else", "Pools").is_empty());
+    }
 }

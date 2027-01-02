@@ -6,6 +6,7 @@
 
 use fancy_regex::Regex;
 
+use crate::art::Place;
 use crate::cleaning::{find_artist, same_artist};
 use crate::text::{after_prefix, caps, group, hit, norm_artist, re, strip, sub, sub_with};
 
@@ -197,7 +198,7 @@ pub fn same_album(a: &str, b: &str) -> bool {
     !na.is_empty() && na == n(b)
 }
 
-/// The album a playlist suggests for a song, and whether the playlist alone settles it.
+/// The album a song's source names, and whether that alone settles it.
 pub struct Guess {
     pub album: String,
     pub trusted: bool,
@@ -248,9 +249,38 @@ pub fn reconcile_album(album: &str, existing: &[String]) -> String {
         .unwrap_or_else(|| album.to_string())
 }
 
+/// The song's place, from every album it's on (best first): on the one its source names,
+/// else one of yours, else the best. A trusted name stands even when it isn't among them.
+pub fn choose(places: &[Place], named: Option<Guess>, yours: &[String]) -> Option<Place> {
+    let on = |album: &str| places.iter().find(|p| same_album(&p.album, album)).cloned();
+    let trusted = |g: Guess| g.trusted.then_some(Place { album: g.album, ..Default::default() });
+    let place = named
+        .and_then(|g| on(&g.album).or_else(|| trusted(g)))
+        .or_else(|| yours.iter().find_map(|a| on(a)))
+        .or_else(|| places.first().cloned())?;
+    Some(Place { album: reconcile_album(&place.album, yours), ..place })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_named_album_wins_then_yours_then_the_best() {
+        let on = |album: &str, n| Place { album: album.into(), track_no: Some(n), ..Default::default() };
+        let places = [on("First", 1), on("Don't Forget About Me, Demos", 6)];
+        let named = |album: &str, trusted| Some(Guess { album: album.into(), trusted });
+        let yours = ["Don’t Forget About Me, Demos".to_string()];
+        assert_eq!(choose(&places, named("FIRST", false), &yours), Some(on("First", 1)));
+        assert_eq!(choose(&places, None, &yours), Some(on("Don’t Forget About Me, Demos", 6)));
+        assert_eq!(choose(&places, None, &[]), Some(on("First", 1)));
+        assert_eq!(choose(&places, named("Mixtape", false), &[]), Some(on("First", 1)));
+        assert_eq!(
+            choose(&[], named("Mixtape", true), &[]),
+            Some(Place { album: "Mixtape".into(), ..Default::default() })
+        );
+        assert_eq!(choose(&[], named("Mixtape", false), &[]), None);
+    }
 
     #[test]
     fn reads_every_known_playlist_as_expected() {

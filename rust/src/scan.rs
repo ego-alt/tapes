@@ -74,11 +74,11 @@ pub fn index_file(conn: &Connection, music_dir: &Path, cover_dir: &Path, path: &
     let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let id = conn
         .prepare_cached(
-            "INSERT INTO tracks (file_path, file_hash, title, artist, album, track_no, year, disc_no, genre, duration_s, \
-             bitrate, size_bytes, mtime, has_cover, needs_llm) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, 0) \
+            "INSERT INTO tracks (file_path, file_hash, title, artist, album, track_no, year, disc_no, duration_s, \
+             bitrate, size_bytes, mtime, has_cover, needs_llm) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, 0) \
              ON CONFLICT(file_path) DO UPDATE SET file_hash = excluded.file_hash, title = excluded.title, \
              artist = excluded.artist, album = excluded.album, track_no = excluded.track_no, year = excluded.year, \
-             disc_no = excluded.disc_no, genre = excluded.genre, duration_s = excluded.duration_s, \
+             disc_no = excluded.disc_no, duration_s = excluded.duration_s, \
              bitrate = excluded.bitrate, size_bytes = excluded.size_bytes, mtime = excluded.mtime, \
              has_cover = excluded.has_cover RETURNING id",
         )?
@@ -92,7 +92,6 @@ pub fn index_file(conn: &Connection, music_dir: &Path, cover_dir: &Path, path: &
                 tags.track_no,
                 tags.year,
                 tags.disc_no,
-                tags.genre,
                 info.map(|i| i.length),
                 info.map(|i| i.bitrate),
                 meta.len() as i64,

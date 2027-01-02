@@ -148,7 +148,7 @@ fn number_change(field: Field, value: Option<i64>) -> (Field, Sql, String) {
     (field, value.map_or(Sql::Null, Sql::Integer), value.map(|v| v.to_string()).unwrap_or_default())
 }
 
-/// Edit one song's title, artist, album, track number, year or genre, in the database and
+/// Edit one song's title, artist, album, track number or year, in the database and
 /// the file's tag. Exactly what was typed: no snapping onto another artist's spelling.
 pub async fn update_track(Id(track_id): Id, s: Session, headers: HeaderMap, body: Bytes) -> Result<Response, Abort> {
     let file_path = file(&s.db, track_id)?.or_404()?;
@@ -170,7 +170,7 @@ pub async fn update_track(Id(track_id): Id, s: Session, headers: HeaderMap, body
     if title.is_some() {
         changes.push(text_change(Field::Title, title));
     }
-    for (key, field) in [("artist", Field::Artist), ("album", Field::Album), ("genre", Field::Genre)] {
+    for (key, field) in [("artist", Field::Artist), ("album", Field::Album)] {
         if has(key) {
             changes.push(text_change(field, text_field(&data, key)));
         }

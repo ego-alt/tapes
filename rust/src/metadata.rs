@@ -1,6 +1,13 @@
-//! Library-side metadata care: covers set on songs, and the pass over the whole library for
-//! what rips left missing (year, genre, album, disc). Each writes the file's tags and keeps
-//! the row (and cover thumbnail) in step; the row stays the record when a file can't take them.
+//! What a song is called and where it belongs, the same way for a new rip, one asked about
+//! again and the library already here:
+//!
+//! 1. `name`: the rules clean the title and artist, the model corrects them, and the artist
+//!    takes the spelling the library has.
+//! 2. `place`: one MusicBrainz lookup gives the album, track number, disc and year: the
+//!    album its source names, else one of yours, else the artist's first proper one.
+//!
+//! A rip takes both (`tidy`); the library pass only places, filling what's empty. Also here:
+//! covers set on songs.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -9,13 +16,16 @@ use std::sync::{Arc, Mutex};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
+use crate::albums::{self, Guess, Playlist};
+use crate::art::{self, Place};
+use crate::cleaning::clean_meta;
 use crate::config::Config;
-use crate::correct::{self, Meta, Source};
-use crate::db::{Pool, rows};
-use crate::library::{LIVE, artist_albums};
+use crate::correct::{self, Clues};
+use crate::db::{Pool, rows, tuple};
+use crate::library::{LIVE, artist_albums, distinct_artists, refresh_album};
 use crate::tags::{self, Field, Tags};
-use crate::text::{norm_artist, stem};
-use crate::{albums, art, images, llm, scan};
+use crate::text::{filled, norm_artist, reconcile_artist, stem};
+use crate::{images, scan};
 
 /// Embed a cover in the song's file and key its thumbnail by the file's new hash. Whether
 /// the thumbnail could be made.
@@ -38,15 +48,111 @@ pub fn set_cover(
     Ok(has_cover)
 }
 
+/// Where a rip came from: the link, what YouTube says of the video, and the playlist it was in.
+#[derive(Default)]
+pub struct Source {
+    pub url: String,
+    pub channel: Option<String>,
+    pub yt_track: Option<String>,
+    pub yt_artist: Option<String>,
+    pub year: Option<i64>,
+    pub playlist: Option<Playlist>,
+    pub playlist_index: Option<i64>,
+}
+
+/// A song's title and artist, and whether the model still has to be asked.
+async fn name(pool: &Arc<Pool>, path: &Path, tags: &Tags, source: &Source) -> anyhow::Result<(String, String, bool)> {
+    let known = distinct_artists(&*pool.get()?)?;
+    let (title, artist) = clean_meta(tags.title.as_deref().unwrap_or(""), tags.artist.as_deref().unwrap_or(""), &known);
+    let video = stem(path);
+    let clues = Clues {
+        title: &title,
+        artist: &artist,
+        video: &video,
+        channel: source.channel.as_deref().unwrap_or(""),
+        yt_track: source.yt_track.as_deref().unwrap_or(""),
+        yt_artist: source.yt_artist.as_deref().unwrap_or(""),
+    };
+    let (corrected, missed) = match correct::names(&clues).await {
+        Ok(names) => (names, false),
+        Err(e) => {
+            eprintln!("the model couldn't be asked about {video} ({e})");
+            ((None, None), true)
+        }
+    };
+    let title = corrected.0.or(filled(Some(title))).unwrap_or(video);
+    Ok((title, reconcile_artist(&corrected.1.unwrap_or(artist), &known), missed))
+}
+
+/// The song's place, if it has one, and whether MusicBrainz still has to be asked.
+async fn place(
+    config: &Config,
+    pool: &Arc<Pool>,
+    title: &str,
+    artist: &str,
+    named: Option<Guess>,
+) -> anyhow::Result<(Option<Place>, bool)> {
+    let (places, missed) = if config.art_lookup && !artist.is_empty() {
+        art::places(artist, title).await.map_or_else(
+            |e| {
+                eprintln!("MusicBrainz couldn't be asked about {title}: {e:#}");
+                (Vec::new(), true)
+            },
+            |p| (p, false),
+        )
+    } else {
+        (Vec::new(), false)
+    };
+    let yours = artist_albums(&*pool.get()?, Some(artist))?;
+    Ok((albums::choose(&places, named, &yours), missed))
+}
+
+fn place_tags(place: Place) -> [(Field, String); 4] {
+    let number = |n: Option<i64>| n.map(|n| n.to_string()).unwrap_or_default();
+    [
+        (Field::Album, place.album),
+        (Field::TrackNumber, number(place.track_no)),
+        (Field::Disc, number(place.disc_no)),
+        (Field::Date, number(place.year)),
+    ]
+}
+
+/// Name and place a rip, in its file's tags. True when the model or MusicBrainz didn't
+/// answer, so the song is asked about again later.
+pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> anyhow::Result<bool> {
+    let tags = Tags::read(path);
+    let (title, artist, unnamed) = name(pool, path, &tags, source).await?;
+    let playlist = source.playlist.as_ref();
+    let named = filled(tags.album)
+        .map(|album| Guess { album, trusted: true })
+        .or_else(|| playlist.and_then(|p| albums::guess(p, &artist)));
+    let (place, unplaced) = place(config, pool, &title, &artist, named).await?;
+    let mut place = place.unwrap_or_default();
+    if playlist.is_some_and(|p| albums::is_album_order(p, &artist, Some(&place.album))) {
+        place.track_no = place.track_no.or(source.playlist_index);
+    }
+    place.year = place.year.or(source.year);
+    let mut fields = vec![(Field::Title, title), (Field::Artist, artist)];
+    fields.extend(place_tags(place));
+    tags::update(path, &fields, false)?;
+    Ok(unnamed || unplaced)
+}
+
+/// The cover MusicBrainz has for a file's album, when its tags name one it knows.
+pub async fn cover_for(path: &Path) -> Option<Vec<u8>> {
+    let tags = Tags::read(path);
+    art::fetch_cover(&filled(tags.artist)?, &filled(tags.album)?).await
+}
+
 #[derive(Default)]
 struct Progress {
     running: bool,
     done: usize,
     total: usize,
-    unsure: usize,
+    unplaced: usize,
 }
 
-static PASS: Mutex<Progress> = Mutex::new(Progress { running: false, done: 0, total: 0, unsure: 0 });
+static PASS: Mutex<Progress> = Mutex::new(Progress { running: false, done: 0, total: 0, unplaced: 0 });
 
 fn note(f: impl FnOnce(&mut Progress)) {
     if let Ok(mut p) = PASS.lock() {
@@ -54,11 +160,11 @@ fn note(f: impl FnOnce(&mut Progress)) {
     }
 }
 
-/// How the library pass is doing: songs done of those it took on, and how many still lack
-/// a year or genre after it.
+/// How the library pass is doing: songs done of those it took on, and how many are still
+/// on no album after it.
 pub fn enrich_state() -> Value {
-    let p = PASS.lock().map(|p| (p.running, p.done, p.total, p.unsure)).unwrap_or_default();
-    json!({"running": p.0, "done": p.1, "total": p.2, "unsure": p.3})
+    let p = PASS.lock().map(|p| (p.running, p.done, p.total, p.unplaced)).unwrap_or_default();
+    json!({"running": p.0, "done": p.1, "total": p.2, "unplaced": p.3})
 }
 
 /// Start the library pass in the background unless it's running already.
@@ -121,152 +227,41 @@ fn reconcile_artists(conn: &Connection, config: &Config) -> anyhow::Result<usize
     Ok(changed)
 }
 
-struct Song {
-    id: i64,
-    file: String,
-    title: String,
-    artist: Option<String>,
-    album: Option<String>,
-    year: Option<i64>,
-    disc_no: Option<i64>,
-    genre: Option<String>,
-}
-
-/// Save what the pass found for these songs, in their rows and (where empty) their tags.
-fn settle(conn: &Connection, config: &Config, songs: &[Song], which: &[usize]) -> rusqlite::Result<()> {
-    for s in which.iter().map(|&i| &songs[i]) {
-        conn.execute(
-            "UPDATE tracks SET year = ?2, genre = ?3, disc_no = ?4, album = ?5 WHERE id = ?1",
-            params![s.id, s.year, s.genre, s.disc_no, s.album],
-        )?;
-        let fields = [
-            (Field::Date, s.year.map(|y| y.to_string()).unwrap_or_default()),
-            (Field::Genre, s.genre.clone().unwrap_or_default()),
-            (Field::Disc, s.disc_no.map(|d| d.to_string()).unwrap_or_default()),
-            (Field::Album, s.album.clone().unwrap_or_default()),
-        ];
-        let _ = tags::update(&config.music_dir.join(&s.file), &fields, true);
+/// Album, track number, disc and year for every song missing one, never overwriting what's
+/// there.
+async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
+    let songs = rows(
+        &*pool.get()?,
+        &format!(
+            "SELECT t.id, t.file_path, t.title, coalesce(t.artist, ''), nullif(t.album, '') FROM tracks t WHERE {LIVE} \
+             AND (t.album IS NULL OR t.album = '' OR t.track_no IS NULL OR t.disc_no IS NULL OR t.year IS NULL) ORDER BY t.id"
+        ),
+        [],
+        tuple::<(i64, String, String, String, Option<String>)>,
+    )?;
+    note(|p| p.total = songs.len());
+    for (id, file, title, artist, album) in songs {
+        let named = album.clone().map(|album| Guess { album, trusted: true });
+        let found = place(config, pool, &title, &artist, named).await?.0;
+        match found {
+            Some(place) => fill(&*pool.get()?, config, id, &file, place)?,
+            None => note(|p| p.unplaced += 1),
+        }
+        note(|p| p.done += 1);
     }
-    note(|p| p.done += which.len());
     Ok(())
 }
 
-/// Year, genre, album and disc for every song missing one, never overwriting what's there:
-/// each file's own tags, then per album what its other songs have, MusicBrainz's year and
-/// one question to the model; a song without an album gets its own question. The model's
-/// answers count only where it was certain.
-async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
-    let filled = |v: &Option<String>| v.as_deref().is_some_and(|v| !v.is_empty());
-    let mut songs = rows(
-        &*pool.get()?,
-        &format!(
-            "SELECT t.id, t.file_path, t.title, t.artist, t.album, t.year, t.disc_no, t.genre FROM tracks t WHERE {LIVE} \
-             AND (t.year IS NULL OR t.disc_no IS NULL OR t.genre IS NULL OR t.genre = '' OR t.album IS NULL OR t.album = '') ORDER BY t.id"
-        ),
-        [],
-        |r| {
-            Ok(Song {
-                id: r.get(0)?,
-                file: r.get(1)?,
-                title: r.get(2)?,
-                artist: r.get(3)?,
-                album: r.get(4)?,
-                year: r.get(5)?,
-                disc_no: r.get(6)?,
-                genre: r.get(7)?,
-            })
-        },
+/// Put a song in its place, in its row and its tags, wherever they're empty.
+fn fill(conn: &Connection, config: &Config, id: i64, file: &str, place: Place) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE tracks SET album = coalesce(nullif(album, ''), ?2), track_no = coalesce(track_no, ?3), \
+         disc_no = coalesce(disc_no, ?4), year = coalesce(year, ?5) WHERE id = ?1",
+        params![id, place.album, place.track_no, place.disc_no, place.year],
     )?;
-    note(|p| p.total = songs.len());
-    {
-        let db = pool.get()?;
-        for s in &mut songs {
-            let tags = Tags::read(&config.music_dir.join(&s.file));
-            s.year = s.year.or(tags.year);
-            s.disc_no = s.disc_no.or(tags.disc_no);
-            if !filled(&s.genre) {
-                s.genre = tags.genre.filter(|g| !g.is_empty()).or(s.genre.take());
-            }
-            db.execute(
-                "UPDATE tracks SET year = ?2, disc_no = ?3, genre = ?4 WHERE id = ?1",
-                params![s.id, s.year, s.disc_no, s.genre],
-            )?;
-        }
+    refresh_album(conn, Some(&place.album))?;
+    if let Err(e) = tags::update(&config.music_dir.join(file), &place_tags(place), true) {
+        eprintln!("the tags of {file} couldn't be written: {e:#}");
     }
-    let mut order: Vec<(String, String)> = Vec::new();
-    let mut albums: HashMap<(String, String), Vec<usize>> = HashMap::new();
-    let mut loose = Vec::new();
-    for (i, s) in songs.iter().enumerate() {
-        match s.album.clone().filter(|a| !a.is_empty()) {
-            Some(album) => {
-                let key = (s.artist.clone().unwrap_or_default(), album);
-                if !albums.contains_key(&key) {
-                    order.push(key.clone());
-                }
-                albums.entry(key).or_default().push(i);
-            }
-            None => loose.push(i),
-        }
-    }
-    let mut model = llm::available();
-    for key in order {
-        let members = &albums[&key];
-        let (artist, album) = (&key.0, &key.1);
-        let mut year = members.iter().find_map(|&i| songs[i].year);
-        let mut genre = members.iter().find_map(|&i| songs[i].genre.clone().filter(|g| !g.is_empty()));
-        if year.is_none() && !artist.is_empty() && config.art_lookup {
-            year = art::year(artist, album).await;
-        }
-        if model && !artist.is_empty() && (year.is_none() || genre.is_none()) {
-            match correct::album_facts(artist, album).await {
-                Ok((y, g)) => {
-                    year = year.or(y);
-                    genre = genre.or(g);
-                }
-                Err(_) => model = false,
-            }
-        }
-        for &i in members {
-            let s = &mut songs[i];
-            s.year = s.year.or(year);
-            if !filled(&s.genre) {
-                s.genre = genre.clone();
-            }
-        }
-        settle(&*pool.get()?, config, &songs, members)?;
-    }
-    for i in loose {
-        if model {
-            let s = &songs[i];
-            let source = Source { year: s.year, ..Default::default() };
-            let meta = Meta {
-                filename: Some(stem(Path::new(&s.file))),
-                title: Some(s.title.clone()),
-                artist: s.artist.clone(),
-                album: None,
-                playlist_album: None,
-                source: &source,
-            };
-            match correct::correct_track(&meta).await {
-                Ok(Some(found)) => {
-                    let existing = artist_albums(&*pool.get()?, s.artist.as_deref())?;
-                    let s = &mut songs[i];
-                    if let Some(album) = found.album {
-                        s.album = Some(albums::reconcile_album(&album, &existing));
-                    }
-                    s.year = s.year.or(found.year);
-                    if !filled(&s.genre) {
-                        s.genre = found.genre.or(s.genre.take());
-                    }
-                    s.disc_no = s.disc_no.or(found.disc_no);
-                }
-                Ok(None) => {}
-                Err(_) => model = false,
-            }
-        }
-        settle(&*pool.get()?, config, &songs, &[i])?;
-    }
-    let unsure = songs.iter().filter(|s| s.year.is_none() || !filled(&s.genre)).count();
-    note(|p| p.unsure = unsure);
     Ok(())
 }

@@ -681,7 +681,7 @@
         li.innerHTML = `${coverHtml(coverOf(r, true), ICONS.disc)}<span class="browse-meta">
           <span class="browse-name"></span><span class="browse-sub"></span></span>
           <span class="shelf-count">${r.count}</span>`;
-        li.querySelector(".browse-sub").textContent = [r.artist, r.year, r.genre].filter(Boolean).join(" · ");
+        li.querySelector(".browse-sub").textContent = [r.artist, r.year].filter(Boolean).join(" · ");
         li.dataset.get = albumUrl(r.name);
         li.addEventListener("click", () => openAlbumTracks(r.name));
       } else {
@@ -697,7 +697,7 @@
   function applyBrowseSearch() {
     const q = $("browseSearch").value.toLowerCase().trim();
     renderBrowse(q ? browseRows.filter((r) =>
-      (r.name + " " + (r.artist || "") + " " + (r.genre || "")).toLowerCase().includes(q)) : browseRows);
+      (r.name + " " + (r.artist || "")).toLowerCase().includes(q)) : browseRows);
   }
   async function openAlbumTracks(album) {
     const tok = ++navToken;
@@ -705,11 +705,9 @@
     if (tok !== navToken) return;
     view = data;
     const years = data.map((t) => t.year).filter(Boolean);
-    const genres = [...new Set(data.map((t) => t.genre).filter(Boolean))];
     const discs = new Set(data.map((t) => t.disc).filter(Boolean)).size;
     const parts = [];
     if (years.length) parts.push(String(Math.min(...years)));
-    if (genres.length) parts.push(genres.join(", "));
     if (discs > 1) parts.push(`${discs} discs`);
     const art = data.find((t) => t.cover);
     const by = [...new Set(data.map((t) => t.artist).filter(Boolean))];
@@ -1764,7 +1762,6 @@
     $("edAlbum").value = t.album || "";
     $("edTrackNo").value = t.track_no == null ? "" : t.track_no;
     $("edYear").value = t.year == null ? "" : t.year;
-    $("edGenre").value = t.genre || "";
   }
   function closeEdit() { editing = null; closeMenu(); }
   // Tapping outside or Escape with unsaved changes asks first; Cancel doesn't.
@@ -1782,12 +1779,12 @@
     const before = {
       title: editing.title || "", artist: editing.artist || "",
       album: editing.album || "", track_no: editing.track_no == null ? "" : String(editing.track_no),
-      year: editing.year == null ? "" : String(editing.year), genre: editing.genre || "",
+      year: editing.year == null ? "" : String(editing.year),
     };
     const after = {
       title: $("edTitle").value, artist: $("edArtist").value,
       album: $("edAlbum").value, track_no: $("edTrackNo").value,
-      year: $("edYear").value, genre: $("edGenre").value,
+      year: $("edYear").value,
     };
     return Object.fromEntries(Object.entries(after).filter(([k, v]) => v.trim() !== before[k].trim()));
   }
@@ -2624,7 +2621,7 @@
     $("metaStatus").textContent = state.running
       ? (state.total ? `Filling metadata… ${state.done}/${state.total}` : "Filling metadata…")
       : !state.total ? "Nothing to fill."
-      : state.unsure ? `Done. ${state.unsure} of ${state.total} still need a year or genre: nothing was sure of them.`
+      : state.unplaced ? `Done. ${state.unplaced} of ${state.total} aren't on any album MusicBrainz knows.`
       : `Filled ${state.total} track${state.total === 1 ? "" : "s"}.`;
     if (state.running) { metaTimer = setTimeout(pollMetaProgress, 2000); return; }
     metaPolling = false;
@@ -2672,7 +2669,7 @@
     coverFallback(li, icon);
     li.querySelector(".browse-name").textContent = r.name || r.title;
     li.querySelector(".browse-sub").textContent = kind === "artists" ? `${plural(r.albums, "album")} · ${plural(r.count, "song")}`
-      : kind === "albums" ? [r.artist, r.year, r.genre].filter(Boolean).join(" · ")
+      : kind === "albums" ? [r.artist, r.year].filter(Boolean).join(" · ")
       : kind === "shows" ? (r.source_type === "youtube" ? "YouTube" : "RSS") : subLine(r);
     li.addEventListener("click", () => {
       if (kind === "songs") { playFromList(items, i); return; }

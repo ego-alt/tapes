@@ -2,10 +2,13 @@
 //! on demand, one at a time. Job state lives in the download_jobs table, which the panel
 //! reads; the queue only carries ids.
 //!
-//! A rip: yt-dlp to mp3 in its own work folder; the same recording already in the library
-//! is caught by fingerprint; the tags are cleaned (the rules, then the model), the album
-//! decided from the playlist it came from, real cover art fetched; then it moves to
-//! Artist/Album/NN Title.mp3, is indexed, measured, and put on its tape.
+//! A rip, alone or from a playlist, takes five steps:
+//!
+//! 1. Fetch: yt-dlp to mp3 in its own work folder.
+//! 2. Check: the same recording already in the library (by fingerprint) is used instead.
+//! 3. Name: the title and artist (metadata.rs).
+//! 4. Place: the album, track number, disc and year (metadata.rs).
+//! 5. Save: cover art, Artist/Album/NN Title.mp3, the index, its loudness and its tape.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,23 +19,24 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
-use crate::albums::{self, Playlist};
-use crate::cleaning::{clean_meta, clean_title};
+use crate::albums::Playlist;
+use crate::cleaning::clean_title;
 use crate::clock::{db_stamp, now};
 use crate::config::Config;
-use crate::correct::{self, Correction, Meta, Source};
 use crate::db::{Pool, one, rows, tuple};
 use crate::json::text;
-use crate::library::{LIVE, artist_albums, distinct_artists, place_on_tape};
-use crate::llm;
-use crate::tags::{self, Field, Tags};
-use crate::text::{Shown, caps, filled, group, re, reconcile_artist, shown, stem, sub};
-use crate::{art, audio, fingerprint, mp3, net, podcasts, run, scan, youtube};
+use crate::library::{LIVE, place_on_tape};
+use crate::metadata::{self, Source};
+use crate::tags::{self, Tags};
+use crate::text::{Shown, caps, filled, group, re, shown, stem, sub};
+use crate::{audio, fingerprint, mp3, net, podcasts, run, scan, youtube};
 
 /// Rips at a time: each keeps about one of the Pi's four cores busy.
 const WORKERS: usize = 2;
 const RIP_STALL: Duration = Duration::from_secs(600);
 const PAUSE_RETRY: Duration = Duration::from_secs(60);
+/// What yt-dlp would tag from the video, not the song: its upload date, category and number.
+const NOT_THE_SONGS: [&str; 3] = [":(?P<meta_date>)", ":(?P<meta_genre>)", ":(?P<meta_track>)"];
 const RIP_GENERIC: &str = "Couldn't rip that link. It may be private, region-locked or not a video.";
 const RIP_STALLED: &str = "That download stopped making progress, so it was cancelled. Try again later.";
 
@@ -183,7 +187,6 @@ fn progress(pool: &Arc<Pool>, id: i64, pct: f64, message: Option<&str>) {
     );
 }
 
-/// Put the job's song on the job's tape, if it has one.
 /// A rip's step that has no percentage, after its title: "Holocene · tagging".
 fn step(pool: &Arc<Pool>, id: i64, title: Option<&str>, what: &str) {
     progress(pool, id, 100.0, Some(&format!("{} · {what}", title.unwrap_or_default())));
@@ -284,9 +287,7 @@ fn read_source(mp3: &Path, fallback_url: &str) -> Source {
         source.channel = s("channel").or_else(|| s("uploader"));
         source.yt_track = s("track");
         source.yt_artist = s("artist");
-        source.yt_album = s("album");
         source.year = data["release_year"].as_i64().filter(|y| *y != 0);
-        source.playlist = s("playlist_title").or_else(|| s("playlist"));
     }
     let _ = std::fs::remove_file(info);
     source
@@ -304,128 +305,12 @@ fn discard(mp3: &Path) {
     let _ = std::fs::remove_file(mp3.with_extension("info.json"));
 }
 
-/// Album, track number, year, genre and disc for a rip. The album comes from YouTube's own
-/// (Topic uploads), else the model (which weighs the playlist), else the playlist rules
-/// (with MusicBrainz's word on a guess they can't settle); a spelling the library already
-/// has wins, so one album doesn't split in two.
-async fn album_tags(
-    pool: &Arc<Pool>,
-    album: Option<String>,
-    artist: Option<&str>,
-    source: &Source,
-    model: Option<&Correction>,
-    verify: bool,
-) -> Result<Vec<(Field, String)>> {
-    let who = artist.unwrap_or("");
-    let mut track_no = None;
-    let album = match (album, model) {
-        (Some(a), _) => Some(a),
-        (None, Some(m)) => {
-            track_no = m.track_no;
-            m.album.clone()
-        }
-        (None, None) => match source.ctx.as_ref().and_then(|ctx| albums::guess(ctx, who)) {
-            None => None,
-            Some(g) => {
-                let confirmed = if verify {
-                    art::confirm_album(who, &g.album).await.filter(|c| albums::same_album(c, &g.album))
-                } else {
-                    None
-                };
-                confirmed.or(g.trusted.then_some(g.album))
-            }
-        },
-    };
-    let mut out = Vec::new();
-    if let Some(album) = album {
-        let existing = artist_albums(&*pool.get()?, artist)?;
-        let album = albums::reconcile_album(&album, &existing);
-        let in_order = source.ctx.as_ref().is_some_and(|ctx| albums::is_album_order(ctx, who, Some(&album)));
-        if track_no.is_none() && in_order {
-            track_no = source.playlist_index;
-        }
-        out.push((Field::Album, album));
-        if let Some(n) = track_no {
-            out.push((Field::TrackNumber, n.to_string()));
-        }
-    }
-    if let Some(year) = source.year.or(model.and_then(|m| m.year)) {
-        out.push((Field::Date, year.to_string()));
-    }
-    if let Some(m) = model {
-        if let Some(genre) = &m.genre {
-            out.push((Field::Genre, genre.clone()));
-        }
-        if let Some(disc) = m.disc_no {
-            out.push((Field::Disc, disc.to_string()));
-        }
-    }
-    Ok(out)
-}
-
-/// Clean a file's tags: the rules, then the model's correction, then album, track number
-/// and year. True when the model couldn't be asked (not set up, off or busy), so the song
-/// is marked to ask again later.
-pub async fn clean_tags(pool: &Arc<Pool>, path: &Path, source: &Source, verify_album: bool) -> bool {
-    let mut missed = false;
-    let attempt: Result<()> = async {
-        let tags = Tags::read(path);
-        let known = { distinct_artists(&*pool.get()?)? };
-        let (mut title, mut artist) =
-            clean_meta(tags.title.as_deref().unwrap_or(""), tags.artist.as_deref().unwrap_or(""), &known);
-        let current_artist = filled(Some(artist.clone())).or(tags.artist.clone());
-        let ctx = source.ctx.as_ref();
-        let playlist_album = if tags.album.is_some() {
-            None
-        } else {
-            ctx.and_then(|c| albums::album_from_playlist(c, current_artist.as_deref().unwrap_or("")))
-        };
-        let mut model = None;
-        if !llm::available() {
-            missed = true;
-        } else {
-            let meta = Meta {
-                filename: Some(stem(path)),
-                title: filled(Some(title.clone())).or(tags.title.clone()),
-                artist: current_artist.clone(),
-                album: tags.album.clone(),
-                playlist_album,
-                source,
-            };
-            match correct::correct_track(&meta).await {
-                Err(e) => {
-                    eprintln!("tag correction for {} missed ({e}); asked again later", path.display());
-                    missed = true;
-                }
-                Ok(Some(c)) if c.confident() => {
-                    title = c.title.clone().unwrap_or(title);
-                    artist = c.artist.clone().unwrap_or(artist);
-                    model = Some(c);
-                }
-                Ok(_) => {}
-            }
-        }
-        if !artist.is_empty() {
-            artist = reconcile_artist(&artist, &known);
-        }
-        let who = filled(Some(artist.clone())).or(tags.artist.clone());
-        let extra = album_tags(pool, tags.album.clone(), who.as_deref(), source, model.as_ref(), verify_album).await?;
-        let mut fields = vec![(Field::Title, title), (Field::Artist, artist)];
-        fields.extend(extra);
-        tags::update(path, &fields, false)?;
-        Ok(())
-    }
-    .await;
-    if let Err(e) = attempt {
-        eprintln!("cleaning the tags of {} failed: {e:#}", path.display());
-    }
-    missed
-}
-
-/// MusicBrainz's cover for a file's album, when its tags name one it knows.
-async fn cover_for(tags: &Tags) -> Option<Vec<u8>> {
-    let (artist, album) = (filled(tags.artist.clone())?, filled(tags.album.clone())?);
-    art::fetch_cover(&artist, &album).await
+/// `metadata::tidy`, where a song that can't be tidied is kept as it came.
+async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> bool {
+    metadata::tidy(config, pool, path, source).await.unwrap_or_else(|e| {
+        eprintln!("tidying {} failed: {e:#}", path.display());
+        false
+    })
 }
 
 /// yt-dlp set to save a link's audio as V0 MP3, encoded at LAME's own default effort
@@ -487,7 +372,9 @@ impl Worker {
         let db = self.pool.get()?;
         let proxy = net::proxy_url().await?;
         let mut cmd = ytdlp_audio(&proxy);
-        cmd.args(["--embed-thumbnail", "--embed-metadata", "--write-info-json", "-o"])
+        cmd.args(["--embed-thumbnail", "--embed-metadata", "--write-info-json"])
+            .args(NOT_THE_SONGS.iter().flat_map(|field| ["--parse-metadata", field]))
+            .arg("-o")
             .arg(work.join("%(title)s.%(ext)s"))
             .arg(&job.url);
         let (mut mp3, mut title, mut last) = (None::<PathBuf>, None::<String>, -1i64);
@@ -561,14 +448,12 @@ impl Worker {
             frames = Some(fp);
         }
         let mut source = read_source(&mp3, &job.url);
-        source.ctx = job.source.clone();
-        source.playlist_index = job.playlist_index.filter(|_| job.source.is_some());
-        if source.playlist.is_none() {
-            source.playlist = source.ctx.as_ref().map(|c| c.title.clone()).filter(|t| !t.is_empty());
-        }
-        let missed = clean_tags(&self.pool, &mp3, &source, self.config.art_lookup).await;
-        if self.config.art_lookup
-            && let Some(jpeg) = cover_for(&Tags::read(&mp3)).await
+        source.playlist = job.source.clone();
+        source.playlist_index = job.playlist_index;
+        let missed = tidy(&self.config, &self.pool, &mp3, &source).await;
+        if !missed
+            && self.config.art_lookup
+            && let Some(jpeg) = metadata::cover_for(&mp3).await
         {
             let _ = tags::embed_cover(&mp3, &jpeg);
         }
@@ -729,47 +614,44 @@ pub async fn expand_playlist(url: &str) -> (Vec<String>, Option<String>, Option<
     (urls, Some(title), Some(source))
 }
 
-/// The model's word, if it couldn't be had at rip time: rips marked needs_llm, oldest
-/// first, while it answers, with a MusicBrainz cover once an album turns up.
+/// Rips whose name or place couldn't be had at the time (marked needs_llm), oldest first,
+/// tidied again with the playlist they came from, then given their cover.
 pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
     let sql = format!(
-        "SELECT t.id, t.file_path, t.source_url, coalesce(t.has_cover, 0) FROM tracks t WHERE {LIVE} AND t.needs_llm = 1 ORDER BY t.id LIMIT 20"
+        "SELECT t.id, t.file_path, coalesce(t.source_url, ''), j.source_playlist, j.playlist_index \
+         FROM tracks t LEFT JOIN download_jobs j ON j.id = (SELECT min(id) FROM download_jobs WHERE track_id = t.id) \
+         WHERE {LIVE} AND t.needs_llm = 1 ORDER BY t.id LIMIT 20"
     );
-    let marked = rows(&*pool.get()?, &sql, [], tuple::<(i64, String, Option<String>, bool)>)?;
+    let marked = rows(&*pool.get()?, &sql, [], tuple::<(i64, String, String, Option<String>, Option<i64>)>)?;
     let mut done = 0;
-    for (id, file, url, has_cover) in marked {
-        if !llm::available() {
-            break;
-        }
+    for (id, file, url, playlist, playlist_index) in marked {
         let path = config.music_dir.join(&file);
-        let source = Source { url: url.unwrap_or_default(), ..Default::default() };
-        let missed = clean_tags(pool, &path, &source, false).await;
-        let tags = Tags::read(&path);
-        pool.get()?.execute(
-            "UPDATE tracks SET title = coalesce(?2, title), artist = ?3, album = ?4, needs_llm = ?5 WHERE id = ?1",
-            params![id, filled(tags.title.clone()), tags.artist, tags.album, missed],
-        )?;
+        let playlist = playlist.and_then(|p| serde_json::from_str(&p).ok());
+        let source = Source { url, playlist, playlist_index, ..Default::default() };
+        let missed = tidy(config, pool, &path, &source).await;
+        let db = pool.get()?;
+        scan::index_file(&db, &config.music_dir, &config.cover_dir(), &path)?;
+        db.execute("UPDATE tracks SET needs_llm = ?2 WHERE id = ?1", params![id, missed])?;
         if missed {
-            break;
+            continue;
         }
         done += 1;
         if config.art_lookup
-            && !has_cover
-            && let Some(jpeg) = cover_for(&tags).await
+            && let Some(jpeg) = metadata::cover_for(&path).await
         {
-            crate::metadata::set_cover(&*pool.get()?, config, id, &file, &jpeg)?;
+            metadata::set_cover(&db, config, id, &file, &jpeg)?;
         }
     }
     Ok(done)
 }
 
-/// Ask the model again about missed rips every ten minutes, while it's set up.
+/// Tidy missed rips again every ten minutes.
 pub async fn retry_loop(config: Arc<Config>, pool: Arc<Pool>) {
     loop {
         match retry_missed(&config, &pool).await {
             Ok(0) => {}
             Ok(n) => {
-                eprintln!("asked the model again about {n} missed rip(s)");
+                eprintln!("tidied {n} missed rip(s)");
                 crate::linking::relink(pool.clone()).await;
             }
             Err(e) => eprintln!("retrying missed rips failed: {e:#}"),
@@ -781,6 +663,46 @@ pub async fn retry_loop(config: Arc<Config>, pool: Arc<Pool>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_missed_rip_is_tidied_with_its_playlist() {
+        let dir = std::env::temp_dir().join(format!("tapes-retry-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let config =
+            Config { instance: dir.clone(), music_dir: dir.join("music"), art_lookup: false, ..Config::from_env() };
+        std::fs::create_dir_all(&config.music_dir).unwrap();
+        let file = config.music_dir.join("song.mp3");
+        std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tone-1s.mp3"), &file).unwrap();
+        let fields =
+            [(tags::Field::Title, "Dominic Fike - Babydoll (Official Audio)"), (tags::Field::Artist, "Dominic Fike")];
+        tags::set(&file, &fields).unwrap();
+        let pool = Pool::new(config.db_path()).unwrap();
+        let db = pool.get().unwrap();
+        let id = scan::index_file(&db, &config.music_dir, &config.cover_dir(), &file).unwrap();
+        db.execute("UPDATE tracks SET needs_llm = 1", []).unwrap();
+        db.execute("INSERT INTO users (id, username) VALUES (1, 'you')", []).unwrap();
+        let album = "Don't Forget About Me, Demos";
+        let source = Playlist { id: "PL1".into(), title: album.into(), owner: "Dominic Fike".into() };
+        let job = NewJob {
+            user_id: 1,
+            kind: "music",
+            source_playlist: Some(&source),
+            playlist_index: Some(3),
+            ..Default::default()
+        };
+        let job = add(&db, &job).unwrap();
+        finish(&db, job, "added", "", Some(id)).unwrap();
+        assert_eq!(retry_missed(&config, &pool).await.unwrap(), 1);
+        let song = db
+            .query_row(
+                "SELECT title, artist, album, track_no, needs_llm FROM tracks",
+                [],
+                tuple::<(String, String, String, i64, bool)>,
+            )
+            .unwrap();
+        assert_eq!(song, ("Babydoll".into(), "Dominic Fike".into(), album.into(), 3, false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_playlist_keeps_its_order_however_its_rips_finish() {
@@ -796,15 +718,35 @@ mod tests {
         let source = Some(Playlist { id: "PL1".into(), ..Default::default() });
         for index in 1..=3 {
             let url = format!("https://www.youtube.com/watch?v={index}");
-            let job = NewJob { user_id: 1, url: &url, kind: "music", playlist_id: Some(1), source_playlist: source.as_ref(), playlist_index: Some(index), ..Default::default() };
+            let job = NewJob {
+                user_id: 1,
+                url: &url,
+                kind: "music",
+                playlist_id: Some(1),
+                source_playlist: source.as_ref(),
+                playlist_index: Some(index),
+                ..Default::default()
+            };
             add(&conn, &job).unwrap();
         }
         for (id, track) in [(3, 3), (1, 1), (2, 2)] {
-            let job = Job { id, kind: "music".into(), url: String::new(), playlist_id: Some(1), episode_id: None, source: None, playlist_index: Some(id) };
+            let job = Job {
+                id,
+                kind: "music".into(),
+                url: String::new(),
+                playlist_id: Some(1),
+                episode_id: None,
+                source: None,
+                playlist_index: Some(id),
+            };
             link(&conn, &job, track).unwrap();
             finish(&conn, id, "added", "", Some(track)).unwrap();
         }
-        let order: Vec<i64> = rows(&conn, "SELECT track_id FROM playlist_tracks WHERE playlist_id = 1 ORDER BY position", [], |r| r.get(0)).unwrap();
+        let order: Vec<i64> =
+            rows(&conn, "SELECT track_id FROM playlist_tracks WHERE playlist_id = 1 ORDER BY position", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
         assert_eq!(order, [9, 1, 2, 3]);
     }
 }
