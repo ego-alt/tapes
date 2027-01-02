@@ -1,33 +1,22 @@
 {
- "track_system": "You correct the title and artist of songs ripped from the web, often from YouTube.\n- Strip upload cruft: (Official Video), [Lyrics], Audio, HD, 4K, Visualizer, VEVO, '- Topic', etc.\n- Fix capitalization to natural title case.\n- If the title is 'Artist - Song', split it; the artist is usually the part that names a real performer.\n- Move a featured artist into the title as '(feat. Name)'.\n- Never invent or translate. If both are already clean, return them unchanged.\nThe channel is often the artist, or their VEVO, '- Topic' or label channel. Always call the corrected_metadata tool exactly once.",
+ "track_system": "You read the title and artist of a song from the web video it was ripped from.\n- Strip upload cruft: (Official Video), [Lyrics], Audio, HD, 4K, Visualizer, VEVO, '- Topic', (2017 Remaster), etc.\n- Keep what makes it another recording: (Live), (Remix), (Acoustic), (Cover), (Demo).\n- Use natural title case.\n- If the title is 'Artist - Song', split it; the artist is usually the part that names a real performer.\n- Put a featured artist in the title as '(feat. Name)'.\n- Never invent or translate.\nThe channel is often the artist, or their VEVO, '- Topic' or label channel. Always call the song tool exactly once.",
  "track_tool": {
-  "name": "corrected_metadata",
-  "description": "Return the corrected title and artist of one song.",
+  "name": "song",
+  "description": "Give the title and artist of the song.",
   "input_schema": {
    "type": "object",
    "properties": {
     "title": {
-     "type": "string",
-     "description": "Corrected song title: upload cruft removed, natural title case, '(feat. X)' appended if there's a featured artist. Return unchanged if already clean. Never invent or translate."
+     "type": "string"
     },
     "artist": {
      "type": "string",
-     "description": "Corrected primary artist. Strip channel suffixes (VEVO, Official, '- Topic', Records). Never invent."
-    },
-    "confidence": {
-     "type": "string",
-     "enum": [
-      "high",
-      "medium",
-      "low"
-     ],
-     "description": "Your confidence in the title/artist correction."
+     "description": "The primary artist."
     }
    },
    "required": [
     "title",
-    "artist",
-    "confidence"
+    "artist"
    ],
    "additionalProperties": false
   }

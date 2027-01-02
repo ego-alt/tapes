@@ -6,7 +6,6 @@
 mod albums;
 mod art;
 mod audio;
-mod cleaning;
 mod clock;
 mod config;
 mod correct;

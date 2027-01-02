@@ -22,8 +22,6 @@ pub struct Config {
     pub min_free_gb: f64,
     /// Real cover art from MusicBrainz on rip, in place of the video's thumbnail.
     pub art_lookup: bool,
-    /// Acoustic-fingerprint dedup on rip (needs fpcalc).
-    pub fingerprint_dedup: bool,
     /// Loudness and gapless measurement, on rip and slowly over the rest of the library.
     pub audio_analysis: bool,
     /// Followed shows checked for new episodes every few hours.
@@ -65,7 +63,6 @@ impl Config {
             port: var("PORT").and_then(|p| p.parse().ok()).unwrap_or(5003),
             min_free_gb: var("MIN_FREE_GB").and_then(|v| v.parse().ok()).unwrap_or(5.0),
             art_lookup: on("ART_LOOKUP", true),
-            fingerprint_dedup: on("FINGERPRINT_DEDUP", true),
             audio_analysis: on("AUDIO_ANALYSIS", true),
             podcast_auto_refresh: on("PODCAST_AUTO_REFRESH", true),
         }

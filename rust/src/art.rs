@@ -6,10 +6,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::cleaning::feat;
 use crate::json::text;
 use crate::linking::full_title;
-use crate::text::sub;
+use crate::text::{re, sub};
 use crate::{images, net};
 
 const MIN_SCORE: i64 = 85;
@@ -66,6 +65,11 @@ async fn search(what: &str, query: &str, limit: &str) -> anyhow::Result<Value> {
     }
 }
 
+/// A title without its featured artist.
+fn unfeatured(title: &str) -> String {
+    sub(re!(r"(?i)\s*[\(\[]?\b(?:ft|feat|featuring)\b\.?\s+([^()\[\]]+?)[\)\]]?\s*$"), title, "")
+}
+
 fn phrase(s: &str) -> String {
     format!("\"{}\"", s.replace(['"', '\\'], ""))
 }
@@ -96,7 +100,7 @@ fn list(v: &Value) -> &[Value] {
 }
 
 fn bare(title: &str) -> String {
-    full_title(&sub(feat(), title, ""))
+    full_title(&unfeatured(title))
 }
 
 fn credit(v: &Value) -> String {
@@ -144,7 +148,7 @@ fn read_places(found: &Value, artist: &str, title: &str) -> Vec<Place> {
 
 /// Every album MusicBrainz has this song on, best first. Err when it couldn't be asked.
 pub async fn places(artist: &str, title: &str) -> anyhow::Result<Vec<Place>> {
-    let song = sub(feat(), title, "");
+    let song = unfeatured(title);
     let query = format!(
         "recording:{} AND artist:{} AND status:official AND (primarytype:album OR primarytype:ep)",
         phrase(song.trim()),

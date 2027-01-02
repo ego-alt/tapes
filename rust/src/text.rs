@@ -87,20 +87,6 @@ pub fn sub(r: &Regex, s: &str, with: &str) -> String {
     r.replace_all(s, with).into_owned()
 }
 
-pub fn sub_with(r: &Regex, s: &str, f: impl Fn(&Captures<str>) -> String) -> String {
-    r.replace_all(s, |c: &Captures<str>| f(c)).into_owned()
-}
-
-/// Python's `str.strip(chars)`.
-pub fn strip<'a>(s: &'a str, chars: &str) -> &'a str {
-    s.trim_matches(|c| chars.contains(c))
-}
-
-/// Python's `str.rstrip(chars)`.
-pub fn rstrip<'a>(s: &'a str, chars: &str) -> &'a str {
-    s.trim_end_matches(|c| chars.contains(c))
-}
-
 /// Python's `re.split`: the pieces between the matches.
 pub fn split(r: &Regex, s: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -116,20 +102,6 @@ pub fn split(r: &Regex, s: &str) -> Vec<String> {
 /// The text, unless it's empty.
 pub fn filled(s: Option<String>) -> Option<String> {
     s.filter(|s| !s.is_empty())
-}
-
-/// What follows `prefix` (in any case) and the whitespace after it, as `(?i)^{prefix}\s+(.+)$` finds it.
-pub fn after_prefix<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
-    let mut chars = text.char_indices();
-    for p in prefix.chars() {
-        let (_, c) = chars.next()?;
-        if !c.to_lowercase().eq(p.to_lowercase()) {
-            return None;
-        }
-    }
-    let rest = &text[chars.next().map_or(text.len(), |(i, _)| i)..];
-    let body = rest.trim_start();
-    (rest.starts_with(char::is_whitespace) && !body.is_empty()).then_some(body)
 }
 
 /// A failure whose message is already fit to show people.

@@ -20,7 +20,6 @@ use rusqlite::{Connection, OptionalExtension, params};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::albums::Playlist;
-use crate::cleaning::clean_title;
 use crate::clock::{db_stamp, now};
 use crate::config::Config;
 use crate::db::{Pool, one, rows, tuple};
@@ -218,14 +217,9 @@ fn link(conn: &Connection, job: &Job, track_id: i64) -> rusqlite::Result<()> {
 /// A library song: its id, title and file.
 pub type Song = (i64, String, String);
 
-/// The first of these songs whose file is there, else the first.
-pub fn best(music_dir: &Path, songs: impl Iterator<Item = Song>) -> Option<Song> {
-    songs.min_by_key(|(_, _, file)| !music_dir.join(file).exists())
-}
-
 /// The song ripped from this link (the same video, however the link is written), its file
 /// there or lost.
-fn ripped_from(conn: &Connection, music_dir: &Path, url: &str) -> rusqlite::Result<Option<Song>> {
+fn ripped_from(conn: &Connection, url: &str) -> rusqlite::Result<Option<Song>> {
     let same = |url: &str| youtube::video_id(url).unwrap_or_else(|| url.to_string());
     let asked = same(url);
     let sql = format!(
@@ -233,12 +227,12 @@ fn ripped_from(conn: &Connection, music_dir: &Path, url: &str) -> rusqlite::Resu
          WHERE {LIVE} AND instr(t.source_url, ?1) > 0 ORDER BY t.id"
     );
     let songs = rows(conn, &sql, [&asked], tuple::<(i64, String, String, String)>)?.into_iter();
-    Ok(best(music_dir, songs.filter(|s| same(&s.3) == asked).map(|(id, title, file, _)| (id, title, file))))
+    Ok(songs.map(|(id, title, file, source)| (same(&source), (id, title, file))).find(|s| s.0 == asked).map(|s| s.1))
 }
 
 /// A song already ripped from this link, its file still there.
 pub(crate) fn find_existing(conn: &Connection, music_dir: &Path, url: &str) -> rusqlite::Result<Option<(i64, String)>> {
-    let found = ripped_from(conn, music_dir, url)?.filter(|(_, _, file)| music_dir.join(file).exists());
+    let found = ripped_from(conn, url)?.filter(|(_, _, file)| music_dir.join(file).exists());
     Ok(found.map(|(id, title, _)| (id, title)))
 }
 
@@ -385,7 +379,7 @@ impl Worker {
             }
             if hit(re!(r"\[(?:ExtractAudio|download)\] Destination: "), line) {
                 if title.is_none() {
-                    let name = clean_title(&Source::read(&work.join(INFO)).video.unwrap_or_default());
+                    let name = Source::read(&work.join(INFO)).video.unwrap_or_default();
                     progress(&self.pool, job.id, last.max(0) as f64, Some(&name));
                     title = Some(name);
                 }
@@ -419,19 +413,18 @@ impl Worker {
         let mp3 = work.join(RIP);
         let music_dir = &self.config.music_dir;
         let source = Source {
-            playlist: job.source.clone(),
-            playlist_index: job.playlist_index,
+            playlist: job.source.as_ref().map(|p| p.title.clone()).unwrap_or_default(),
             ..Source::read(&work.join(INFO))
         };
         let url = source.url.as_deref().unwrap_or(&job.url);
-        let print = if self.config.fingerprint_dedup { fingerprint::compute(&mp3).await } else { None };
-        let mut same = ripped_from(&db, music_dir, url)?;
+        let print = fingerprint::compute(&mp3).await;
+        let mut same = ripped_from(&db, url)?;
         if same.is_none()
             && let Some((duration, frames)) = print.clone()
         {
-            let (pool, music_dir) = (self.pool.clone(), music_dir.clone());
+            let pool = self.pool.clone();
             same = tokio::task::spawn_blocking(move || {
-                fingerprint::find_dup(&*pool.get()?, &music_dir, duration, &frames).map_err(anyhow::Error::from)
+                fingerprint::find_dup(&*pool.get()?, duration, &frames).map_err(anyhow::Error::from)
             })
             .await??;
         }
@@ -595,11 +588,7 @@ pub async fn expand_playlist(url: &str) -> (Vec<String>, Option<String>, Option<
     if urls.is_empty() {
         return (vec![url.to_string()], Some(title), None);
     }
-    let source = Playlist {
-        id: s("id").unwrap_or_default(),
-        title: s("title").unwrap_or_default(),
-        owner: s("uploader").or_else(|| s("channel")).unwrap_or_default(),
-    };
+    let source = Playlist { id: s("id").unwrap_or_default(), title: s("title").unwrap_or_default() };
     (urls, Some(title), Some(source))
 }
 
@@ -607,17 +596,25 @@ pub async fn expand_playlist(url: &str) -> (Vec<String>, Option<String>, Option<
 /// tidied again with the playlist they came from.
 pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
     let sql = format!(
-        "SELECT t.id, t.file_path, j.source_playlist, j.playlist_index \
+        "SELECT t.id, t.file_path, j.source_playlist \
          FROM tracks t LEFT JOIN download_jobs j ON j.id = (SELECT min(id) FROM download_jobs WHERE track_id = t.id) \
          WHERE {LIVE} AND t.needs_llm = 1 ORDER BY t.id"
     );
-    let marked = rows(&*pool.get()?, &sql, [], tuple::<(i64, String, Option<String>, Option<i64>)>)?;
+    let marked = rows(&*pool.get()?, &sql, [], tuple::<(i64, String, Option<String>)>)?;
     let mut done = 0;
     let there = marked.into_iter().filter(|(_, file, ..)| config.music_dir.join(file).exists()).take(20);
-    for (id, file, playlist, playlist_index) in there {
+    for (id, file, playlist) in there {
         let path = config.music_dir.join(&file);
-        let playlist = playlist.and_then(|p| serde_json::from_str(&p).ok());
-        let source = Source { playlist, playlist_index, ..Default::default() };
+        let playlist = playlist.and_then(|p| serde_json::from_str::<Playlist>(&p).ok()).unwrap_or_default().title;
+        let tags = Tags::read(&path);
+        let source = Source {
+            video: tags.title,
+            channel: tags.artist,
+            album: filled(tags.album),
+            year: tags.year,
+            playlist,
+            ..Default::default()
+        };
         let missed = tidy(config, pool, &path, &source).await;
         let db = pool.get()?;
         scan::index_file(&db, &config.music_dir, &config.cover_dir(), &path)?;
@@ -661,8 +658,7 @@ mod tests {
              INSERT INTO playlists (id, user_id, name) VALUES (1, 1, 'Demos');",
         )
         .unwrap();
-        let album = "Don't Forget About Me, Demos";
-        let source = Playlist { id: "PL1".into(), title: album.into(), owner: "Dominic Fike".into() };
+        let source = Playlist { id: "PL1".into(), title: "Demos".into() };
         let url = "https://www.youtube.com/watch?v=abcdefghijk";
         let rip = async || {
             let new = NewJob {
@@ -683,7 +679,7 @@ mod tests {
                 ..Default::default()
             };
             std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/tone-1s.mp3"), work.join(RIP)).unwrap();
-            let info = r#"{"title": "Dominic Fike - Babydoll (Official Audio)", "channel": "Dominic Fike", "release_year": 2018}"#;
+            let info = r#"{"title": "Babydoll", "channel": "Dominic Fike", "album": "Demos", "release_year": 2018}"#;
             std::fs::write(work.join(INFO), info).unwrap();
             w.take_in(&job, &work).await.unwrap();
         };
@@ -691,25 +687,24 @@ mod tests {
             let sql = "SELECT json_array(id, file_path, title, artist, album, track_no, year, needs_llm) FROM tracks";
             rows(&db, sql, [], |r| r.get::<_, String>(0)).unwrap()
         };
-        let unplaced = [r#"[1,"Dominic Fike/Babydoll.mp3","Babydoll","Dominic Fike",null,null,2018,1]"#];
-        let placed =
-            [r#"[1,"Dominic Fike/Babydoll.mp3","Babydoll","Dominic Fike","Don't Forget About Me, Demos",3,2018,0]"#];
+        let waiting = [r#"[1,"Dominic Fike/Demos/Babydoll.mp3","Babydoll","Dominic Fike","Demos",null,2018,1]"#];
+        let settled = [r#"[1,"Dominic Fike/Demos/Babydoll.mp3","Babydoll","Dominic Fike","Demos",null,2018,0]"#];
         let model = ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"];
         model.iter().for_each(|k| unsafe { std::env::set_var(k, "http://127.0.0.1:1") });
         rip().await;
-        assert_eq!(song(), unplaced);
+        assert_eq!(song(), waiting);
         assert_eq!(retry_missed(&w.config, &w.pool).await.unwrap(), 0);
         model.iter().for_each(|k| unsafe { std::env::remove_var(k) });
         assert_eq!(retry_missed(&w.config, &w.pool).await.unwrap(), 1);
-        assert_eq!(song(), placed);
+        assert_eq!(song(), settled);
 
         let have = || find_existing(&db, &w.config.music_dir, "https://youtu.be/abcdefghijk").unwrap().is_some();
         assert!(have());
-        std::fs::remove_file(w.config.music_dir.join("Dominic Fike/Babydoll.mp3")).unwrap();
+        std::fs::remove_file(w.config.music_dir.join("Dominic Fike/Demos/Babydoll.mp3")).unwrap();
         assert!(!have());
         rip().await;
         assert!(have());
-        assert_eq!(song(), placed);
+        assert_eq!(song(), settled);
         let tape = rows(&db, "SELECT track_id FROM playlist_tracks WHERE playlist_id = 1", [], |r| r.get::<_, i64>(0));
         assert_eq!(tape.unwrap(), [1]);
         let _ = std::fs::remove_dir_all(&dir);

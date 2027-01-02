@@ -10,7 +10,7 @@ use std::time::Duration;
 use rusqlite::Connection;
 
 use crate::db::{rows, tuple};
-use crate::jobs::{Song, best};
+use crate::jobs::Song;
 use crate::library::LIVE;
 
 const BIT_THRESH: u32 = 3;
@@ -61,7 +61,7 @@ pub fn similarity(a: &[u32], b: &[u32]) -> f64 {
 }
 
 /// A library song of about this length whose stored fingerprint matches.
-pub fn find_dup(conn: &Connection, music_dir: &Path, duration: i64, frames: &[u32]) -> rusqlite::Result<Option<Song>> {
+pub fn find_dup(conn: &Connection, duration: i64, frames: &[u32]) -> rusqlite::Result<Option<Song>> {
     let near = if duration > 0 { "AND t.duration_s BETWEEN ?1 - 15 AND ?1 + 15" } else { "AND ?1 = ?1" };
     let songs = rows(
         conn,
@@ -72,5 +72,5 @@ pub fn find_dup(conn: &Connection, music_dir: &Path, duration: i64, frames: &[u3
         tuple::<(i64, String, String, String)>,
     )?;
     let same = |fp: &str| decode(fp).is_some_and(|other| similarity(frames, &other) >= DUP_THRESHOLD);
-    Ok(best(music_dir, songs.into_iter().filter(|s| same(&s.3)).map(|(id, title, file, _)| (id, title, file))))
+    Ok(songs.into_iter().find(|s| same(&s.3)).map(|(id, title, file, _)| (id, title, file)))
 }

@@ -1,10 +1,8 @@
-//! What a song is called and where it belongs, the same way for a new rip, one asked about
-//! again and the library already here:
+//! What a song is called and where it belongs:
 //!
-//! 1. `name`: the rules clean the title and artist, the model corrects them, and the artist
+//! 1. `name`: the model reads the title and artist from what the site says, and the artist
 //!    takes the spelling the library has.
-//! 2. `place`: one MusicBrainz lookup gives the album, track number, disc and year: the
-//!    album its source names, else one of yours, else the artist's first proper one.
+//! 2. `place`: one MusicBrainz lookup gives the album, track number, disc and year.
 //!
 //! A rip takes both (`tidy`); the library pass only places, filling what's empty. Also here:
 //! covers set on songs.
@@ -16,16 +14,15 @@ use std::sync::{Arc, Mutex};
 use rusqlite::{Connection, params};
 use serde_json::{Value, json};
 
-use crate::albums::{self, Guess, Playlist};
+use crate::albums;
 use crate::art::{self, Place};
-use crate::cleaning::clean_meta;
 use crate::config::Config;
 use crate::correct::{self, Clues};
 use crate::db::{Pool, rows, tuple};
 use crate::json::text;
 use crate::library::{LIVE, artist_albums, distinct_artists, refresh_album};
 use crate::tags::{self, Field, Tags};
-use crate::text::{filled, norm_artist, reconcile_artist, stem};
+use crate::text::{filled, norm_artist, reconcile_artist};
 use crate::{images, scan};
 
 /// Embed a cover in the song's file and key its thumbnail by the file's new hash. Whether
@@ -49,8 +46,7 @@ pub fn set_cover(
     Ok(has_cover)
 }
 
-/// Where a rip came from: what its site says of it, and the playlist it was in. Asked about
-/// again later, only the playlist is known: the rest is in the file's tags.
+/// What a rip's site says of it, and the title of the playlist it was in.
 #[derive(Default)]
 pub struct Source {
     pub url: Option<String>,
@@ -60,8 +56,7 @@ pub struct Source {
     pub artist: Option<String>,
     pub album: Option<String>,
     pub year: Option<i64>,
-    pub playlist: Option<Playlist>,
-    pub playlist_index: Option<i64>,
+    pub playlist: String,
 }
 
 impl Source {
@@ -84,30 +79,24 @@ impl Source {
 }
 
 /// A song's title and artist, and whether the model still has to be asked.
-async fn name(pool: &Arc<Pool>, path: &Path, tags: &Tags, source: &Source) -> anyhow::Result<(String, String, bool)> {
-    let known = distinct_artists(&*pool.get()?)?;
-    let (title, artist) = clean_meta(
-        source.track.as_deref().or(source.video.as_deref()).or(tags.title.as_deref()).unwrap_or(""),
-        source.artist.as_deref().or(source.channel.as_deref()).or(tags.artist.as_deref()).unwrap_or(""),
-        &known,
-    );
-    let video = source.video.clone().unwrap_or_else(|| stem(path));
+async fn name(pool: &Arc<Pool>, source: &Source) -> anyhow::Result<(String, String, bool)> {
+    let or_blank = |s: &Option<String>| s.clone().unwrap_or_default();
+    let (video, channel) = (or_blank(&source.video), or_blank(&source.channel));
     let clues = Clues {
-        title: &title,
-        artist: &artist,
         video: &video,
-        channel: source.channel.as_deref().unwrap_or(""),
-        yt_track: source.track.as_deref().unwrap_or(""),
-        yt_artist: source.artist.as_deref().unwrap_or(""),
+        channel: &channel,
+        track: source.track.as_deref().unwrap_or(""),
+        artist: source.artist.as_deref().unwrap_or(""),
     };
     let asked = correct::names(&clues).await;
     let missed = asked.is_err();
-    let corrected = asked.unwrap_or_else(|e| {
+    let (title, artist) = asked.unwrap_or_else(|e| {
         eprintln!("the model couldn't be asked about {video} ({e})");
         (None, None)
     });
-    let title = corrected.0.or(filled(Some(title))).unwrap_or(video);
-    Ok((title, reconcile_artist(&corrected.1.unwrap_or(artist), &known), missed))
+    let title = title.or_else(|| source.track.clone()).unwrap_or(video);
+    let artist = artist.or_else(|| source.artist.clone()).unwrap_or(channel);
+    Ok((title, reconcile_artist(&artist, &distinct_artists(&*pool.get()?)?), missed))
 }
 
 /// The song's place, if it has one. Err when MusicBrainz couldn't be asked.
@@ -116,10 +105,11 @@ async fn place(
     pool: &Arc<Pool>,
     title: &str,
     artist: &str,
-    named: Option<Guess>,
+    album: Option<&str>,
+    playlist: &str,
 ) -> anyhow::Result<Option<Place>> {
     let places = if config.art_lookup && !artist.is_empty() { art::places(artist, title).await? } else { Vec::new() };
-    Ok(albums::choose(&places, named, &artist_albums(&*pool.get()?, artist)?))
+    Ok(albums::choose(&places, album, playlist, &artist_albums(&*pool.get()?, artist)?))
 }
 
 fn place_tags(place: Place) -> [(Field, String); 4] {
@@ -132,41 +122,16 @@ fn place_tags(place: Place) -> [(Field, String); 4] {
     ]
 }
 
-/// A rip's place: on the album it or its playlist names, numbered by the playlist when that's
-/// the album.
-async fn place_rip(
-    config: &Config,
-    pool: &Arc<Pool>,
-    title: &str,
-    artist: &str,
-    album: Option<String>,
-    source: &Source,
-) -> anyhow::Result<Place> {
-    let playlist = source.playlist.as_ref();
-    let named =
-        album.map(|album| Guess { album, trusted: true }).or_else(|| playlist.and_then(|p| albums::guess(p, artist)));
-    let mut place = place(config, pool, title, artist, named).await?.unwrap_or_default();
-    if playlist.is_some_and(|p| albums::is_album_order(p, artist, &place.album)) {
-        place.track_no = place.track_no.or(source.playlist_index);
-    }
-    Ok(place)
-}
-
 /// Name and place a rip, in its file's tags, with its album's cover. True when the model or
 /// MusicBrainz didn't answer: the song is asked about again later, and has no place till then.
 pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> anyhow::Result<bool> {
-    let tags = Tags::read(path);
-    let (title, artist, mut missed) = name(pool, path, &tags, source).await?;
-    let album = source.album.clone().or(filled(tags.album));
+    let (title, artist, mut missed) = name(pool, source).await?;
+    let said = Place { album: source.album.clone().unwrap_or_default(), year: source.year, ..Default::default() };
     let mut fields = vec![(Field::Title, title.clone()), (Field::Artist, artist.clone())];
-    fields.extend(place_tags(Place {
-        album: album.clone().unwrap_or_default(),
-        year: source.year,
-        ..Default::default()
-    }));
+    fields.extend(place_tags(said));
     if !missed {
-        match place_rip(config, pool, &title, &artist, album, source).await {
-            Ok(place) => fields.extend(place_tags(place)),
+        match place(config, pool, &title, &artist, source.album.as_deref(), &source.playlist).await {
+            Ok(place) => fields.extend(place_tags(place.unwrap_or_default())),
             Err(e) => {
                 eprintln!("{title} couldn't be placed: {e:#}");
                 missed = true;
@@ -286,8 +251,7 @@ async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
     )?;
     note(|p| p.total = songs.len());
     for (id, file, title, artist, album) in songs {
-        let named = album.map(|album| Guess { album, trusted: true });
-        match place(config, pool, &title, &artist, named).await {
+        match place(config, pool, &title, &artist, album.as_deref(), "").await {
             Ok(Some(place)) => fill(&*pool.get()?, config, id, &file, place)?,
             Ok(None) => note(|p| p.unplaced += 1),
             Err(e) => eprintln!("{title} couldn't be placed: {e:#}"),
