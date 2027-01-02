@@ -97,7 +97,7 @@ fn credit(v: &Value) -> String {
 }
 
 /// The places in a recording search's answer, the artist's own albums first, then EPs, then
-/// soundtracks, each earliest first. Compilations, live records, remixes, videos and songs
+/// soundtracks, each earliest first and by its own name, not an edition's. Compilations, live records, remixes, videos and songs
 /// of another name don't count.
 fn read_places(found: &Value, artist: &str, title: &str) -> Vec<Place> {
     let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
@@ -118,7 +118,10 @@ fn read_places(found: &Value, artist: &str, title: &str) -> Vec<Place> {
                 (Some("Album" | "EP"), [kind]) if kind == "Soundtrack" => 2,
                 _ => continue,
             };
-            let Some(album) = release["title"].as_str().filter(|_| release["status"] == "Official") else { continue };
+            let theirs = rank == 2 || credit(&release) != "variousartists";
+            let Some(album) = group["title"].as_str().filter(|_| theirs && release["status"] == "Official") else {
+                continue;
+            };
             let date = release["date"].as_str().filter(|d| !d.is_empty()).unwrap_or("9999").to_string();
             let disc = &release["media"][0];
             let place = Place {
@@ -172,17 +175,20 @@ mod tests {
 
     fn release(title: &str, kind: &str, secondary: Value, date: &str, offset: i64) -> Value {
         json!({"title": title, "status": "Official", "date": date, "media": [{"position": 1, "track-offset": offset}],
-               "release-group": {"primary-type": kind, "secondary-types": secondary}})
+               "release-group": {"title": title.trim_end_matches(" (Tour Edition)"), "primary-type": kind, "secondary-types": secondary}})
     }
 
     #[test]
     fn the_first_proper_album_comes_first() {
+        let mut promo = release("Alternative Energy", "Album", json!([]), "2013", 16);
+        promo["artist-credit"] = json!([{"name": "Various Artists"}]);
         let found = json!({"recordings": [
             recording("Pools", json!([
                 release("Summer Hits", "Album", json!(["Compilation"]), "2013", 4),
                 release("Pools EP", "EP", json!([]), "2014-01-01", 0),
                 release("ZABA", "Album", json!([]), "", 2),
-                release("ZABA", "Album", json!([]), "2014-06-09", 2),
+                release("ZABA (Tour Edition)", "Album", json!([]), "2014-06-09", 2),
+                promo,
             ])),
             recording("Pools (live at SXSW)", json!([release("Sessions", "Album", json!([]), "2012", 0)])),
         ]});
