@@ -2,6 +2,7 @@
 //! searches, and the library metadata pass.
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
@@ -10,8 +11,8 @@ use axum::extract::Query;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use rusqlite::{Connection, params};
-use tokio::task::AbortHandle;
 use serde_json::{Value, json};
+use tokio::task::AbortHandle;
 
 use super::library::int_arg;
 use super::{Abort, Found, Id, Session, json_body, no_content, ok_json, reply_json, require_admin};
@@ -70,8 +71,8 @@ pub fn panel(conn: &Connection, config: &crate::config::Config, uid: i64) -> rus
 
 /// Whether a video is already a song in the library (the rip's own check), or queued or
 /// running as a rip for this user.
-fn rip_marks(conn: &Connection, uid: i64, url: &str) -> rusqlite::Result<(bool, bool)> {
-    let owned = jobs::find_existing(conn, url)?.is_some();
+fn rip_marks(conn: &Connection, music_dir: &Path, uid: i64, url: &str) -> rusqlite::Result<(bool, bool)> {
+    let owned = jobs::find_existing(conn, music_dir, url)?.is_some();
     let vid = youtube::video_id(url);
     let queued = rows(
         conn,
@@ -111,7 +112,7 @@ pub async fn youtube_search(s: Session, Query(args): Query<HashMap<String, Strin
     let db = app.pool.get()?;
     for v in &mut results {
         if let Some(url) = v["url"].as_str() {
-            let (owned, queued) = rip_marks(&db, uid, url)?;
+            let (owned, queued) = rip_marks(&db, &app.config.music_dir, uid, url)?;
             v["owned"] = json!(owned);
             v["queued"] = json!(queued);
         }
@@ -246,8 +247,9 @@ mod tests {
     #[test]
     fn a_search_says_which_videos_you_already_have_or_queued() {
         let conn = mem_db();
+        let music = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures"));
         conn.execute(
-            "INSERT INTO tracks (id, file_path, title, source_url) VALUES (1, '/t/1.mp3', 'Song', 'https://www.youtube.com/watch?v=abc123')",
+            "INSERT INTO tracks (id, file_path, title, source_url) VALUES (1, 'tone-1s.mp3', 'Song', 'https://www.youtube.com/watch?v=abc123')",
             (),
         )
         .unwrap();
@@ -256,13 +258,13 @@ mod tests {
             (),
         )
         .unwrap();
-        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=abc123").unwrap(), (true, false));
-        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=def456").unwrap(), (false, true));
+        assert_eq!(rip_marks(&conn, music, 7, "https://www.youtube.com/watch?v=abc123").unwrap(), (true, false));
+        assert_eq!(rip_marks(&conn, music, 7, "https://www.youtube.com/watch?v=def456").unwrap(), (false, true));
         // Someone else's queue isn't yours, and an id you have neither is clean.
-        assert_eq!(rip_marks(&conn, 8, "https://www.youtube.com/watch?v=def456").unwrap(), (false, false));
-        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=zzz999").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, music, 8, "https://www.youtube.com/watch?v=def456").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, music, 7, "https://www.youtube.com/watch?v=zzz999").unwrap(), (false, false));
         // A deleted track is not owned.
         conn.execute("UPDATE tracks SET deleted_at = CURRENT_TIMESTAMP WHERE id = 1", ()).unwrap();
-        assert_eq!(rip_marks(&conn, 7, "https://www.youtube.com/watch?v=abc123").unwrap(), (false, false));
+        assert_eq!(rip_marks(&conn, music, 7, "https://www.youtube.com/watch?v=abc123").unwrap(), (false, false));
     }
 }

@@ -22,6 +22,7 @@ use crate::cleaning::clean_meta;
 use crate::config::Config;
 use crate::correct::{self, Clues};
 use crate::db::{Pool, rows, tuple};
+use crate::json::text;
 use crate::library::{LIVE, artist_albums, distinct_artists, refresh_album};
 use crate::tags::{self, Field, Tags};
 use crate::text::{filled, norm_artist, reconcile_artist, stem};
@@ -48,30 +49,57 @@ pub fn set_cover(
     Ok(has_cover)
 }
 
-/// Where a rip came from: the link, what YouTube says of the video, and the playlist it was in.
+/// Where a rip came from: what its site says of it, and the playlist it was in. Asked about
+/// again later, only the playlist is known: the rest is in the file's tags.
 #[derive(Default)]
 pub struct Source {
-    pub url: String,
+    pub url: Option<String>,
+    pub video: Option<String>,
     pub channel: Option<String>,
-    pub yt_track: Option<String>,
-    pub yt_artist: Option<String>,
+    pub track: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
     pub year: Option<i64>,
     pub playlist: Option<Playlist>,
     pub playlist_index: Option<i64>,
 }
 
+impl Source {
+    /// What the .info.json yt-dlp wrote says.
+    pub fn read(info: &Path) -> Source {
+        let data: Value =
+            std::fs::read(info).ok().and_then(|raw| serde_json::from_slice(&raw).ok()).unwrap_or_default();
+        let s = |key| text(&data, key);
+        Source {
+            url: s("webpage_url"),
+            video: s("title"),
+            channel: s("channel").or_else(|| s("uploader")),
+            track: s("track"),
+            artist: s("artist").or_else(|| s("creator")),
+            album: s("album"),
+            year: data["release_year"].as_i64().filter(|y| *y != 0),
+            ..Default::default()
+        }
+    }
+}
+
 /// A song's title and artist, and whether the model still has to be asked.
 async fn name(pool: &Arc<Pool>, path: &Path, tags: &Tags, source: &Source) -> anyhow::Result<(String, String, bool)> {
     let known = distinct_artists(&*pool.get()?)?;
-    let (title, artist) = clean_meta(tags.title.as_deref().unwrap_or(""), tags.artist.as_deref().unwrap_or(""), &known);
-    let video = stem(path);
+    let said = |asked: [&Option<String>; 3]| asked.into_iter().find_map(Clone::clone).unwrap_or_default();
+    let (title, artist) = clean_meta(
+        &said([&source.track, &source.video, &tags.title]),
+        &said([&source.artist, &source.channel, &tags.artist]),
+        &known,
+    );
+    let video = source.video.clone().unwrap_or_else(|| stem(path));
     let clues = Clues {
         title: &title,
         artist: &artist,
         video: &video,
         channel: source.channel.as_deref().unwrap_or(""),
-        yt_track: source.yt_track.as_deref().unwrap_or(""),
-        yt_artist: source.yt_artist.as_deref().unwrap_or(""),
+        yt_track: source.track.as_deref().unwrap_or(""),
+        yt_artist: source.artist.as_deref().unwrap_or(""),
     };
     let asked = correct::names(&clues).await;
     let missed = asked.is_err();
@@ -110,17 +138,21 @@ fn place_tags(place: Place) -> [(Field, String); 4] {
 pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> anyhow::Result<bool> {
     let tags = Tags::read(path);
     let (title, artist, missed) = name(pool, path, &tags, source).await?;
-    let year = source.year.map(|y| y.to_string()).unwrap_or_default();
-    let named = [(Field::Title, title.clone()), (Field::Artist, artist.clone()), (Field::Date, year)];
-    tags::update(path, &named, false)?;
+    let album = source.album.clone().or(filled(tags.album));
+    let known = [
+        (Field::Title, title.clone()),
+        (Field::Artist, artist.clone()),
+        (Field::Album, album.clone().unwrap_or_default()),
+        (Field::Date, source.year.map(|y| y.to_string()).unwrap_or_default()),
+    ];
+    tags::update(path, &known, false)?;
     if missed {
         return Ok(true);
     }
     let playlist = source.playlist.as_ref();
-    let album = filled(tags.album)
-        .map(|album| Guess { album, trusted: true })
-        .or_else(|| playlist.and_then(|p| albums::guess(p, &artist)));
-    let mut place = match place(config, pool, &title, &artist, album).await {
+    let named =
+        album.map(|album| Guess { album, trusted: true }).or_else(|| playlist.and_then(|p| albums::guess(p, &artist)));
+    let mut place = match place(config, pool, &title, &artist, named).await {
         Ok(place) => place.unwrap_or_default(),
         Err(e) => {
             eprintln!("{title} couldn't be placed: {e:#}");

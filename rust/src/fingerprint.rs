@@ -60,16 +60,24 @@ pub fn similarity(a: &[u32], b: &[u32]) -> f64 {
 }
 
 /// A library song of about this length whose stored fingerprint matches, by id and title.
-pub fn find_dup(conn: &Connection, duration: i64, frames: &[u32]) -> rusqlite::Result<Option<(i64, String)>> {
+pub fn find_dup(
+    conn: &Connection,
+    music_dir: &Path,
+    duration: i64,
+    frames: &[u32],
+) -> rusqlite::Result<Option<(i64, String)>> {
     let near = if duration > 0 { "AND t.duration_s BETWEEN ?1 - 15 AND ?1 + 15" } else { "AND ?1 = ?1" };
     let songs = rows(
         conn,
-        &format!("SELECT t.id, t.title, t.fingerprint FROM tracks t WHERE {LIVE} AND t.fingerprint IS NOT NULL {near}"),
+        &format!(
+            "SELECT t.id, t.title, t.file_path, t.fingerprint FROM tracks t WHERE {LIVE} AND t.fingerprint IS NOT NULL {near}"
+        ),
         [duration],
-        tuple::<(i64, String, String)>,
+        tuple::<(i64, String, String, String)>,
     )?;
     Ok(songs
         .into_iter()
-        .find(|(_, _, fp)| decode(fp).is_some_and(|other| similarity(frames, &other) >= DUP_THRESHOLD))
-        .map(|(id, title, _)| (id, title)))
+        .filter(|(_, _, file, _)| music_dir.join(file).exists())
+        .find(|(_, _, _, fp)| decode(fp).is_some_and(|other| similarity(frames, &other) >= DUP_THRESHOLD))
+        .map(|(id, title, _, _)| (id, title)))
 }
