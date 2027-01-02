@@ -679,6 +679,12 @@ mod tests {
         };
         let job = add(&db, &job).unwrap();
         finish(&db, job, "added", "", Some(id)).unwrap();
+        let model = ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"];
+        model.iter().for_each(|k| unsafe { std::env::set_var(k, "http://127.0.0.1:1") });
+        assert_eq!(retry_missed(&config, &pool).await.unwrap(), 0);
+        let waiting = db.query_row("SELECT album, needs_llm FROM tracks", [], tuple::<(Option<String>, bool)>).unwrap();
+        assert_eq!(waiting, (None, true));
+        model.iter().for_each(|k| unsafe { std::env::remove_var(k) });
         assert_eq!(retry_missed(&config, &pool).await.unwrap(), 1);
         let song = db
             .query_row(

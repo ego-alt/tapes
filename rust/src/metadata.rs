@@ -83,22 +83,16 @@ async fn name(pool: &Arc<Pool>, path: &Path, tags: &Tags, source: &Source) -> an
     Ok((title, reconcile_artist(&corrected.1.unwrap_or(artist), &known), missed))
 }
 
-/// The song's place, if it has one, and whether MusicBrainz still has to be asked.
+/// The song's place, if it has one. Err when MusicBrainz couldn't be asked.
 async fn place(
     config: &Config,
     pool: &Arc<Pool>,
     title: &str,
     artist: &str,
     named: Option<Guess>,
-) -> anyhow::Result<(Option<Place>, bool)> {
-    let asked = if config.art_lookup && !artist.is_empty() { art::places(artist, title).await } else { Ok(Vec::new()) };
-    let missed = asked.is_err();
-    let places = asked.unwrap_or_else(|e| {
-        eprintln!("MusicBrainz couldn't be asked about {title}: {e:#}");
-        Vec::new()
-    });
-    let yours = artist_albums(&*pool.get()?, artist)?;
-    Ok((albums::choose(&places, named, &yours), missed))
+) -> anyhow::Result<Option<Place>> {
+    let places = if config.art_lookup && !artist.is_empty() { art::places(artist, title).await? } else { Vec::new() };
+    Ok(albums::choose(&places, named, &artist_albums(&*pool.get()?, artist)?))
 }
 
 fn place_tags(place: Place) -> [(Field, String); 4] {
@@ -112,31 +106,37 @@ fn place_tags(place: Place) -> [(Field, String); 4] {
 }
 
 /// Name and place a rip, in its file's tags, with its album's cover. True when the model or
-/// MusicBrainz didn't answer, so the song is asked about again later.
+/// MusicBrainz didn't answer: the song is asked about again later, and has no place till then.
 pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> anyhow::Result<bool> {
     let tags = Tags::read(path);
-    let (title, artist, unnamed) = name(pool, path, &tags, source).await?;
+    let (title, artist, missed) = name(pool, path, &tags, source).await?;
+    let year = source.year.map(|y| y.to_string()).unwrap_or_default();
+    let named = [(Field::Title, title.clone()), (Field::Artist, artist.clone()), (Field::Date, year)];
+    tags::update(path, &named, false)?;
+    if missed {
+        return Ok(true);
+    }
     let playlist = source.playlist.as_ref();
-    let named = filled(tags.album)
+    let album = filled(tags.album)
         .map(|album| Guess { album, trusted: true })
         .or_else(|| playlist.and_then(|p| albums::guess(p, &artist)));
-    let (place, unplaced) = place(config, pool, &title, &artist, named).await?;
-    let mut place = place.unwrap_or_default();
+    let mut place = match place(config, pool, &title, &artist, album).await {
+        Ok(place) => place.unwrap_or_default(),
+        Err(e) => {
+            eprintln!("{title} couldn't be placed: {e:#}");
+            return Ok(true);
+        }
+    };
     if playlist.is_some_and(|p| albums::is_album_order(p, &artist, &place.album)) {
         place.track_no = place.track_no.or(source.playlist_index);
     }
-    place.year = place.year.or(source.year);
-    let mut fields = vec![(Field::Title, title), (Field::Artist, artist)];
-    fields.extend(place_tags(place));
-    tags::update(path, &fields, false)?;
-    let missed = unnamed || unplaced;
-    if !missed
-        && config.art_lookup
+    tags::update(path, &place_tags(place), false)?;
+    if config.art_lookup
         && let Some(jpeg) = cover_for(path).await
     {
         let _ = tags::embed_cover(path, &jpeg);
     }
-    Ok(missed)
+    Ok(false)
 }
 
 /// The cover MusicBrainz has for a file's album, when its tags name one it knows.
@@ -243,9 +243,10 @@ async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
     note(|p| p.total = songs.len());
     for (id, file, title, artist, album) in songs {
         let named = album.map(|album| Guess { album, trusted: true });
-        match place(config, pool, &title, &artist, named).await?.0 {
-            Some(place) => fill(&*pool.get()?, config, id, &file, place)?,
-            None => note(|p| p.unplaced += 1),
+        match place(config, pool, &title, &artist, named).await {
+            Ok(Some(place)) => fill(&*pool.get()?, config, id, &file, place)?,
+            Ok(None) => note(|p| p.unplaced += 1),
+            Err(e) => eprintln!("{title} couldn't be placed: {e:#}"),
         }
         note(|p| p.done += 1);
     }
