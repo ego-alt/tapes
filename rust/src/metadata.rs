@@ -73,13 +73,12 @@ async fn name(pool: &Arc<Pool>, path: &Path, tags: &Tags, source: &Source) -> an
         yt_track: source.yt_track.as_deref().unwrap_or(""),
         yt_artist: source.yt_artist.as_deref().unwrap_or(""),
     };
-    let (corrected, missed) = match correct::names(&clues).await {
-        Ok(names) => (names, false),
-        Err(e) => {
-            eprintln!("the model couldn't be asked about {video} ({e})");
-            ((None, None), true)
-        }
-    };
+    let asked = correct::names(&clues).await;
+    let missed = asked.is_err();
+    let corrected = asked.unwrap_or_else(|e| {
+        eprintln!("the model couldn't be asked about {video} ({e})");
+        (None, None)
+    });
     let title = corrected.0.or(filled(Some(title))).unwrap_or(video);
     Ok((title, reconcile_artist(&corrected.1.unwrap_or(artist), &known), missed))
 }
@@ -92,18 +91,13 @@ async fn place(
     artist: &str,
     named: Option<Guess>,
 ) -> anyhow::Result<(Option<Place>, bool)> {
-    let (places, missed) = if config.art_lookup && !artist.is_empty() {
-        art::places(artist, title).await.map_or_else(
-            |e| {
-                eprintln!("MusicBrainz couldn't be asked about {title}: {e:#}");
-                (Vec::new(), true)
-            },
-            |p| (p, false),
-        )
-    } else {
-        (Vec::new(), false)
-    };
-    let yours = artist_albums(&*pool.get()?, Some(artist))?;
+    let asked = if config.art_lookup && !artist.is_empty() { art::places(artist, title).await } else { Ok(Vec::new()) };
+    let missed = asked.is_err();
+    let places = asked.unwrap_or_else(|e| {
+        eprintln!("MusicBrainz couldn't be asked about {title}: {e:#}");
+        Vec::new()
+    });
+    let yours = artist_albums(&*pool.get()?, artist)?;
     Ok((albums::choose(&places, named, &yours), missed))
 }
 
@@ -117,8 +111,8 @@ fn place_tags(place: Place) -> [(Field, String); 4] {
     ]
 }
 
-/// Name and place a rip, in its file's tags. True when the model or MusicBrainz didn't
-/// answer, so the song is asked about again later.
+/// Name and place a rip, in its file's tags, with its album's cover. True when the model or
+/// MusicBrainz didn't answer, so the song is asked about again later.
 pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Source) -> anyhow::Result<bool> {
     let tags = Tags::read(path);
     let (title, artist, unnamed) = name(pool, path, &tags, source).await?;
@@ -128,18 +122,25 @@ pub async fn tidy(config: &Config, pool: &Arc<Pool>, path: &Path, source: &Sourc
         .or_else(|| playlist.and_then(|p| albums::guess(p, &artist)));
     let (place, unplaced) = place(config, pool, &title, &artist, named).await?;
     let mut place = place.unwrap_or_default();
-    if playlist.is_some_and(|p| albums::is_album_order(p, &artist, Some(&place.album))) {
+    if playlist.is_some_and(|p| albums::is_album_order(p, &artist, &place.album)) {
         place.track_no = place.track_no.or(source.playlist_index);
     }
     place.year = place.year.or(source.year);
     let mut fields = vec![(Field::Title, title), (Field::Artist, artist)];
     fields.extend(place_tags(place));
     tags::update(path, &fields, false)?;
-    Ok(unnamed || unplaced)
+    let missed = unnamed || unplaced;
+    if !missed
+        && config.art_lookup
+        && let Some(jpeg) = cover_for(path).await
+    {
+        let _ = tags::embed_cover(path, &jpeg);
+    }
+    Ok(missed)
 }
 
 /// The cover MusicBrainz has for a file's album, when its tags name one it knows.
-pub async fn cover_for(path: &Path) -> Option<Vec<u8>> {
+async fn cover_for(path: &Path) -> Option<Vec<u8>> {
     let tags = Tags::read(path);
     art::fetch_cover(&filled(tags.artist)?, &filled(tags.album)?).await
 }
@@ -241,9 +242,8 @@ async fn fill_missing(config: &Config, pool: &Arc<Pool>) -> anyhow::Result<()> {
     )?;
     note(|p| p.total = songs.len());
     for (id, file, title, artist, album) in songs {
-        let named = album.clone().map(|album| Guess { album, trusted: true });
-        let found = place(config, pool, &title, &artist, named).await?.0;
-        match found {
+        let named = album.map(|album| Guess { album, trusted: true });
+        match place(config, pool, &title, &artist, named).await?.0 {
             Some(place) => fill(&*pool.get()?, config, id, &file, place)?,
             None => note(|p| p.unplaced += 1),
         }

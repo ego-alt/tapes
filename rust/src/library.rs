@@ -250,7 +250,7 @@ pub fn distinct_artists(conn: &Connection) -> rusqlite::Result<Vec<String>> {
 }
 
 /// The albums you already have by this artist.
-pub fn artist_albums(conn: &Connection, artist: Option<&str>) -> rusqlite::Result<Vec<String>> {
+pub fn artist_albums(conn: &Connection, artist: &str) -> rusqlite::Result<Vec<String>> {
     rows(
         conn,
         &format!("SELECT DISTINCT t.album FROM tracks t WHERE {LIVE} AND t.artist IS ?1 AND t.album IS NOT NULL"),

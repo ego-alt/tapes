@@ -233,11 +233,9 @@ pub fn album_from_playlist(ctx: &Playlist, artist: &str) -> Option<String> {
 
 /// Whether the playlist's order is the album's track order: true when the playlist is
 /// that album, so its index can be the track number.
-pub fn is_album_order(ctx: &Playlist, artist: &str, album: Option<&str>) -> bool {
-    let Some(album) = album.filter(|a| !a.is_empty()) else {
-        return false;
-    };
-    hit(ytm_album(), &ctx.id) || album_from_playlist(ctx, artist).is_some_and(|g| same_album(&g, album))
+pub fn is_album_order(ctx: &Playlist, artist: &str, album: &str) -> bool {
+    !album.is_empty()
+        && (hit(ytm_album(), &ctx.id) || album_from_playlist(ctx, artist).is_some_and(|g| same_album(&g, album)))
 }
 
 /// `album` snapped onto a spelling the library already has, so one album doesn't split.
@@ -293,7 +291,7 @@ mod tests {
             let album = album_from_playlist(&ctx, artist);
             let (parsed, named, marked) = parse_playlist_title(&ctx.title, artist);
             let got = serde_json::json!({
-                "album": album, "parsed": [parsed, named, marked], "in_order": is_album_order(&ctx, artist, album.as_deref()),
+                "album": album, "parsed": [parsed, named, marked], "in_order": is_album_order(&ctx, artist, album.as_deref().unwrap_or("")),
             });
             let want = serde_json::json!({"album": c["album"], "parsed": c["parsed"], "in_order": c["in_order"]});
             if got != want {

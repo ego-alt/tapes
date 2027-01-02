@@ -7,8 +7,8 @@
 //! 1. Fetch: yt-dlp to mp3 in its own work folder.
 //! 2. Check: the same recording already in the library (by fingerprint) is used instead.
 //! 3. Name: the title and artist (metadata.rs).
-//! 4. Place: the album, track number, disc and year (metadata.rs).
-//! 5. Save: cover art, Artist/Album/NN Title.mp3, the index, its loudness and its tape.
+//! 4. Place: the album, track number, disc, year and cover (metadata.rs).
+//! 5. Save: Artist/Album/NN Title.mp3, the index, its loudness and its tape.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -27,7 +27,7 @@ use crate::db::{Pool, one, rows, tuple};
 use crate::json::text;
 use crate::library::{LIVE, place_on_tape};
 use crate::metadata::{self, Source};
-use crate::tags::{self, Tags};
+use crate::tags::Tags;
 use crate::text::{Shown, caps, filled, group, re, shown, stem, sub};
 use crate::{audio, fingerprint, mp3, net, podcasts, run, scan, youtube};
 
@@ -451,12 +451,6 @@ impl Worker {
         source.playlist = job.source.clone();
         source.playlist_index = job.playlist_index;
         let missed = tidy(&self.config, &self.pool, &mp3, &source).await;
-        if !missed
-            && self.config.art_lookup
-            && let Some(jpeg) = metadata::cover_for(&mp3).await
-        {
-            let _ = tags::embed_cover(&mp3, &jpeg);
-        }
         let dest = move_into_library(&mp3, &library_path(&self.config.music_dir, &mp3))?;
         let (music_dir, cover_dir, pool) = (self.config.music_dir.clone(), self.config.cover_dir(), self.pool.clone());
         let indexed = dest.clone();
@@ -615,7 +609,7 @@ pub async fn expand_playlist(url: &str) -> (Vec<String>, Option<String>, Option<
 }
 
 /// Rips whose name or place couldn't be had at the time (marked needs_llm), oldest first,
-/// tidied again with the playlist they came from, then given their cover.
+/// tidied again with the playlist they came from.
 pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
     let sql = format!(
         "SELECT t.id, t.file_path, coalesce(t.source_url, ''), j.source_playlist, j.playlist_index \
@@ -632,15 +626,7 @@ pub async fn retry_missed(config: &Config, pool: &Arc<Pool>) -> Result<usize> {
         let db = pool.get()?;
         scan::index_file(&db, &config.music_dir, &config.cover_dir(), &path)?;
         db.execute("UPDATE tracks SET needs_llm = ?2 WHERE id = ?1", params![id, missed])?;
-        if missed {
-            continue;
-        }
-        done += 1;
-        if config.art_lookup
-            && let Some(jpeg) = metadata::cover_for(&path).await
-        {
-            metadata::set_cover(&db, config, id, &file, &jpeg)?;
-        }
+        done += usize::from(!missed);
     }
     Ok(done)
 }
@@ -663,6 +649,7 @@ pub async fn retry_loop(config: Arc<Config>, pool: Arc<Pool>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tags;
 
     #[tokio::test]
     async fn a_missed_rip_is_tidied_with_its_playlist() {

@@ -7,6 +7,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::cleaning::feat;
+use crate::json::text;
+use crate::linking::full_title;
 use crate::text::sub;
 use crate::{images, net};
 
@@ -42,6 +44,12 @@ async fn throttle() {
     *last = Some(Instant::now());
 }
 
+/// Whether the answer was to come back later.
+fn busy(e: &anyhow::Error) -> bool {
+    let status = e.downcast_ref::<reqwest::Error>().and_then(reqwest::Error::status);
+    status.is_some_and(|s| s.is_server_error() || s == reqwest::StatusCode::TOO_MANY_REQUESTS)
+}
+
 /// A MusicBrainz search, asked again a few times while it says it's busy.
 async fn search(what: &str, query: &str, limit: &str) -> anyhow::Result<Value> {
     let mut url = reqwest::Url::parse("https://musicbrainz.org/ws/2/")?.join(what)?;
@@ -51,7 +59,7 @@ async fn search(what: &str, query: &str, limit: &str) -> anyhow::Result<Value> {
         throttle().await;
         match get(url.as_str(), "application/json").await {
             Ok(raw) => return Ok(serde_json::from_slice(&raw)?),
-            Err(e) if tries == TRIES => return Err(e),
+            Err(e) if tries == TRIES || !busy(&e) => return Err(e),
             Err(_) => tokio::time::sleep(Duration::from_secs(2 * tries)).await,
         }
         tries += 1;
@@ -63,7 +71,7 @@ fn phrase(s: &str) -> String {
 }
 
 /// Releases by this artist with this title that MusicBrainz is sure of.
-pub async fn releases(artist: &str, album: &str) -> anyhow::Result<Vec<Value>> {
+async fn releases(artist: &str, album: &str) -> anyhow::Result<Vec<Value>> {
     let data = search("release", &format!("artist:{} AND release:{}", phrase(artist), phrase(album)), "5").await?;
     Ok(data["releases"]
         .as_array()
@@ -72,10 +80,6 @@ pub async fn releases(artist: &str, album: &str) -> anyhow::Result<Vec<Value>> {
         .filter(|r| r["score"].as_i64().unwrap_or(0) >= MIN_SCORE)
         .cloned()
         .collect())
-}
-
-fn norm(s: &str) -> String {
-    s.to_lowercase().replace('’', "'").chars().filter(|c| c.is_alphanumeric()).collect()
 }
 
 /// A song's place on an album.
@@ -87,54 +91,55 @@ pub struct Place {
     pub year: Option<i64>,
 }
 
+fn list(v: &Value) -> &[Value] {
+    v.as_array().map_or(&[], Vec::as_slice)
+}
+
 fn bare(title: &str) -> String {
-    norm(&sub(feat(), title, ""))
+    full_title(&sub(feat(), title, ""))
 }
 
 fn credit(v: &Value) -> String {
     let names = v["artist-credit"].as_array().into_iter().flatten().filter_map(|c| c["name"].as_str());
-    norm(&names.collect::<Vec<_>>().join(" "))
+    full_title(&names.collect::<Vec<_>>().join(" "))
 }
 
-/// The places in a recording search's answer, the artist's own albums first, then EPs, then
-/// soundtracks, each earliest first and by its own name, not an edition's. Compilations, live records, remixes, videos and songs
-/// of another name don't count.
+/// The places in a recording search's answer: the artist's own albums, then EPs, then
+/// soundtracks, each earliest first. Compilations, live records, remixes and videos don't count.
 fn read_places(found: &Value, artist: &str, title: &str) -> Vec<Place> {
-    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
-    let (who, song) = (norm(artist), bare(title));
+    let (who, song) = (full_title(artist), bare(title));
     let mut places = Vec::new();
     for r in list(&found["recordings"]) {
-        let same = bare(r["title"].as_str().unwrap_or("")) == song && credit(&r).contains(&who);
+        let same = bare(r["title"].as_str().unwrap_or("")) == song && credit(r).contains(&who);
         let live = r["disambiguation"].as_str().is_some_and(|d| d.to_lowercase().starts_with("live"));
         if !same || live || r["video"] == true {
             continue;
         }
         for release in list(&r["releases"]) {
             let group = &release["release-group"];
-            let kinds = list(&group["secondary-types"]);
-            let rank = match (group["primary-type"].as_str(), kinds.as_slice()) {
+            let rank = match (group["primary-type"].as_str(), list(&group["secondary-types"])) {
                 (Some("Album"), []) => 0,
                 (Some("EP"), []) => 1,
                 (Some("Album" | "EP"), [kind]) if kind == "Soundtrack" => 2,
                 _ => continue,
             };
-            let theirs = rank == 2 || credit(&release) != "variousartists";
+            let theirs = rank == 2 || credit(release) != "variousartists";
             let Some(album) = group["title"].as_str().filter(|_| theirs && release["status"] == "Official") else {
                 continue;
             };
-            let date = release["date"].as_str().filter(|d| !d.is_empty()).unwrap_or("9999").to_string();
+            let date = text(release, "date");
             let disc = &release["media"][0];
             let place = Place {
                 album: album.replace('’', "'"),
                 track_no: disc["track-offset"].as_i64().map(|n| n + 1),
                 disc_no: disc["position"].as_i64(),
-                year: date.get(..4).and_then(|y| y.parse().ok()).filter(|y| *y != 9999),
+                year: date.as_deref().and_then(|d| d.get(..4)?.parse().ok()),
             };
-            places.push((rank, date, place));
+            places.push((rank, date.is_none(), date, place));
         }
     }
-    places.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
-    places.into_iter().map(|p| p.2).collect()
+    places.sort_by(|a, b| (a.0, a.1, &a.2).cmp(&(b.0, b.1, &b.2)));
+    places.into_iter().map(|p| p.3).collect()
 }
 
 /// Every album MusicBrainz has this song on, best first. Err when it couldn't be asked.

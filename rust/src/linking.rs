@@ -24,7 +24,7 @@ fn bare(s: &str) -> String {
     sub(re!(r"[\W_]+"), s, "")
 }
 
-fn full_title(t: &str) -> String {
+pub(crate) fn full_title(t: &str) -> String {
     bare(&folded(t))
 }
 
