@@ -14,11 +14,14 @@ pub fn is_youtube(url: &str) -> bool {
     HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}")))
 }
 
-/// The video id of a watch or youtu.be link.
+/// The video id of a watch, Shorts or youtu.be link.
 pub fn video_id(url: &str) -> Option<String> {
     let u = reqwest::Url::parse(url).ok()?;
     if u.host_str().unwrap_or("").contains("youtu.be") {
         return Some(u.path().trim_start_matches('/').to_string()).filter(|s| !s.is_empty());
+    }
+    if let Some(id) = u.path().strip_prefix("/shorts/") {
+        return Some(id.trim_end_matches('/').to_string()).filter(|s| !s.is_empty());
     }
     u.query_pairs().find(|(k, v)| k == "v" && !v.is_empty()).map(|(_, v)| v.into_owned())
 }
@@ -90,6 +93,7 @@ mod tests {
         assert!(is_youtube("https://music.youtube.com/playlist?list=x"));
         assert!(!is_youtube("https://notyoutube.com/x"));
         assert_eq!(canonical_watch_url("https://youtu.be/abc?t=3"), "https://www.youtube.com/watch?v=abc");
+        assert_eq!(canonical_watch_url("https://youtube.com/shorts/abc?si=x"), "https://www.youtube.com/watch?v=abc");
         assert_eq!(
             canonical_watch_url("https://www.youtube.com/watch?v=abc&list=PL1"),
             "https://www.youtube.com/watch?v=abc"
